@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="az">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+  <meta name="description" content="SnowCar: qarlı meşədə Niva Bronto ilə ralli. 12 qrafik effekti sürərkən aç və bağla." />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; worker-src 'self' blob:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'" />
+  <meta name="theme-color" content="#0a1226" />
+  <title>SnowCar</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230a1226'/%3E%3Cpath d='M4 21h24v-4l-5-1-4-6H9l-3 6-2 1z' fill='%23eef3fb'/%3E%3Ccircle cx='10' cy='22' r='3.6' fill='%23f2632b'/%3E%3Ccircle cx='23' cy='22' r='3.6' fill='%23f2632b'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="/src/style.css" />
+</head>
+<body data-state="loading">
+  <canvas id="view"></canvas>
+
+  <div id="hud">
+    <div class="time"><b id="time">0:00.0</b><span id="best"></span><button id="pause" type="button">Fasilə</button></div>
+    <button id="bars" type="button" aria-label="Effektlər"><span id="count">12/12</span><i id="ticks"></i></button>
+    <div class="speed"><b id="speed">0</b><span>km/saat</span></div>
+    <div id="caption" role="status"><b></b><span></span></div>
+    <div id="toast" role="status"></div>
+    <div id="keys"><kbd>W A S D</kbd> sür <kbd>Boşluq</kbd> əl əyləci <kbd>1–9 0 - =</kbd> effektlər <kbd>Tab</kbd> hamısı <kbd>C</kbd> kamera <kbd>R</kbd> yola qayıt</div>
+    <div id="progress"><i></i></div>
+  </div>
+
+  <aside id="panel" aria-label="Effektlər">
+    <header><h2>12 effekt</h2><button id="all" type="button">Hamısını bağla</button></header>
+    <ol id="list"></ol>
+  </aside>
+
+  <div id="touch">
+    <div class="pad"><button data-key="left" aria-label="Sola">◀</button><button data-key="right" aria-label="Sağa">▶</button></div>
+    <div class="pad"><button data-key="hand" aria-label="Əl əyləci">Əl</button><button data-key="brake" aria-label="Əyləc">Əyləc</button><button data-key="gas" aria-label="Qaz">Qaz</button></div>
+  </div>
+
+  <main id="menu">
+    <h1>Snow<em>Car</em></h1>
+    <p id="lead">Niva Bronto, 2,7 km qarlı meşə, bir donmuş göl.</p>
+    <div class="actions">
+      <button id="drive" class="primary" type="button">Sür</button>
+      <button id="again" type="button">Yenidən başla</button>
+      <button id="show" type="button">12 effektin nümayişi</button>
+    </div>
+    <p id="record"></p>
+  </main>
+  <div id="loading"><span id="loadtext">Niva yığılır</span><i></i></div>
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>

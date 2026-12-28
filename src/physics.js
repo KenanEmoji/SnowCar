@@ -1,0 +1,179 @@
+// Arcade snow handling for the Niva. Pure logic, no rendering.
+import { clamp, lerp } from './noise.js';
+import { ground, nearest, track, WORLD_SIZE } from './world.js';
+
+export const WHEELBASE = 2.2;
+export const TRACK_WIDTH = 1.46;
+export const TOP_SPEED = 43; // m/s, about 155 km/h
+const G = 9.81;
+
+const SURFACE = {
+  road: { grip: 11.5, drive: 7.6, drag: 0.05, yaw: 7 },
+  ice: { grip: 5.2, drive: 5.2, drag: 0.02, yaw: 3.4 },
+  deep: { grip: 8.5, drive: 6.6, drag: 0.42, yaw: 5 },
+};
+
+export class Car {
+  constructor(obstacles) {
+    this.obstacles = obstacles;
+    this.wheels = [0, 1, 2, 3].map(() => ({ y: 0, ice: false, road: true }));
+    this.reset(0);
+  }
+
+  /** Put the car on the road at sample `i`, facing forward. */
+  reset(i) {
+    const t = track;
+    i = t.wrap(i);
+    this.x = t.x[i]; this.z = t.z[i];
+    this.heading = Math.atan2(t.tz[i], t.tx[i]); // forward = (cos h, sin h)
+    this.vx = this.vz = this.vy = 0;
+    this.yawRate = this.steer = this.spin = 0;
+    this.pitch = this.roll = 0;
+    this.bodyPitch = this.bodyRoll = this.bodyPitchV = this.bodyRollV = 0;
+    this.q = nearest(this.x, this.z, i);
+    this.y = ground(this.x, this.z, i).y;
+    this.airborne = false;
+    this.slip = 0; this.hit = 0; this.throttle = 0; this.braking = false;
+    this.surface = 'road';
+    this.sampleWheels();
+  }
+
+  get speed() { return Math.hypot(this.vx, this.vz); }
+  get forwardSpeed() { return this.vx * Math.cos(this.heading) + this.vz * Math.sin(this.heading); }
+
+  sampleWheels() {
+    const c = Math.cos(this.heading), s = Math.sin(this.heading);
+    const a = WHEELBASE / 2, b = TRACK_WIDTH / 2;
+    // order: front-left, front-right, rear-left, rear-right (left = -z side in car space)
+    [[a, -b], [a, b], [-a, -b], [-a, b]].forEach(([lx, lz], k) => {
+      const g = ground(this.x + c * lx - s * lz, this.z + s * lx + c * lz, this.q.i);
+      Object.assign(this.wheels[k], { y: g.y, ice: g.ice, road: g.road });
+    });
+  }
+
+  step(dt, input) {
+    const c = Math.cos(this.heading), s = Math.sin(this.heading);
+    let vf = this.vx * c + this.vz * s;
+    let vl = -this.vx * s + this.vz * c;
+    const speed = Math.abs(vf);
+
+    const w = this.wheels;
+    const ice = w.filter((k) => k.ice).length, road = w.filter((k) => k.road).length;
+    this.surface = ice >= 2 ? 'ice' : road >= 2 ? 'road' : 'deep';
+    const surf = SURFACE[this.surface];
+
+    const steerMax = lerp(0.6, 0.17, clamp(speed / 34, 0, 1));
+    this.steer += (clamp(input.steer, -1, 1) * steerMax - this.steer) * Math.min(1, dt * 7);
+
+    const prevF = vf;
+    this.throttle = clamp(input.throttle, 0, 1);
+    const brake = clamp(input.brake, 0, 1);
+    this.braking = brake > 0.05 && vf > 0.5;
+    if (!this.airborne) {
+      if (this.throttle) vf += surf.drive * this.throttle * Math.max(0, 1 - (Math.max(0, vf) / TOP_SPEED) ** 1.7) * dt;
+      if (brake) {
+        if (vf > 0.4) vf = Math.max(0, vf - 12 * brake * (surf === SURFACE.ice ? 0.55 : 1) * dt);
+        else vf = Math.max(-9, vf - 5 * brake * dt);
+      }
+      if (input.handbrake) vf -= Math.sign(vf) * Math.min(speed, 4.5 * dt);
+      vf -= vf * (surf.drag + (this.throttle || brake ? 0 : 0.22)) * dt;
+      vf -= G * Math.sin(this.pitch) * 0.55 * dt; // hills matter
+
+      let grip = surf.grip * (input.handbrake ? 0.42 : 1) * (1 - 0.18 * this.throttle * Math.abs(input.steer));
+      const pull = clamp(-vl * 6.5, -grip, grip) * dt;
+      vl += Math.abs(pull) > Math.abs(vl) ? -vl : pull;
+
+      const maxYaw = (surf.grip * (input.handbrake ? 2.1 : 1.32)) / Math.max(6, speed);
+      const target = clamp((vf * Math.tan(this.steer)) / WHEELBASE, -maxYaw, maxYaw);
+      this.yawRate += (target - this.yawRate) * Math.min(1, dt * surf.yaw);
+    }
+    this.vx = vf * c - vl * s;
+    this.vz = vf * s + vl * c;
+    this.heading += this.yawRate * dt;
+    this.x = clamp(this.x + this.vx * dt, -WORLD_SIZE / 2 + 30, WORLD_SIZE / 2 - 30);
+    this.z = clamp(this.z + this.vz * dt, -WORLD_SIZE / 2 + 30, WORLD_SIZE / 2 - 30);
+
+    this.hit = 0;
+    this.collide();
+
+    this.q = nearest(this.x, this.z, this.q.i);
+    this.sampleWheels();
+    const mean = (w[0].y + w[1].y + w[2].y + w[3].y) / 4;
+    this.vy -= G * 1.5 * dt;
+    this.y += this.vy * dt;
+    if (this.y <= mean) {
+      if (this.airborne && this.vy < -3) this.bodyPitchV += this.vy * 0.05;
+      this.vy = Math.max(this.vy, this.climbRate(mean, dt));
+      this.y = mean;
+      this.airborne = false;
+    } else if (this.y - mean > 0.12) this.airborne = true;
+    this.lastMean = mean;
+
+    if (!this.airborne) {
+      const p = Math.atan2((w[0].y + w[1].y - w[2].y - w[3].y) / 2, WHEELBASE);
+      const r = Math.atan2((w[1].y + w[3].y - w[0].y - w[2].y) / 2, TRACK_WIDTH);
+      const k = Math.min(1, dt * 14);
+      this.pitch += (p - this.pitch) * k;
+      this.roll += (r - this.roll) * k;
+    }
+
+    // Soft Bronto springs: the body leans against acceleration.
+    const accF = (vf - prevF) / dt, accL = this.yawRate * vf;
+    const spring = (x, v, t) => v + ((t - x) * 95 - v * 9) * dt;
+    this.bodyPitchV = spring(this.bodyPitch, this.bodyPitchV, clamp(accF * 0.0055, -0.06, 0.05));
+    this.bodyRollV = spring(this.bodyRoll, this.bodyRollV, clamp(accL * 0.0075, -0.09, 0.09));
+    this.bodyPitch += this.bodyPitchV * dt;
+    this.bodyRoll += this.bodyRollV * dt;
+
+    this.slip = this.airborne ? 0 : Math.abs(vl);
+    this.lateral = vl;
+    this.spin += ((input.handbrake ? 0 : vf) / 0.385) * dt;
+  }
+
+  /** Vertical speed of the ground under the car, so crests launch it. */
+  climbRate(mean, dt) {
+    return this.lastMean === undefined ? 0 : clamp((mean - this.lastMean) / dt, -12, 9);
+  }
+
+  collide() {
+    const c = Math.cos(this.heading), s = Math.sin(this.heading);
+    for (const off of [0.95, -0.95]) {
+      const px = this.x + c * off, pz = this.z + s * off;
+      this.obstacles?.near(px, pz, (o) => {
+        const dx = px - o.x, dz = pz - o.z, min = 0.86 + o.r, d = Math.hypot(dx, dz);
+        if (d >= min || d === 0) return;
+        const nx = dx / d, nz = dz / d;
+        this.x += nx * (min - d); this.z += nz * (min - d);
+        const into = this.vx * nx + this.vz * nz;
+        if (into < 0) {
+          this.vx -= nx * into * 1.35; this.vz -= nz * into * 1.35;
+          this.vx *= 0.8; this.vz *= 0.8;
+          this.yawRate += (nx * s - nz * c) * into * 0.06 * Math.sign(off);
+          this.hit = Math.max(this.hit, -into);
+        }
+      });
+    }
+  }
+}
+
+/** Follows the road. Drives the showcase and proves in tests that a lap is possible. */
+export function autopilot(car, pace = 1) {
+  const t = track, v = car.speed;
+  const ahead = t.wrap(car.q.i + Math.round((7 + v * 0.55) / t.step));
+  let err = Math.atan2(t.z[ahead] - car.z, t.x[ahead] - car.x) - car.heading;
+  err = Math.atan2(Math.sin(err), Math.cos(err));
+  let limit = TOP_SPEED;
+  for (let k = 0; k < 45; k++) {
+    const i = t.wrap(car.q.i + k);
+    const grip = t.lake[i] > 0.5 ? 4.6 : 8.6;
+    const corner = Math.sqrt(grip / Math.max(1e-4, Math.abs(t.curv[i])));
+    limit = Math.min(limit, Math.sqrt(corner * corner + 2 * 7 * k * t.step));
+  }
+  limit *= pace;
+  return {
+    steer: clamp(err * 2.6, -1, 1),
+    throttle: v < limit ? clamp((limit - v) * 0.5, 0.15, 1) : 0,
+    brake: v > limit + 1.5 ? clamp((v - limit) * 0.25, 0, 1) : 0,
+    handbrake: false,
+  };
+}
