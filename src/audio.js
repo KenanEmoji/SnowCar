@@ -17,8 +17,7 @@ export class Sound {
       s.connect(b).connect(g).connect(this.out); s.start(); return { b, g };
     };
     this.wind = hiss('bandpass', 500, 0.6); this.snow = hiss('lowpass', 900, 0.4); this.skid = hiss('bandpass', 2300, 1.2);
-    this.gear = 0;
-    this.shiftUntil = 0;
+    this.noise = noise; this.lastGear = 0;
     this.layers = [];
     this.tone = c.createBiquadFilter();
     this.tone.type = 'lowpass';
@@ -40,6 +39,14 @@ export class Sound {
     o.frequency.value = f; g.gain.setValueAtTime(0.22, t); g.gain.exponentialRampToValueAtTime(0.001, t + len);
     o.connect(g).connect(this.out); o.start(); o.stop(t + len);
   }
+  /** Short mechanical tick: relay, stalk, gear lever. */
+  click(f = 1900, gain = 0.3, len = 0.018, delay = 0) {
+    if (!this.ctx) return;
+    const c = this.ctx, t = c.currentTime + delay, s = c.createBufferSource(), b = c.createBiquadFilter(), g = c.createGain();
+    s.buffer = this.noise; b.type = 'bandpass'; b.frequency.value = f; b.Q.value = 3.2;
+    g.gain.setValueAtTime(gain, t); g.gain.exponentialRampToValueAtTime(0.0008, t + len);
+    s.connect(b).connect(g).connect(this.out); s.start(t, Math.random()); s.stop(t + len);
+  }
   toggle() {
     this.muted = !this.muted; localStorage.setItem('snowcar.muted', this.muted ? '1' : '0');
     if (this.ctx) this.out.gain.setTargetAtTime(this.muted ? 0 : 0.5, this.ctx.currentTime, 0.05);
@@ -48,18 +55,9 @@ export class Sound {
   update(car, active, storm = 0, inside = false) {
     if (!this.ctx) return;
     const t = this.ctx.currentTime, v = car.speed, set = (p, x, k = 0.06) => p.setTargetAtTime(x, t, k), on = active ? 1 : 0;
-    // Different up/down thresholds prevent hunting at a shift point.
-    const limits = [9, 16, 24, 33, 46];
-    if (t >= this.shiftUntil) {
-      const old = this.gear;
-      if (v > limits[old] && old < 4) this.gear++;
-      else if (old && v < limits[old - 1] * 0.73) this.gear--;
-      if (old !== this.gear) this.shiftUntil = t + 0.19;
-    }
-    const load = t < this.shiftUntil ? 0.1 : car.throttle;
-    const rpm = clamp(880 + v / limits[this.gear] * 3800 + load * (car.airborne ? 1550 : 540), 850, 5450);
+    const load = car.shift > 0 ? 0.1 : car.throttle, rpm = car.rpm;
+    if (car.gear !== this.lastGear) { if (car.gear) { this.click(420, 0.5, 0.05); this.click(190, 0.55, 0.08, 0.12); } this.lastGear = car.gear; }
     const mix = clamp((rpm - 1050) / 1550, 0, 1);
-    this.rpm = rpm;
     if (this.layers.length) {
       const [idle, run] = this.layers;
       set(idle.src.playbackRate, Math.min(1.85, rpm / 900), 0.09);

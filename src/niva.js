@@ -1,26 +1,17 @@
 // The Niva Bronto: SDF body shell plus hand-placed parts.
-import { buildCockpit } from './cockpit.js';
 import * as THREE from 'three';
-import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { fx } from './fx.js';
 import { GLSL_NOISE, lerp } from './noise.js';
+import { box, canvas, cyl, gridGeometry, Kit, tube } from './parts.js';
+import { shapeGeometry } from './cabin.js';
+import { buildCockpit } from './cockpit.js';
+import { cabinU, CABIN_LIGHT, GLSL_CABIN } from './cabin-material.js';
 import { ARCH_R, ARCH_Y, AXLE, halfWidth, project, REAR_WINDOW, SIDE_WINDOWS, WINDSHIELD } from './niva-shell.js';
 
 export const PLATE = '77-CU-234';
 export const PAINT = 0x060a16; // near-black navy, as in the photos
 export const WHEEL_R = 0.385;
 const WHEEL_Z = 0.73, PI = Math.PI;
-
-function canvas(w, h, draw, { srgb = false } = {}) {
-  const c = document.createElement('canvas');
-  c.width = w; c.height = h;
-  draw(c.getContext('2d'), w, h);
-  const t = new THREE.CanvasTexture(c);
-  t.anisotropy = 8;
-  if (srgb) t.colorSpace = THREE.SRGBColorSpace;
-  return t;
-}
 
 // ---------- drawn detail: shut lines (red), bright trim (green), black trim (blue)
 
@@ -114,6 +105,24 @@ function tailLightTexture() {
   }, { srgb: true });
 }
 
+export function tailLamp(map) {
+  const lamp = { value: new THREE.Vector4() }; // tail, brake, indicator, reverse
+  const mat = new THREE.MeshPhysicalMaterial({ map, roughness: 0.2, clearcoat: 1, side: THREE.DoubleSide });
+  mat.onBeforeCompile = (s) => {
+    s.uniforms.uLamp = lamp;
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec4 uLamp;')
+      .replace('#include <emissivemap_fragment>', `{
+        vec2 p = vMapUv; float prism = 0.72 + 0.28 * sin(p.y * 250.0) * sin(p.x * 140.0);
+        float outer = smoothstep(0.565, 0.55, p.x), amber = outer * smoothstep(0.295, 0.31, p.y) * smoothstep(0.645, 0.63, p.y), clear = outer * smoothstep(0.31, 0.295, p.y), red = 1.0 - max(amber, clear);
+        float g1 = exp(-dot((p - vec2(0.78, 0.5)) * vec2(3.2, 1.9), (p - vec2(0.78, 0.5)) * vec2(3.2, 1.9))) + 0.8 * exp(-dot((p - vec2(0.28, 0.82)) * vec2(3.0, 4.2), (p - vec2(0.28, 0.82)) * vec2(3.0, 4.2)));
+        float g2 = exp(-dot((p - vec2(0.28, 0.47)) * vec2(3.4, 5.0), (p - vec2(0.28, 0.47)) * vec2(3.4, 5.0))), g3 = exp(-dot((p - vec2(0.28, 0.15)) * vec2(3.4, 5.0), (p - vec2(0.28, 0.15)) * vec2(3.4, 5.0)));
+        totalEmissiveRadiance += prism * (red * vec3(1.0, 0.035, 0.02) * (uLamp.x * (0.22 + 0.6 * g1) + uLamp.y * (1.1 + 4.6 * g1)) + amber * vec3(1.0, 0.36, 0.03) * uLamp.z * (1.6 + 7.0 * g2) + clear * vec3(1.0, 0.95, 0.86) * uLamp.w * (1.2 + 5.0 * g3));
+      }`);
+  };
+  mat.customProgramCacheKey = () => 'tail-lamp';
+  return { mat, v: lamp.value };
+}
+
 function emblemTexture() {
   return canvas(512, 256, (g, w, h) => {
     g.fillStyle = '#0a0c10'; g.fillRect(0, 0, w, h);
@@ -145,10 +154,10 @@ function addGrime(mat, amount = 1, extra = null) {
     s.uniforms.uNoise = fx.noise;
     s.uniforms.uAO = fx.ao;
     s.uniforms.uRough = fx.rough;
-    if (extra) Object.assign(s.uniforms, extra.uniforms);
+    if (extra) Object.assign(s.uniforms, extra.uniforms, cabinU);
     s.vertexShader = s.vertexShader
-      .replace('#include <common>', `#include <common>\nvarying vec3 vObj; varying vec3 vObjN;${extra ? ' attribute float inside; varying float vInside;' : ''}`)
-      .replace('#include <begin_vertex>', `#include <begin_vertex>\nvObj = position; vObjN = normal;${extra ? ' vInside = inside;' : ''}`);
+      .replace('#include <common>', `#include <common>\nvarying vec3 vObj; varying vec3 vObjN;${extra ? ' attribute float inside; varying float vInside; varying vec3 vCab;' : ''}`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>\nvObj = position; vObjN = normal;${extra ? ' vInside = inside; vCab = position;' : ''}`);
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', `#include <common>
         varying vec3 vObj; varying vec3 vObjN; uniform float uNoise, uAO, uRough; float gGrime = 0.0;
@@ -178,6 +187,12 @@ function addGrime(mat, amount = 1, extra = null) {
         metalnessFactor *= 1.0 - gGrime; ${extra ? extra.metal : ''}`);
     if (extra) {
       s.fragmentShader = s.fragmentShader
+        .replace('void main() {', `${GLSL_CABIN}\nvoid main() {`)
+        .replace('#include <lights_fragment_begin>', `scCabin = vInside > 0.01 ? cab_sun(vCab) : 1.0;\n${CABIN_LIGHT('vInside')}`)
+        .replace('#include <aomap_fragment>', `{
+          float day = mix(0.9, 1.35, smoothstep(0.7, 1.35, vCab.y));
+          reflectedLight.indirectDiffuse *= mix(1.0, day, vInside); reflectedLight.indirectSpecular *= mix(1.0, 0.15, vInside);
+        }`)
         .replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>
           material.clearcoat *= (1.0 - gGrime) * (1.0 - gTrim) * mix(0.35, 1.0, uRough);`);
     }
@@ -196,7 +211,7 @@ function bodyMaterial() {
     uniforms,
     pars: `
       varying float vInside; float gTrim = 0.0;
-      uniform sampler2D tSide, tTextL, tTextR, tTop, tRear, tFront;
+      uniform sampler2D tSide, tTextL, tTextR, tTop, tRear, tFront; varying vec3 vCab; float scCabin = 1.0;
       vec3 bodyDetail(vec3 p, vec3 n){
         vec3 a = abs(n); // sample first, choose after: keeps mip levels clean at the seams
         vec2 us = vec2((p.x + 2.0) / 4.0, p.y / 2.0), uf = vec2((p.z + 1.0) / 2.0, p.y / 2.0);
@@ -214,7 +229,8 @@ function bodyMaterial() {
           gTrim = max(max(det.r, det.b), vInside);
           diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.62, 0.64, 0.66), det.g * (1.0 - gGrime));
           diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.0025), max(det.r, det.b) * 0.96);
-          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.006), vInside);`,
+          float roofed = smoothstep(1.185, 1.2, vObj.y) * (1.0 - smoothstep(-0.14, -0.10, vObj.x) * smoothstep(1.565, 1.55, vObj.y)) * (1.0 - smoothstep(0.062, 0.058, abs(vObj.x + 0.507)) * smoothstep(1.60, 1.59, vObj.y));
+          diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(0.024, 0.026, 0.029), vec3(0.36, 0.365, 0.375), roofed), vInside);`,
     rough: 'roughnessFactor = mix(roughnessFactor, 0.95, gTrim);',
     metal: 'metalnessFactor *= 1.0 - gTrim;',
   });
@@ -240,61 +256,6 @@ function materials() {
     amber: std({ color: 0xff6a08, emissive: 0xff5a00, emissiveIntensity: 0.35, roughness: 0.2 }),
     clear: std({ color: 0xdfe3e6, emissive: 0xfff0d8, emissiveIntensity: 0.25, roughness: 0.18, metalness: 0.2 }),
   };
-}
-
-// ---------- builder that merges static parts per material
-
-class Kit {
-  constructor() { this.buckets = new Map(); }
-  add(mat, geo, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) {
-    let g = geo.index ? geo.toNonIndexed() : geo.clone();
-    for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(k)) g.deleteAttribute(k);
-    if (!g.attributes.uv) g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2));
-    g.applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)), new THREE.Vector3(1, 1, 1)));
-    if (!this.buckets.has(mat)) this.buckets.set(mat, []);
-    this.buckets.get(mat).push(g);
-    return g;
-  }
-  /** Same part on both sides of the car. */
-  pair(mat, geo, x, y, z, rx = 0, ry = 0, rz = 0) {
-    this.add(mat, geo, x, y, z, rx, ry, rz);
-    const g = this.add(mat, geo, x, y, z, rx, ry, rz);
-    g.scale(1, 1, -1);
-    for (const a of Object.values(g.attributes)) { // restore winding
-      const n = a.itemSize, v = a.array;
-      for (let i = 0; i < a.count; i += 3) for (let k = 0; k < n; k++) {
-        const p = (i + 1) * n + k, q = (i + 2) * n + k, t = v[p]; v[p] = v[q]; v[q] = t;
-      }
-    }
-  }
-  build(group) {
-    for (const [mat, list] of this.buckets) {
-      const m = new THREE.Mesh(mergeGeometries(list), mat);
-      m.castShadow = !mat.transparent; m.receiveShadow = !mat.transparent;
-      if (mat.transparent) m.renderOrder = 5;
-      group.add(m);
-    }
-    return group;
-  }
-}
-
-const box = (w, h, d, r = 0.008, seg = 2) => new RoundedBoxGeometry(w, h, d, seg, Math.min(r, w / 2.01, h / 2.01, d / 2.01));
-const cyl = (r, h, n = 24, r2 = r) => new THREE.CylinderGeometry(r, r2, h, n);
-const tube = (pts, r, n = 40, radial = 8, closed = false) =>
-  new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(...p)), closed, 'centripetal'), n, r, radial, closed);
-
-function gridGeometry(nu, nv, f) {
-  const pos = [], uv = [], idx = [];
-  for (let i = 0; i <= nu; i++) for (let j = 0; j <= nv; j++) { pos.push(...f(i / nu, j / nv)); uv.push(i / nu, j / nv); }
-  for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) {
-    const a = i * (nv + 1) + j, b = a + nv + 1;
-    idx.push(a, b, a + 1, b, b + 1, a + 1);
-  }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-  g.setIndex(idx); g.computeVertexNormals();
-  return g;
 }
 
 const bilerp = (q, u, v) => [0, 1].map((k) => lerp(lerp(q[0][k], q[1][k], u), lerp(q[3][k], q[2][k], u), v));
@@ -367,6 +328,17 @@ function buildWheel(M) {
 
 // ---------- assembly
 
+/** Cabin parts are meshed in two more workers so nothing waits on one core. */
+export async function loadCabin() {
+  const run = (names) => new Promise((resolve, reject) => {
+    const w = new Worker(new URL('./cabin-worker.js', import.meta.url), { type: 'module' });
+    w.onmessage = (e) => { resolve(e.data); w.terminate(); };
+    w.onerror = (e) => reject(new Error(`Salon qurulmadı: ${e.message}`));
+    w.postMessage(names);
+  });
+  return Object.assign({}, ...await Promise.all([run(['dash', 'wheel', 'mirror']), run(['hand', 'trim', 'console', 'seat', 'bench'])]));
+}
+
 export function loadShell() {
   return new Promise((resolve, reject) => {
     const w = new Worker(new URL('./shell-worker.js', import.meta.url), { type: 'module' });
@@ -375,7 +347,7 @@ export function loadShell() {
   });
 }
 
-export function buildNiva(shell) {
+export function buildNiva(shell, shapes) {
   const M = materials(), kit = new Kit();
   const car = new THREE.Group(), body = new THREE.Group(), axles = new THREE.Group();
   car.add(body, axles);
@@ -406,6 +378,13 @@ export function buildNiva(shell) {
   kit.add(M.rubber, tube(outline(WINDSHIELD).map(([z, y]) => frontAt(z, y, 0.002)), 0.0165, 180, 8, true));
   kit.add(M.glass, gridGeometry(24, 10, (u, v) => rearAt(...bilerp(grow(REAR_WINDOW, 0.012), 1 - u, v), -0.013)));
   kit.add(M.rubber, tube(outline(REAR_WINDOW).map(([z, y]) => rearAt(z, y, 0.002)), 0.0165, 180, 8, true));
+
+  // window frames as seen from the seats, in cabin material so outside lamps do not tint them
+  const cockpit = buildCockpit(body, M, pane, shapes, emblemTexture()), frames = new Kit({ ao: true }), inner = cockpit.materials.hard;
+  for (const q of Object.values(SIDE_WINDOWS)) frames.pair(inner, tube(outline(q).map(([x, y]) => sideAt(x, y, -0.036)), 0.0135, 160, 8, true));
+  frames.add(inner, tube(outline(WINDSHIELD).map(([z, y]) => frontAt(z, y, -0.036)), 0.0165, 180, 8, true));
+  frames.add(inner, tube(outline(REAR_WINDOW).map(([z, y]) => rearAt(z, y, -0.036)), 0.0165, 180, 8, true));
+  frames.build(cockpit.root, false);
 
   // drip rail along the roof
   const drip = [[0.52, 1.235], [0.36, 1.385], [0.2, 1.53], [0.09, 1.6], [-0.1, 1.622], [-0.6, 1.63], [-1.15, 1.612], [-1.33, 1.55], [-1.42, 1.44]];
@@ -462,18 +441,20 @@ export function buildNiva(shell) {
   }
   // indicator pods: amber outside, clear inside
   kit.pair(M.plastic, box(0.05, 0.072, 0.222, 0.012), 1.568, 0.983, 0.603);
-  kit.pair(M.amber, box(0.05, 0.058, 0.112, 0.012, 3), 1.577, 0.983, 0.655);
+  const amber = [M.amber, M.amber.clone()]; // left, right
+  for (const [i, s] of [[0, -1], [1, 1]]) {
+    kit.add(amber[i], box(0.05, 0.058, 0.112, 0.012, 3), 1.577, 0.983, s * 0.655);
+    kit.add(amber[i], box(0.115, 0.05, 0.022, 0.008), 1.455, 0.925, s * (halfWidth(1.455, 0.925) + 0.002));
+  }
   kit.pair(M.clear, box(0.05, 0.058, 0.092, 0.012, 3), 1.577, 0.983, 0.551);
-  kit.pair(M.amber, box(0.115, 0.05, 0.022, 0.008), 1.455, 0.925, halfWidth(1.455, 0.925) + 0.002);
 
   // tail
-  const tailMat = new THREE.MeshPhysicalMaterial({ map: tailLightTexture(), roughness: 0.22, clearcoat: 1, emissive: 0xffffff, emissiveMap: null, emissiveIntensity: 0 });
-  tailMat.emissiveMap = tailMat.map; tailMat.emissiveIntensity = 0.55;
+  const lampMap = tailLightTexture(), tails = [tailLamp(lampMap), tailLamp(lampMap)];
   for (const s of [-1, 1]) {
     kit.add(M.plastic, box(0.05, 0.268, 0.185, 0.014), -1.772, 0.852, s * 0.652);
     const lamp = gridGeometry(6, 4, (u, v) => [-1.802 + 0.03 * Math.max(0, 0.35 - u) ** 2 * 6, lerp(0.728, 0.976, v), s * lerp(0.738, 0.566, u)]);
     if (s > 0) { const i = lamp.index.array; for (let k = 0; k < i.length; k += 3) [i[k + 1], i[k + 2]] = [i[k + 2], i[k + 1]]; lamp.computeVertexNormals(); }
-    const m = new THREE.Mesh(lamp, tailMat); tailMat.side = THREE.DoubleSide; body.add(m);
+    body.add(new THREE.Mesh(lamp, tails[s < 0 ? 0 : 1].mat));
   }
   kit.add(M.plastic, box(0.05, 0.056, 0.66, 0.014, 3), -1.787, 0.972, 0);
   kit.add(M.plastic, box(0.03, 0.026, 0.13, 0.008), -1.782, 0.755, 0);
@@ -494,9 +475,8 @@ export function buildNiva(shell) {
   kit.add(M.chrome, new THREE.TorusGeometry(1, 0.075, 10, 56).scale(0.075, 0.0345, 0.05), FX + 0.04, 0.826, 0, 0, PI / 2, 0);
 
   // mirrors, handles, rails, wipers, aerial
-  kit.pair(M.plastic, box(0.085, 0.145, 0.205, 0.032, 4), 0.335, 1.238, 0.905, 0, 0.12, 0);
-  kit.pair(M.mirror, box(0.006, 0.118, 0.172, 0.002), 0.291, 1.238, 0.9, 0, 0.12, 0);
-  kit.pair(M.plastic, box(0.05, 0.035, 0.1, 0.012), 0.33, 1.185, 0.79);
+  const housing = shapeGeometry(shapes.mirror); housing.deleteAttribute('ao');
+  const housings = new THREE.Group(); { const k = new Kit(); k.pair(M.plastic, housing); k.build(housings); } body.add(housings);
   kit.pair(M.trim, box(0.175, 0.055, 0.012, 0.005), -0.395, 1.065, halfWidth(-0.395, 1.065) + 0.002);
   kit.pair(M.plastic, box(0.15, 0.026, 0.026, 0.01, 3), -0.395, 1.07, halfWidth(-0.395, 1.065) + 0.018);
   kit.pair(M.trim, tube([[0.1, 1.652, 0.53], [0.02, 1.71, 0.54], [-0.12, 1.735, 0.545], [-0.6, 1.742, 0.548], [-1.05, 1.735, 0.545], [-1.2, 1.708, 0.54], [-1.27, 1.65, 0.53]], 0.0165, 90, 10), 0, 0, 0);
@@ -512,18 +492,6 @@ export function buildNiva(shell) {
   blade([0.08, 1.2], [0.4, 1.455], rearAt, [0, 1.12]);
   kit.add(M.trim, cyl(0.0022, 0.24, 6), -0.05, 1.77, 0, 0, 0, 0.75);
   kit.add(M.trim, box(0.05, 0.02, 0.04, 0.008), 0.03, 1.677, 0);
-
-  // cabin
-  const seat = (x, z, w = 0.46) => {
-    kit.add(M.interior, box(0.46, 0.14, w, 0.05, 3), x, 0.78, z);
-    kit.add(M.interior, box(0.13, 0.56, w, 0.05, 3), x - 0.25, 1.07, z, 0, 0, 0.2);
-    if (w < 0.6) kit.add(M.interior, box(0.09, 0.16, 0.26, 0.035, 3), x - 0.33, 1.42, z, 0, 0, 0.15);
-  };
-  seat(-0.12, 0.33); seat(-0.12, -0.33); seat(-0.92, 0, 1.12);
-  kit.add(M.interior, box(0.26, 0.24, 1.34, 0.05, 3), 0.45, 1.07, 0);
-
-  kit.add(M.interior, box(0.02, 0.055, 0.2, 0.01), 0.16, 1.52, 0);
-  kit.add(M.interior, box(2.1, 0.02, 1.3), -0.5, 0.62, 0);
 
   // exhaust and tow eye
   kit.add(M.steel, tube([[-1.0, 0.43, -0.3], [-1.35, 0.44, -0.38], [-1.62, 0.5, -0.5], [-1.9, 0.5, -0.56]], 0.025, 30, 10));
@@ -560,8 +528,15 @@ export function buildNiva(shell) {
   });
 
   return {
-    group: car, body, axles, wheels, materials: M, cockpit: buildCockpit(body,M,pane),
+    group: car, body, axles, wheels, housings, materials: M, cockpit,
     headlights: [[FX + 0.06, HY, -HZ], [FX + 0.06, HY, HZ]].map((p) => new THREE.Vector3(...p)),
-    setBrake(v) { tailMat.emissiveIntensity = 0.5 + v * 2.6; },
+    /** Bulbs follow the lamp state; filaments warm up and cool down. */
+    setLamps(L, car, dt) {
+      const k = Math.min(1, dt * 26), to = (o, key, v) => { o[key] += (v - o[key]) * k; };
+      tails.forEach((t, i) => { to(t.v, 'x', L.beam ? 1 : 0.12); to(t.v, 'y', car.braking ? 1 : 0); to(t.v, 'z', (i ? L.right : L.left) ? 1 : 0); to(t.v, 'w', car.gear === -1 ? 1 : 0); });
+      amber.forEach((m, i) => to(m, 'emissiveIntensity', (i ? L.right : L.left) ? 9 : 0.12));
+      to(M.bulb, 'emissiveIntensity', L.high ? 26 : L.beam ? 9 : 0.02); to(M.clear, 'emissiveIntensity', L.beam ? 0.9 : 0.05);
+      return tails;
+    },
   };
 }

@@ -6,13 +6,17 @@ Niva Bronto ilə qarlı vadidə sərbəst sür və ya 2,7 km ralli yolunda rekor
 
 **M** düyməsi kameranı yuxarı qaldırır və sürüşü dayandırır. Xəritədə bir nöqtəyə kliklə və ya toxun. Təkərlə və ya +/− düymələri ilə miqyası dəyiş, sürükləyərək xəritəni gəz. Yenidən M basanda əvvəlki kameraya qayıdırsan. Ox seçdiyin nöqtənin istiqamətini göstərir, məsafə düz xətt üzrə hesablanır.
 
-**V** ilə salona keç. Sükan, qollar və cihazlar sürüşə uyğun hərəkət edir. Arxa və yan güzgülər bir arxa kameranın fərqli hissələrini göstərir. Salondan ətrafa baxmaq üçün sürüklə.
+**V** ilə salona keç. Salon real Bronto-nun fotolarına görə qurulub: dörd dəstəkli sükan, cihazlar, radio, kondisioner düymələri və naxışlı oturacaqlar. Əlcəkli əllər sükanı barmaqları ilə tutur, sürət dəyişəndə sağ əl dəstəyə keçir. Üç güzgünün hər biri sürücünün gözünə görə ayrıca hesablanır, günəş salona yalnız pəncərələrdən düşür. Ətrafa baxmaq üçün sürüklə.
+
+**Ötürücü** 1-dən 5-ə qədər özü keçir. **Shift** və **F** ilə əl ilə də dəyişmək olar, **G** avtomata qaytarır.
+
+**T** gecəni açır. Yaxın və uzaq işığın fərqi ən yaxşı gecə görünür.
 
 **E → Qar fırtınası** ilə çovğunu açıb gücünü 20–100% aralığında seç. Külək, görünüş məsafəsi, şüşədəki qar və avtomatik şüşəsilənlər hava ilə dəyişir.
 
 ![Niva Bronto sürücü yerindən](docs/screens/driver.jpg)
 
-[Qar kəndi](docs/screens/village.jpg) · [3D xəritə](docs/screens/aerial.jpg)
+[Gecə, uzaq işıq](docs/screens/night.jpg) · [Qar kəndi](docs/screens/village.jpg) · [3D xəritə](docs/screens/aerial.jpg)
 
 ## İşə salmaq
 
@@ -38,6 +42,13 @@ Terminalın göstərdiyi ünvanı aç. `npm run build` hazır versiyanı `dist/`
 | V | sürücü yeri və əvvəlki kameraya dönüş |
 | Siçan və ya toxunuş | sürükləyərək ətrafa bax, təkərlə və ya iki barmaqla məsafəni dəyiş |
 | İki klik | kameranı mərkəzləşdir |
+| Z | dönmə işığı: sol, sağ, sönülü (dönəndən sonra özü sönür) |
+| X | qəza işığı |
+| L | yaxın işıq, uzaq işıq, sönülü |
+| Q | uzaq işıqla siqnal, basıb saxlayanda yanılı qalır |
+| Shift / F | sürəti artırmaq / azaltmaq (əl ilə) |
+| G | avtomat və ya əl ilə ötürücü |
+| T | gecə / axşam |
 | R | sərbəst sürüşdə başlanğıca, rallidə yola qayıtmaq |
 | M | 3D xəritə və geri dönüş |
 | N | səs |
@@ -63,7 +74,9 @@ Gamepad və telefon da işləyir.
 | `src/snow.js`, `src/sky.js`, `src/forest.js` | qar və göl, səma və günəş, meşə |
 | `src/effects.js`, `src/post.js` | qar dumanı, izlər, faralar, son görüntü emalı |
 | `src/weather.js`, `src/settlement.js` | külək, qar fırtınası və kənd detalları |
-| `src/cockpit.js`, `src/mirrors.js` | sürücü yeri, şüşəsilənlər və güzgülər |
+| `src/cabin-shapes.js`, `src/cabin.js`, `src/cabin-material.js` | salonun formaları, detalları və materialları |
+| `src/cockpit.js`, `src/driver.js`, `src/mirrors.js` | şüşəsilənlər, əllər və qollar, güzgülər |
+| `src/lights.js` | dönmə, qəza, yaxın və uzaq işıq |
 | `src/navigation.js` | xəritə, hədəf və mini xəritə |
 | `src/main.js`, `src/audio.js` | oyun dövrəsi, HUD, səs |
 | `car.html` | maşına ayrıca baxmaq üçün (yalnız `npm run dev` ilə) |

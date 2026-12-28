@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { fx } from './fx.js';
 import { clamp, fbm2, GLSL_NOISE, noise2, smoothstep } from './noise.js';
-import { SUN } from './sky.js';
+import { DAY, SUN } from './sky.js';
 import { baseHeight, heightFrom, LAKE, TRAILS, nearest, RIBBON_HALF, track, WORLD_SIZE } from './world.js';
 
 function heightToNormal(size, height, strength) {
@@ -119,7 +119,7 @@ function snowMaterial(shared, road) {
         #ifdef SC_ROAD
         varying vec4 vRoad; // lateral, along, tangent.xz
         #endif
-        uniform float uNoise, uNormal, uRough, uAO, uShadow, uSSS, uSky;
+        uniform float uNoise, uNormal, uRough, uAO, uShadow, uSSS, uSky, uDay;
         uniform sampler2D tSnow, tTread, tWorld;
         float gRut = 0.0, gPack = 0.0, gRock = 0.0, gN1 = 0.5, gN2 = 0.5; vec3 gWorld = vec3(1.0);
         ${GLSL_NOISE}
@@ -200,7 +200,7 @@ function snowMaterial(shared, road) {
           vec3 wrap = vec3(1.0, 0.50, 0.32) * smoothstep(-0.5, 0.12, ndl) * smoothstep(0.42, 0.0, ndl) * 0.20;
           vec3 glow = vec3(1.0, 0.56, 0.30) * through * (0.16 + 0.75 * lit) * smoothstep(0.55, 0.0, abs(wn.y - 0.55) );
           vec3 deep = vec3(0.10, 0.20, 0.42) * (1.0 - lit) * 0.24 * ao;
-          reflectedLight.indirectDiffuse += (wrap + glow * 0.8 + deep) * soft * uSky;
+          reflectedLight.indirectDiffuse += (wrap + glow * 0.8 + deep) * soft * uSky * uDay;
           // sparkle
           vec2 cell = floor(vW.xz * 90.0);
           float h = sparkle(cell), tw = sparkle(cell + floor(view.xz * 40.0) + 7.0);
@@ -235,7 +235,7 @@ function gridMesh(nx, nz, at, mat, normalAt) {
 export function buildGround(scene, trees, rocks) {
   const tWorld = buildWorldMap(trees, rocks), tSnow = snowNormal(), tTread = treadNormal();
   const shared = {
-    uNoise: fx.noise, uNormal: fx.normal, uRough: fx.rough, uAO: fx.ao, uShadow: fx.shadow, uSSS: fx.sss, uSky: fx.sky,
+    uNoise: fx.noise, uNormal: fx.normal, uRough: fx.rough, uAO: fx.ao, uShadow: fx.shadow, uSSS: fx.sss, uSky: fx.sky, uDay: DAY,
     tWorld: { value: tWorld }, tSnow: { value: tSnow }, tTread: { value: tTread },
   };
   const group = new THREE.Group();

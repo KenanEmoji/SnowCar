@@ -6,6 +6,9 @@ export const WHEELBASE = 2.2;
 export const TRACK_WIDTH = 1.46;
 export const TOP_SPEED = 43; // m/s, about 155 km/h
 const G = 9.81;
+/** Top speed of gears 1-5 in m/s: about 32, 58, 86, 119 and 155 km/h. */
+export const GEARS = [9, 16, 24, 33, 46];
+const SHIFT_TIME = 0.42;
 
 const SURFACE = {
   road: { grip: 11.5, drive: 7.6, drag: 0.05, yaw: 7 },
@@ -16,6 +19,7 @@ const SURFACE = {
 export class Car {
   constructor(obstacles) {
     this.obstacles = obstacles;
+    this.manual = false;
     this.wheels = [0, 1, 2, 3].map(() => ({ y: 0, ice: false, road: true }));
     this.reset(0);
   }
@@ -40,7 +44,47 @@ export class Car {
     this.airborne = false;
     this.slip = 0; this.hit = 0; this.throttle = 0; this.braking = false;
     this.surface = 'road';
+    this.gear = this.lastGear = 0; this.shift = 0; this.rest = 0; this.rpm = 880;
     this.sampleWheels();
+  }
+
+  // ---------- gearbox: -1 reverse, 0 neutral, 1-5. `shift` runs from 1 to 0 while the lever moves.
+  get gearName() { return this.gear === -1 ? 'R' : this.gear === 0 ? 'N' : String(this.gear); }
+  get nextShiftSpeed() { return GEARS[Math.max(0, this.gear - 1)]; }
+  shiftTo(gear) {
+    if (gear === this.gear) return;
+    this.lastGear = this.gear; this.gear = gear; this.shift = 1;
+  }
+  /** Driver shifts by hand. The box stays manual until `manual` is cleared. */
+  shiftBy(d) {
+    this.manual = true;
+    const next = clamp(this.gear + d, 0, GEARS.length);
+    if (this.gear < 0 || this.shift > 0.5) return false;
+    if (next < this.gear && next > 0 && Math.abs(this.forwardSpeed) > GEARS[next - 1] * 1.25) return false; // would over-rev
+    this.shiftTo(next);
+    return true;
+  }
+  gearbox(dt, vf, input, brake) {
+    const pulling = this.lastGear === 0 || this.gear === 0; // leaving or entering neutral is quicker
+    this.shift = Math.max(0, this.shift - dt / (pulling ? 0.2 : SHIFT_TIME));
+    const gas = this.throttle;
+    this.rest = Math.abs(vf) < 0.35 && !gas && !brake ? this.rest + dt : 0;
+    if (input.clutch) this.shiftTo(1);
+    else if (vf < -0.3 || (brake && vf < 0.4 && !gas)) this.shiftTo(-1);
+    else if (this.rest > 0.7) this.shiftTo(0);
+    else if (this.gear < 1 && (gas || vf > 1)) this.shiftTo(1);
+    else if (!this.manual && this.gear > 0 && this.shift === 0) {
+      if (this.gear < 5 && vf > GEARS[this.gear - 1]) this.shiftTo(this.gear + 1);
+      else if (this.gear > 1 && vf < GEARS[this.gear - 2] * 0.73) this.shiftTo(this.gear - 1);
+    }
+    const top = GEARS[Math.max(1, this.gear) - 1], load = this.shift > 0 ? 0.1 : gas;
+    const free = this.gear === 0 || input.clutch;
+    const target = free ? 880 + gas * 3300 : 880 + (Math.abs(vf) / (this.gear === -1 ? 7 : top)) * 3800 + load * (this.airborne ? 1550 : 540);
+    this.rpm += (clamp(target, 850, 5450) - this.rpm) * Math.min(1, dt * (this.shift > 0 ? 9 : 16));
+    // pull: nothing while the clutch is down, weak when lugging, cut at the limiter
+    if (free || (this.shift > 0.12 && !pulling)) return 0;
+    const x = vf / top;
+    return x > 1.06 ? 0 : x > 1 ? 1 - (x - 1) / 0.06 : this.gear > 1 ? clamp(0.3 + x * 1.9, 0.3, 1) : 1;
   }
 
   get speed() { return Math.hypot(this.vx, this.vz); }
@@ -74,20 +118,22 @@ export class Car {
     this.throttle = clamp(input.throttle, 0, 1);
     const brake = clamp(input.brake, 0, 1);
     this.braking = brake > 0.05 && vf > 0.5;
+    const pull = this.gearbox(dt, vf, input, brake);
     if (!this.airborne) {
-      if (this.throttle) vf += surf.drive * this.throttle * Math.max(0, 1 - (Math.max(0, vf) / TOP_SPEED) ** 1.7) * dt;
+      if (this.throttle) vf += surf.drive * pull * this.throttle * Math.max(0, 1 - (Math.max(0, vf) / TOP_SPEED) ** 1.7) * dt;
       if (brake) {
         if (vf > 0.4) vf = Math.max(0, vf - 12 * brake * (surf === SURFACE.ice ? 0.55 : 1) * dt);
         else vf = Math.max(-9, vf - 5 * brake * dt);
       }
       if (input.handbrake) vf -= Math.sign(vf) * Math.min(Math.abs(vf), 7 * dt);
       vf -= vf * (surf.drag + (this.throttle || brake ? 0 : 0.22)) * dt;
+      if (this.gear > 0 && vf > GEARS[this.gear - 1] * 1.06) vf -= 3.4 * dt; // engine braking past the limiter
       vf -= G * Math.sin(this.pitch) * 0.55 * dt;
       if (!brake && !this.throttle && Math.abs(vf) < 0.15) vf = 0;
 
       const grip = surf.grip * (input.handbrake ? 0.42 : 1) * (1 - 0.18 * this.throttle * Math.abs(input.steer));
-      const pull = clamp(-vl * 6.5, -grip, grip) * dt;
-      vl += Math.abs(pull) > Math.abs(vl) ? -vl : pull;
+      const side = clamp(-vl * 6.5, -grip, grip) * dt;
+      vl += Math.abs(side) > Math.abs(vl) ? -vl : side;
 
       // Keep steering authority on ice and ease yaw once the rear slides out.
       const yawGrip = surf === SURFACE.ice ? 7.8 : surf.grip;

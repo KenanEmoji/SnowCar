@@ -7,8 +7,10 @@ import { Sound } from './audio.js';
 import { buildHeadlights, Flakes, Spray, Trails } from './effects.js';
 import { buildForest, buildProps, buildRockMeshes, cabinSpots, villagePasses } from './forest.js';
 import { countOn, EFFECTS, fx, on, setAll, setEffect, updateFx } from './fx.js';
-import { buildNiva, loadShell, WHEEL_R } from './niva.js';
-import { clamp, lerp, noise2 } from './noise.js';
+import { EYE } from './cockpit.js';
+import { BEAMS, Lights } from './lights.js';
+import { buildNiva, loadCabin, loadShell, WHEEL_R } from './niva.js';
+import { clamp, lerp, noise2, smoothstep } from './noise.js';
 import { autopilot, Car, TOP_SPEED } from './physics.js';
 import { Post } from './post.js';
 import { buildSky } from './sky.js';
@@ -30,7 +32,7 @@ renderer.info.autoReset = false;
 
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(60, 1, 0.15, 5000);
-const sound = new Sound();
+const sound = new Sound(), lights = new Lights();
 const weatherLevel = $('intensity');
 weatherLevel.value = localStorage.getItem('snowcar.intensity') || '100';
 $('percent').value = weatherLevel.value+'%';
@@ -38,7 +40,7 @@ weatherLevel.oninput = () => {
   localStorage.setItem('snowcar.intensity',weatherLevel.value);
   $('percent').value = weatherLevel.value+'%';
 };
-let storm = localStorage.getItem('snowcar.storm') === '1';
+let storm = localStorage.getItem('snowcar.storm') === '1', night = localStorage.getItem('snowcar.night') === '1', dusk = night ? 1 : 0;
 let state = 'loading', scale = 1, G = null;
 
 const setState = (s) => {
@@ -53,7 +55,7 @@ const nextFrame = () => new Promise((r) => setTimeout(r, 0));
 
 async function load() {
   const T = performance.now(), lap = (n) => import.meta.env.DEV && console.info(`[load] ${n} ${(performance.now() - T).toFixed(0)} ms`);
-  const shellJob = loadShell(); // meshes the body in a worker while the world is built
+  const shellJob = Promise.all([loadShell(), loadCabin()]); // body and cabin are meshed in workers while the world is built
   await Promise.all(['600 20px', '800 20px', 'italic 800 20px'].map((f) => document.fonts.load(`${f} "Barlow Condensed"`, 'SnowCar ƏİŞĞ 77')));
   $('loadtext').textContent = 'Qar yağır'; await nextFrame();
   const cabins = cabinSpots(), pass = villagePasses();
@@ -71,14 +73,14 @@ async function load() {
   const settlement = buildSettlement(scene);
   $('loadtext').textContent = 'Niva yığılır'; await nextFrame();
   lap('props');
-  const niva = buildNiva(await shellJob);
+  const niva = buildNiva(...await shellJob);
   lap('niva');
   scene.add(niva.group);
   const car = new Car(new Obstacles([...trees, ...rocks.map((r) => ({ x: r.x, z: r.z, r: r.r * 0.85 })), ...cabins, ...settlement.obstacles]));
   car.reset(START);
   G = {
     sky, lake, forest, niva, car, settlement,
-    mirrors: createMirrors(niva), nav: new Navigation(camera,terrain,trees),
+    mirrors: createMirrors(niva, EYE), nav: new Navigation(camera,terrain,trees),
     weather: buildStorm(scene), lights: buildHeadlights(niva),
     spray: new Spray(scene), flakes: new Flakes(scene), trails: new Trails(scene),
     post: new Post(renderer),
@@ -93,7 +95,7 @@ async function load() {
 const keys = new Set(), touch = new Set();
 const KEYMAP = { KeyW: 'gas', ArrowUp: 'gas', KeyS: 'brake', ArrowDown: 'brake', KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right', Space: 'hand' };
 const FXKEYS = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6', 'Digit7', 'Digit8', 'Digit9', 'Digit0', 'Minus', 'Equal'];
-const input = { steer: 0, throttle: 0, brake: 0, handbrake: false };
+const input = { steer: 0, throttle: 0, brake: 0, handbrake: false }, padShift = { up: false, down: false };
 
 function readInput(dt) {
   const has = (k) => keys.has(k) || touch.has(k);
@@ -102,10 +104,52 @@ function readInput(dt) {
   if (pad) {
     if (Math.abs(pad.axes[0]) > 0.12) steer = pad.axes[0];
     gas = Math.max(gas, pad.buttons[7].value); brake = Math.max(brake, pad.buttons[6].value); hand ||= pad.buttons[0].pressed;
+    const up = pad.buttons[5].pressed, down = pad.buttons[4].pressed;
+    if (state === 'drive' && up && !padShift.up) shift(1); if (state === 'drive' && down && !padShift.down) shift(-1);
+    padShift.up = up; padShift.down = down;
   }
   input.steer += clamp(steer - input.steer, -dt * 11, dt * 11);
   input.throttle = gas; input.brake = brake; input.handbrake = hand;
   return input;
+}
+
+// ---------- lamps and gear lever
+
+const LAMPS = { KeyZ: 'signal', KeyX: 'hazard', KeyL: 'beam', KeyQ: 'flash' };
+function lamp(what) {
+  if (what === 'signal') lights.cycleSignal();
+  else if (what === 'left' || what === 'right') lights.toggleSignal(what === 'left' ? -1 : 1);
+  else if (what === 'hazard') lights.toggleHazard();
+  else if (what === 'beam') { lights.cycleBeam(); say(BEAMS[lights.beam], 900, true); }
+  else lights.pull(true);
+  sound.click(what === 'hazard' ? 900 : 1500, 0.4, 0.03);
+}
+function shift(d) { if (!G.car.shiftBy(d)) sound.click(260, 0.4, 0.05); }
+for (const b of document.querySelectorAll('#lamps button')) {
+  const what = b.dataset.lamp;
+  if (what !== 'flash') { b.addEventListener('click', () => { lamp(what); b.blur(); }); continue; }
+  b.addEventListener('pointerdown', (e) => { b.setPointerCapture(e.pointerId); lamp('flash'); });
+  for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(n, () => lights.pull(false));
+}
+const lampButtons = Object.fromEntries([...document.querySelectorAll('#lamps button')].map((b) => [b.dataset.lamp, b]));
+let lampKey = '';
+function syncLamps() {
+  const on = { left: lights.left, right: lights.right, hazard: lights.hazard && lights.lit, beam: lights.beam > 0, flash: lights.high };
+  const key = Object.values(on).join() + lights.beam;
+  if (key === lampKey) return;
+  lampKey = key;
+  for (const [k, v] of Object.entries(on)) lampButtons[k].classList.toggle('on', v);
+  lampButtons.beam.dataset.beam = lights.beam; lampButtons.beam.setAttribute('aria-label', BEAMS[lights.beam]);
+  lampButtons.hazard.setAttribute('aria-pressed', lights.hazard);
+}
+const gearCells = [...document.querySelectorAll('#gears i')];
+let gearKey = '';
+function syncGears(car) {
+  const key = car.gearName + car.manual;
+  if (key === gearKey) return;
+  gearKey = key;
+  for (const c of gearCells) { const now = c.textContent === car.gearName; c.className = now ? 'on' : ''; }
+  $('gears').dataset.manual = car.manual;
 }
 
 addEventListener('keydown', (e) => {
@@ -128,12 +172,17 @@ addEventListener('keydown', (e) => {
   else if (e.code === 'KeyV' && playing) cabinView();
   else if (e.code === 'KeyR' && state === 'drive') recover();
   else if (e.code === 'KeyE') panel();
+  else if (e.code === 'KeyT') { toggleNight(); if (playing) say(night ? 'Gecə' : 'Axşam', 900, true); }
+  else if (playing && LAMPS[e.code]) lamp(LAMPS[e.code]);
+  else if (state === 'drive' && (e.code === 'ShiftLeft' || e.code === 'ShiftRight')) shift(1);
+  else if (state === 'drive' && e.code === 'KeyF') shift(-1);
+  else if (state === 'drive' && e.code === 'KeyG') { G.car.manual = !G.car.manual; say(G.car.manual ? 'Əl ilə ötürücü' : 'Avtomat ötürücü', 1300, true); }
   else if (e.code === 'KeyH' && state === 'drive') document.body.classList.toggle('clean');
   else if (e.code === 'KeyN') toggleSound();
   else if (e.code === 'Escape' || e.code === 'KeyP') { if ($('panel').classList.contains('open')) panel(false); else if (playing) pause(); else if (state === 'paused') resume(); }
 });
-addEventListener('keyup', (e) => keys.delete(KEYMAP[e.code]));
-addEventListener('blur', () => { keys.clear(); touch.clear(); });
+addEventListener('keyup', (e) => { keys.delete(KEYMAP[e.code]); if (e.code === 'KeyQ') lights.pull(false); });
+addEventListener('blur', () => { keys.clear(); touch.clear(); lights.pull(false); });
 document.addEventListener('visibilitychange', () => { if (document.hidden && state === 'drive' && !G.nav.busy) pause(); });
 for (const b of document.querySelectorAll('#touch button')) {
   const set = (v) => (e) => { e.preventDefault(); b.classList.toggle('down', v); touch[v ? 'add' : 'delete'](b.dataset.key); };
@@ -171,6 +220,11 @@ $('weather').onclick=()=>{
   localStorage.setItem('snowcar.storm',storm?'1':'0');
   $('weather').setAttribute('aria-pressed',storm);
 };
+function toggleNight() {
+  night = !night; localStorage.setItem('snowcar.night', night ? '1' : '0'); $('night').setAttribute('aria-pressed', night);
+}
+$('night').setAttribute('aria-pressed', night);
+$('night').onclick = toggleNight;
 $('audio').onclick=toggleSound;
 $('map').onclick=toggleMap;
 $('return').onclick=toggleMap;
@@ -213,7 +267,7 @@ const race = { time: 0, done: START, last: 0, running: false, countdown: 0, coun
 const showBest = () => { $('best').textContent = race.best ? `rekord ${fmt(race.best)}` : ''; $('record').textContent = race.best ? `Rekordun: ${fmt(race.best)}` : ''; };
 
 function resetRace() {
-  G.car.reset(START);
+  G.car.reset(START); lights.reset();
   Object.assign(race, { time: 0, done: START, last: G.car.q.i, running: false, countdown: 0, wrong: 0, clean: true, cue: 0, flash: 0 });
   G.post.first = true; rig.init = false;
 }
@@ -317,7 +371,7 @@ let view = 0;
 const rig = { init: false, pos: V(), look: V(), dir: 0, shake: 0, fov: 60, forward: V(), carMat: new THREE.Matrix4() };
 const e1 = new THREE.Euler(0, 0, 0, 'YZX'), tmp = V(), tmp2 = V();
 
-const orbit = { yaw: 0, pitch: 0, zoom: 1 };
+const orbit = { yaw: 0, pitch: 0, zoom: 1 }, seat = { x: 0, z: 0, look: 0, turn: 0 };
 const pointers = new Map();
 function resetCamera() {
   pointers.clear();
@@ -349,8 +403,8 @@ canvas.onpointermove = e => {
   if (!prev) return;
   if (VIEWS[view] === 'hood') view = 0;
   if (inCar() && pointers.size === 1) {
-    orbit.yaw = clamp(orbit.yaw - (e.clientX-prev.clientX)*0.006, -1.43, 1.43);
-    orbit.pitch = clamp(orbit.pitch + (e.clientY-prev.clientY)*0.004, -0.41, 0.26);
+    orbit.yaw = clamp(orbit.yaw - (e.clientX-prev.clientX)*0.0045, -2.6, 2.6);
+    orbit.pitch = clamp(orbit.pitch + (e.clientY-prev.clientY)*0.0035, -0.85, 0.5);
     pointers.set(e.pointerId,e);
     return;
   }
@@ -386,7 +440,6 @@ function placeCar(time) {
     if (k < 2) w.steer.rotation.y = -car.steer;
     w.spin.rotation.z = -car.spin;
   });
-  niva.setBrake(car.braking ? 1 : 0);
   g.updateMatrixWorld();
   rig.carMat.copy(g.matrixWorld);
   rig.forward.set(Math.cos(car.heading), 0, Math.sin(car.heading));
@@ -405,16 +458,21 @@ function moveCamera(dt, time) {
     camera.fov = 42; camera.updateProjectionMatrix(); rig.init = false; return;
   }
   const mode = VIEWS[view];
-  camera.near = inCar() ? 0.023 : 0.15;
+  camera.near = inCar() ? 0.035 : 0.15;
   if (inCar()) {
-    const body = G.niva.body.matrixWorld;
-    camera.position.set(-0.257,1.422,-0.323).applyMatrix4(body);
-    const az = orbit.yaw + car.yawRate*0.07;
-    tmp.set(Math.cos(az), Math.tan(orbit.pitch - 0.142), Math.sin(az)).transformDirection(body);
-    camera.up.set(0,1,0).transformDirection(body);
+    const body = G.niva.body.matrixWorld, h = seat;
+    // the head lags behind the car and glances at the lever during a shift
+    const lean = G.niva.cockpit.lean, glance = car.shift > 0 && car.gear > 0 && !orbit.yaw ? 1 : 0;
+    h.x += (clamp(-lean * 0.0022, -0.024, 0.024) - h.x) * Math.min(1, dt * 6); h.z += (clamp(-car.yawRate * v * 0.0021, -0.03, 0.03) - h.z) * Math.min(1, dt * 5);
+    h.look += (glance - h.look) * Math.min(1, dt * 5); h.turn += (clamp(car.yawRate * 0.16, -0.16, 0.16) - h.turn) * Math.min(1, dt * 5);
+    const bump = calm ? 0 : fast * (car.surface === 'deep' ? 0.0045 : car.surface === 'ice' ? 0.0006 : 0.0018) + clamp(car.hit * 0.004, 0, 0.03);
+    camera.position.set(EYE.x + h.x, EYE.y + noise2(time * 13, 4) * bump, EYE.z + h.z + noise2(time * 11, 8) * bump).applyMatrix4(body);
+    const az = orbit.yaw + h.turn + h.look * 0.05;
+    tmp.set(Math.cos(az), Math.tan(orbit.pitch - 0.185 - h.look * 0.045), Math.sin(az)).transformDirection(body);
+    camera.up.set(0, 1, 0).transformDirection(body);
     camera.lookAt(tmp.add(camera.position));
-    camera.up.set(0,1,0);
-    camera.fov = clamp((camera.aspect < 1 ? 91 : 74) * orbit.zoom, 51, 100);
+    camera.up.set(0, 1, 0);
+    camera.fov = clamp((camera.aspect < 1 ? 88 : camera.aspect < 1.5 ? 74 : 67) * orbit.zoom, 26, 96);
     camera.updateProjectionMatrix();
     return;
   }
@@ -462,30 +520,32 @@ function resize() {
 addEventListener('resize', resize);
 
 /** Lower the resolution when frames are slow, raise it again when there is room. */
-const pace = { sum: 0, n: 0, hold: 0 };
+const pace = { list: [], sum: 0, hold: 0 };
 function adapt(raw) {
   if (document.hidden) return;
-  pace.sum += raw; pace.n++;
-  if (pace.n < 50 && (pace.n < 8 || pace.sum < 1.2)) return;
-  const avg = pace.sum / pace.n; pace.sum = pace.n = 0;
+  pace.sum += raw; pace.list.push(raw);
+  if (pace.list.length < 60 && (pace.list.length < 8 || pace.sum < 1.2)) return;
+  const avg = pace.list.sort((a, b) => a - b)[pace.list.length >> 1]; pace.sum = 0; pace.list = [];
   if (avg > 1 / 48 && scale > 0.5) { scale = Math.max(0.5, scale - 0.12); pace.hold = 8; resize(); }
-  else if (avg < 1 / 58 && scale < 1 && --pace.hold < 0) { scale = Math.min(1, scale + 0.08); pace.hold = 14; resize(); }
+  else if (avg < 1 / 58 && scale < 1 && --pace.hold < 0) { scale = Math.min(1, scale + 0.12); pace.hold = 6; resize(); }
 }
 
-const idle = { steer: 0, throttle: 0, brake: 0, handbrake: true };
-let clock = 0, shownSpeed = -1, fade = 1;
+const idle = { steer: 0, throttle: 0, brake: 0, handbrake: true, clutch: true };
+let handbrake = false, clock = 0, shownSpeed = -1, fade = 1;
 function frame(dt, realDt = dt) {
   const { car, niva, nav } = G;
   const moving = !nav.busy && (state === 'drive' || state === 'show');
   if (moving) {
     clock += dt;
     const held = state === 'drive' && race.countdown > 0;
+    idle.throttle = keys.has('gas') || touch.has('gas') ? 0.8 : 0;
     const cmd = state === 'show' ? autopilot(car, 0.96) : held ? idle : readInput(dt);
     const n = Math.max(1, Math.ceil(dt * 120));
     let hit = 0;
     for (let i = 0; i < n; i++) { car.step(dt / n, cmd); hit = Math.max(hit, car.hit); }
     car.hit = hit;
-    if (held) car.throttle = keys.has('gas') ? 0.8 : 0;
+    if (lights.update(dt, cmd.steer) ) sound.click(lights.lit ? 2300 : 1750, inCar() ? 0.34 : 0.12, 0.012);
+    handbrake = !held && cmd.handbrake;
     updateRace(dt);
     G.spray.update(dt, car, renderer.domElement.height); G.trails.update(car);
   } else if (state === 'menu') clock += dt;
@@ -494,32 +554,34 @@ function frame(dt, realDt = dt) {
   moveCamera(moving ? dt : 0, clock);
   const flight = nav.fly(realDt,car,calm);
   const inside = inCar() && state !== 'menu' && nav.t<0.11;
-  G.sky.update(niva.group.position, rig.forward, clock);
+  dusk += clamp((night ? 1 : 0) - dusk, -realDt * 0.7, realDt * 0.7);
+  const dark = smoothstep(0, 1, dusk) * (1 - flight);
+  G.sky.update(niva.group.position, rig.forward, clock, dark);
   const snow = G.weather(dt,clock,storm ? weatherLevel.valueAsNumber/100 : 0,G.sky,car,inside,flight);
   G.settlement.update(clock,snow,renderer.domElement.height);
   sound.update(car,moving,snow,inside);
-  niva.cockpit(car,sound.rpm || 900,moving ? dt : 0,snow,clock,inside);
+  niva.cockpit.update(car, moving ? dt : 0, { snow, time: clock, inside, lights, handbrake, look: orbit.yaw, night: dark });
+  niva.setLamps(lights, car, dt);
   G.forest.update(camera.position,flight);
   G.flakes.update(clock, renderer.domElement.height);
   if (flight>0.1) G.flakes.points.visible=false;
-  G.lights.update(clock, camera);
+  G.lights.update(clock, camera, lights, car, dt);
 
   fade += ((state === 'paused' ? 0.45 : 0) - fade) * Math.min(1, dt * 5);
   renderer.info.reset();
-  G.mirrors(renderer,scene,inside,clock);
+  if (nav.t < 0.11) G.mirrors.update(renderer, scene, camera, inside);
   G.lake.render(renderer, camera);
-  G.post.render(scene, camera, rig.carMat, { time: clock, dt: Math.max(dt, 1e-3), blur: moving && !calm ? 1.15 : 0, fade, lens: inside ? 0 : snow });
+  G.post.render(scene, camera, rig.carMat, { time: clock, dt: Math.max(dt, 1e-3), blur: moving && !calm ? 1.15 : 0, fade, lens: inside ? 0 : snow, inside });
   const kmh = Math.round(car.speed * 3.6);
   if (kmh !== shownSpeed) { shownSpeed = kmh; $('speed').textContent = kmh; }
   if (moving) nav.update(car);
-  const gear = car.forwardSpeed < -0.5 ? 'R' : kmh < 1 ? 'N' : String((sound.gear || 0)+1);
-  if ($('gear').textContent !== gear) $('gear').textContent = gear;
-  $('revs').style.transform='scaleX('+Math.min(1,(sound.rpm||900)/5400)+')';
+  syncGears(car); syncLamps();
+  $('revs').style.transform = `scaleX(${clamp(car.rpm / 5400, 0, 1).toFixed(3)})`;
   if (document.body.dataset.inside !== String(inCar())) {
     document.body.dataset.inside=String(inCar());
     $('inside').setAttribute('aria-pressed',inCar());
   }
-  const label = storm ? 'ÇOVĞUN' : 'AXŞAM';
+  const label = storm ? 'ÇOVĞUN' : night ? 'GECƏ' : 'AXŞAM';
   if ($('conditions').textContent !== label) $('conditions').textContent = label;
   const status = free ? (car.surface === 'ice' ? 'Buz' : car.surface === 'road' ? 'Yol' : 'Qar') : fmt(race.running ? race.time : 0);
   if ($('time').textContent !== status) $('time').textContent = status;
@@ -536,7 +598,7 @@ function loop(t) {
 
 load().then(() => {
   syncFx(); showBest(); setState('menu');
-  if (import.meta.env.DEV) window.__game = { G, race, fx, renderer, camera, scene, frame, setAll, setEffect, syncFx, startDrive, startShow, resetRace, rig, setState, get scale() { return scale; }, setView(v) { view = v; }, autopilot, track };
+  if (import.meta.env.DEV) window.__game = { G, lights, lamp, orbit, keys, race, fx, renderer, camera, scene, frame, setAll, setEffect, syncFx, startDrive, startShow, resetRace, rig, setState, get scale() { return scale; }, setView(v) { view = v; }, autopilot, track };
   requestAnimationFrame((t) => { lastT = t; loop(t); });
 }).catch((err) => {
   console.error(err);

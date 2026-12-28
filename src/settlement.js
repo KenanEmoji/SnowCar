@@ -2,6 +2,7 @@ import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { ground, VILLAGE } from './world.js';
 import { rng } from './noise.js';
+import { DAY } from './sky.js';
 
 // Furniture beside the valley tracks. All static geometry is batched by surface.
 export function buildSettlement(scene) {
@@ -69,7 +70,7 @@ export function buildSettlement(scene) {
   const geometry=new T.BufferGeometry();
   geometry.setAttribute('position',new T.Float32BufferAttribute(origins,3));
   geometry.setAttribute('phase',new T.Float32BufferAttribute(phase,2));
-  const uniforms={clock:{value:0},wind:{value:0},height:{value:0}};
+  const uniforms={clock:{value:0},wind:{value:0},height:{value:0},day:DAY};
   const plume=new T.Points(geometry,new T.ShaderMaterial({
     transparent:true,depthWrite:false,uniforms,
     vertexShader:`attribute vec2 phase; uniform float clock,wind,height; varying float alpha;
@@ -81,10 +82,10 @@ export function buildSettlement(scene) {
         gl_Position=projectionMatrix*center;
         gl_PointSize=clamp((.8+t*4.)*height/max(1.,-center.z),1.,210.);
       }`,
-    fragmentShader:`varying float alpha;
+    fragmentShader:`varying float alpha; uniform float day;
       void main(){
         float d=length(gl_PointCoord-.5);
-        gl_FragColor=vec4(.54,.57,.61,alpha*(1.-smoothstep(.0,.5,d)));
+        gl_FragColor=vec4(vec3(.54,.57,.61)*max(day,.09),alpha*(1.-smoothstep(.0,.5,d)));
       }`
   }));
   scene.add(plume);

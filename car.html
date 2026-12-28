@@ -7,7 +7,7 @@ import '@fontsource/barlow-condensed/600.css';
 import '@fontsource/barlow-condensed/800.css';
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { buildNiva, loadShell } from './src/niva.js';
+import { buildNiva, loadCabin, loadShell } from './src/niva.js';
 const r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
 document.body.append(r.domElement);
 r.toneMapping = THREE.ACESFilmicToneMapping; r.shadowMap.enabled = true;
@@ -17,7 +17,7 @@ const sun = new THREE.DirectionalLight(0xffffff, 3); sun.position.set(4, 6, 5); 
 Object.assign(sun.shadow.camera, { left: -4, right: 4, top: 4, bottom: -4 }); sun.shadow.mapSize.set(2048, 2048); scene.add(sun);
 const floor = new THREE.Mesh(new THREE.PlaneGeometry(40, 40).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x77797c, roughness: 0.9 })); floor.receiveShadow = true; scene.add(floor);
 await Promise.all([document.fonts.load('600 20px "Barlow Condensed"'), document.fonts.load('800 20px "Barlow Condensed"')]);
-const niva = buildNiva(await loadShell()); scene.add(niva.group);
+const niva = buildNiva(...await Promise.all([loadShell(), loadCabin()])); scene.add(niva.group);
 const cam = new THREE.PerspectiveCamera(32, 1, 0.1, 100);
 // Same six viewpoints as the reference photos.
 const VIEWS = { q: [4.6, 1.75, -3.3], front: [6, 1.05, 0], side: [0, 1.05, 6.2], rearq: [-4.8, 1.55, -3.0], rear: [-6, 1.2, 0], low: [-3.9, 0.35, 2.6] };

@@ -1,5 +1,6 @@
 import * as T from 'three';
 import { rng, lerp } from './noise.js';
+import { DAY } from './sky.js';
 
 // A world-space, camera-centered volume. Each quad spans the projected path
 // of the snowflake during a short exposure, including the velocity of the car.
@@ -10,7 +11,7 @@ export function buildStorm(scene) {
   geo.setIndex([0,1,2,2,1,3]);
   geo.setAttribute('seed',new T.InstancedBufferAttribute(Float32Array.from({length:count*4},random),4));
   geo.instanceCount = count;
-  const uniforms = { clock:{value:0}, velocity:{value:new T.Vector3()}, amount:{value:0}, eye:{value:0} };
+  const uniforms = { clock:{value:0}, velocity:{value:new T.Vector3()}, amount:{value:0}, eye:{value:0}, day:DAY };
   const snow = new T.Mesh(geo,new T.ShaderMaterial({
     uniforms, transparent:true, depthWrite:false, side:T.DoubleSide, forceSinglePass:true,
     vertexShader:`attribute vec4 seed;
@@ -36,15 +37,15 @@ export function buildStorm(scene) {
         uvFlake=position.xy;
         gl_Position=projectionMatrix*vec4(center,1.);
       }`,
-    fragmentShader:`varying vec2 uvFlake; varying float alpha;
+    fragmentShader:`varying vec2 uvFlake; varying float alpha; uniform float day;
       void main(){
-        gl_FragColor=vec4(1.24,1.38,1.55,alpha*(1.-smoothstep(.0,1.,dot(uvFlake,uvFlake)))*.8);
+        gl_FragColor=vec4(vec3(1.24,1.38,1.55)*max(day,.13),alpha*(1.-smoothstep(.0,1.,dot(uvFlake,uvFlake)))*.8);
       }`
   }));
   snow.frustumCulled=false;
   snow.renderOrder=10;
   scene.add(snow);
-  const color = new T.Color(0.45,0.56,0.7);
+  const color = new T.Color(0.45,0.56,0.7), night = new T.Color(0.034,0.043,0.062);
   let power=0;
   return (dt,clock,target,sky,car,inside,flight)=>{
     power = lerp(power,target,1-Math.exp(-dt*2.2));
@@ -55,9 +56,12 @@ export function buildStorm(scene) {
     uniforms.velocity.value.set(car.vx,car.vy,car.vz);
     uniforms.clock.value = clock;
     snow.visible = strength > 0.005;
-    scene.fog.near *= 1-strength;
+    // at night the fog colour already holds the scene; by day the storm fades the sunset out of it
+    const dark = sky.night;
+    if (dark < 0.5) scene.fog.near *= 1-strength;
     scene.fog.far = lerp(scene.fog.far * Math.exp(-strength*2.32*gusts),9800,flight);
-    scene.fog.color.setRGB(.7,.73,.76).lerp(color,strength);
+    if (dark < 0.5) scene.fog.color.setRGB(.7,.73,.76).lerp(color,strength);
+    else scene.fog.color.lerp(night,strength);
     sky.sun.intensity *= 1-strength*0.89;
     sky.dome.material.uniforms.uStorm.value = strength;
     scene.environmentIntensity *= 1-strength*0.37;

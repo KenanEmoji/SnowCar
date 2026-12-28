@@ -24,27 +24,27 @@ export class Post {
     this.rays = half(); this.mips = Array.from({ length: 5 }, () => half()); this.ups = Array.from({ length: 4 }, () => half());
     const invProj = u(new THREE.Matrix4()), depth = u(this.main.depthTexture), color = u(this.main.texture), texel = u(new THREE.Vector2());
 
-    this.mAO = pass({ tDepth: depth, uInvProj: invProj, uProj: u(new THREE.Matrix4()), uTexel: texel }, `varying vec2 vUv; uniform mat4 uProj; uniform vec2 uTexel; ${RECONSTRUCT}
+    this.mAO = pass({ tDepth: depth, uInvProj: invProj, uProj: u(new THREE.Matrix4()), uTexel: texel, uRadius: u(0.85) }, `varying vec2 vUv; uniform float uRadius; uniform mat4 uProj; uniform vec2 uTexel; ${RECONSTRUCT}
       void main(){
         vec3 p = viewPos(vUv); if (-p.z > 160.0) { gl_FragColor = vec4(1.0); return; }
         vec2 t = uTexel;
         vec3 r = viewPos(vUv + vec2(t.x, 0.0)) - p, l = p - viewPos(vUv - vec2(t.x, 0.0)), a = viewPos(vUv + vec2(0.0, t.y)) - p, b = p - viewPos(vUv - vec2(0.0, t.y));
         vec3 n = normalize(cross(abs(r.z) < abs(l.z) ? r : l, abs(a.z) < abs(b.z) ? a : b));
-        float rad = 0.85, rot = ign(gl_FragCoord.xy) * 6.2832, occ = 0.0;
+        float rad = mix(uRadius, 0.85, smoothstep(1.4, 3.0, -p.z)), rot = ign(gl_FragCoord.xy) * 6.2832, occ = 0.0;
         for (int i = 0; i < 14; i++) {
           float k = (float(i) + 0.5) / 14.0, an = rot + float(i) * 2.399963;
           vec3 d = vec3(cos(an) * sqrt(k), sin(an) * sqrt(k), 0.0); d.z = sqrt(max(0.0, 1.0 - k)) * 0.8; // spiral on a hemisphere
           vec3 up = abs(n.y) < 0.9 ? vec3(0,1,0) : vec3(1,0,0), tx = normalize(cross(up, n)), ty = cross(n, tx);
-          vec3 s = p + n * 0.02 + (tx * d.x + ty * d.y + n * d.z) * rad * mix(0.15, 1.0, k * k);
+          vec3 s = p + n * 0.024 * rad + (tx * d.x + ty * d.y + n * d.z) * rad * mix(0.15, 1.0, k * k);
           vec4 c = uProj * vec4(s, 1.0); vec2 q = c.xy / c.w * 0.5 + 0.5;
           float z = viewPos(q).z, diff = z - s.z;
-          occ += step(0.015, diff) * smoothstep(rad * 2.2, rad * 0.4, diff);
+          occ += step(0.018 * rad, diff) * smoothstep(rad * 2.2, rad * 0.4, diff);
         }
         gl_FragColor = vec4(vec3(1.0 - occ / 14.0 * smoothstep(160.0, 60.0, -p.z)), 1.0);
       }`);
     this.mBlur = pass({ tAO: u(null), tDepth: depth, uInvProj: invProj, uDir: u(new THREE.Vector2()) }, `varying vec2 vUv; uniform sampler2D tAO; uniform vec2 uDir; ${RECONSTRUCT}
       void main(){ float z = viewPos(vUv).z, s = 0.0, w = 0.0;
-        for (int i = -3; i <= 3; i++) { vec2 q = vUv + uDir * float(i); float k = exp(-abs(viewPos(q).z - z) * 6.0 / (1.0 - z * 0.05)); s += texture2D(tAO, q).r * k; w += k; }
+        for (int i = -3; i <= 3; i++) { vec2 q = vUv + uDir * float(i); float k = exp(-abs(viewPos(q).z - z) * 6.0 / (0.02 - z * 0.12)); s += texture2D(tAO, q).r * k; w += k; }
         gl_FragColor = vec4(vec3(s / w), 1.0); }`);
     this.mDown = pass({ t: u(null), uT: u(new THREE.Vector2()), uFirst: u(0) }, `varying vec2 vUv; uniform sampler2D t; uniform vec2 uT; uniform float uFirst;
       vec3 s(vec2 o){ vec3 c = clamp(texture2D(t, vUv + o * uT).rgb, vec3(0.0), vec3(24.0)); if (uFirst > 0.5) { float l = max(c.r, max(c.g, c.b)); c *= smoothstep(1.05, 2.4, l); } return c; }
@@ -125,14 +125,14 @@ export class Post {
 
   run(mat, target) { this.quad.material = mat; this.r.setRenderTarget(target); this.r.render(this.scene, this.cam); }
 
-  render(scene, camera, carMatrix, { time, dt, blur, fade, lens = 0 }) {
+  render(scene, camera, carMatrix, { time, dt, blur, fade, lens = 0, inside = false }) {
     const { r } = this, F = this.mFinal.uniforms, on = (e) => fx[e].value > 0.01;
     r.setRenderTarget(this.main); r.clear(); r.render(scene, camera);
     r.shadowMap.autoUpdate = false;
     F.uInvProj.value.copy(camera.projectionMatrixInverse); F.uInvView.value.copy(camera.matrixWorld);
     this.vp.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     if (on('ao')) {
-      this.mAO.uniforms.uProj.value.copy(camera.projectionMatrix);
+      this.mAO.uniforms.uProj.value.copy(camera.projectionMatrix); this.mAO.uniforms.uRadius.value = inside ? 0.085 : 0.85;
       this.run(this.mAO, this.aoA);
       const b = this.mBlur.uniforms;
       b.tAO.value = this.aoA.texture; b.uDir.value.set(1 / this.aoA.width, 0); this.run(this.mBlur, this.aoB);
