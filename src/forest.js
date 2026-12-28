@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { fx } from './fx.js';
 import { fbm2, lerp, rng } from './noise.js';
-import { heightFrom, nearest, track } from './world.js';
+import { heightFrom, nearest, track, VILLAGE, TRAILS } from './world.js';
 
 const NEAR = 105, MAX_NEAR = 900;
 
@@ -96,9 +96,14 @@ function crownMaterial(map, far) {
   return mat;
 }
 
-function bakeImpostor(renderer, geo, trunk, map) {
+function bakeImpostor(renderer, geo, trunk, map, overhead = false) {
   const target = new THREE.WebGLRenderTarget(512, 1024, { samples: 4, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, anisotropy: 8, colorSpace: THREE.SRGBColorSpace });
   const scene = new THREE.Scene(), cam = new THREE.OrthographicCamera(-0.26, 0.26, 1.01, -0.01, -2, 2);
+  if (overhead) {
+    cam.top=.26; cam.bottom=-.26;
+    cam.rotation.x=-Math.PI/2;
+    cam.updateProjectionMatrix();
+  }
   const mat = new THREE.MeshBasicMaterial({ map, alphaTest: 0.35, side: THREE.DoubleSide });
   mat.onBeforeCompile = (s) => {
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vT;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvT = position;');
@@ -143,13 +148,23 @@ export function buildForest(renderer, scene, trees) {
     cones.setMatrixAt(i, o.matrix);
     return o.matrix.clone();
   });
+  // The usual crossed cards vanish directly overhead. Bake a true canopy
+  // from the same pine for the high-altitude view.
+  const canopy = new THREE.InstancedMesh(
+    new THREE.PlaneGeometry(.57,.57).rotateX(-Math.PI/2).translate(0,.61,0),
+    new THREE.MeshBasicMaterial({map:bakeImpostor(renderer,near[0].crown.geometry,trunk,map,true),color:0x85909f,alphaTest:.14}),
+    trees.length
+  );
+  mats.forEach((m,i)=>canopy.setMatrixAt(i,m));
+  scene.add(canopy);
   const colors = trees.map((_, i) => { const v = 0.72 + ((i * 37) % 23) / 60; return tint.clone().setRGB(v * 0.98, v, v * 1.02); });
   const farColors = colors.map((c) => c.clone().multiplyScalar(0.62));
   const last = new THREE.Vector3(1e9, 0, 0);
   return {
-    update(p) {
+    update(p, flight=0) {
       const real = fx.noise.value > 0.5;
       cones.visible = !real;
+      canopy.visible = real && flight>.57;
       for (const n of near) for (const m of [n.crown, n.bark, n.far]) m.visible = real;
       if (last.distanceToSquared(p) < 9 * 9) return;
       last.copy(p);
@@ -251,9 +266,9 @@ export function buildProps(scene) {
 
   // cabins with lit windows
   const wood = new THREE.MeshStandardMaterial({ color: 0x4b3323, roughness: 0.9 }), snow = new THREE.MeshStandardMaterial({ color: 0xe4ebf5, roughness: 0.95 });
-  const glow = new THREE.MeshStandardMaterial({ color: 0x201008, emissive: 0xffa040, emissiveIntensity: 5 });
-  for (const [i, lat] of CABINS) {
-    const [x, z, k] = place(i, lat), h = new THREE.Group();
+  const glow = new THREE.MeshStandardMaterial({ color: 0x201008, emissive: 0xffa040, emissiveIntensity: 2.35 });
+  for (const {x,z,angle} of cabinSpots()) {
+    const h = new THREE.Group();
     const add = (geo, mat, px, py, pz, rx = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(px, py, pz); m.rotation.x = rx; m.castShadow = m.receiveShadow = true; h.add(m); };
     for (let q = 0; q < 9; q++) { add(new THREE.CylinderGeometry(0.17, 0.17, 7.4, 8).rotateZ(Math.PI / 2), wood, 0, 0.2 + q * 0.31, 2.5); add(new THREE.CylinderGeometry(0.17, 0.17, 7.4, 8).rotateZ(Math.PI / 2), wood, 0, 0.2 + q * 0.31, -2.5); }
     add(new THREE.BoxGeometry(6.8, 2.9, 4.9), wood, 0, 1.4, 0);
@@ -262,10 +277,56 @@ export function buildProps(scene) {
     for (const s of [-1, 1]) add(new THREE.BoxGeometry(8, 0.42, 3.75), snow, 0, 3.95, s * 1.5, s * 0.68);
     for (const s of [-1, 1]) for (const wx of [-1.8, 1.8]) add(new THREE.BoxGeometry(1.05, 0.9, 0.08), glow, wx, 1.6, s * 2.7);
     add(new THREE.BoxGeometry(0.7, 1.8, 0.7), wood, 2, 4.9, -0.7);
-    h.position.set(x, yAt(x, z) - 0.2, z); h.rotation.y = -Math.atan2(t.tz[k], t.tx[k]); scene.add(h);
+    add(new THREE.BoxGeometry(.89,.16,.89),dark,2,5.83,-.7);
+    for (const s of [-1,1]) {
+      add(new THREE.BoxGeometry(8.08,.17,3.82),wood,0,3.70,s*1.48,s*.68);
+      for(let j=-3;j<=3;j++) add(new THREE.BoxGeometry(.12,.17,.68),wood,j,2.53,2.62*s);
+      add(new THREE.BoxGeometry(.12,2.5,1.12),dark,s*3.43,1.2,0);
+      add(new THREE.BoxGeometry(.09,.55,.66),glow,s*3.49,1.83,0);
+      for (const wx of [-1.8,1.8]) {
+        add(new THREE.BoxGeometry(.065,.95,.09),wood,wx,1.6,s*2.75);
+        add(new THREE.BoxGeometry(1.16,.065,.09),wood,wx,1.6,s*2.75);
+        add(new THREE.BoxGeometry(1.28,.105,.24),snow,wx,1.12,s*2.73);
+      }
+    }
+    add(new THREE.BoxGeometry(6.85,1,5.08),dark,0,-.36,0);
+    h.position.set(x, yAt(x, z) - 0.2, z); h.rotation.y = angle;
+    // Merge each cabin by material to keep draw calls low.
+    for (const mat of [wood,snow,dark,glow]) {
+      const pieces=h.children.filter(m=>m.material===mat).map(m=>{
+        m.updateMatrix();
+        const geo=m.geometry.index?m.geometry.toNonIndexed():m.geometry;
+        return geo.applyMatrix4(m.matrix);
+      });
+      const part=new THREE.Mesh(mergeGeometries(pieces),mat);
+      part.position.copy(h.position); part.rotation.copy(h.rotation);
+      part.castShadow=part.receiveShadow=true;
+      scene.add(part);
+    }
   }
 }
 
 export const CABINS = [[60, 21], [505, -22], [905, 23], [1180, -21]];
 /** Collision circles for the cabins, and clearings so no tree grows through them. */
-export const cabinSpots = () => CABINS.map(([i, lat]) => { const k = track.wrap(i); return { x: track.x[k] - track.tz[k] * lat, z: track.z[k] + track.tx[k] * lat, r: 3.6 }; });
+export const cabinSpots = () => [
+  ...CABINS.map(([i, lat]) => {
+    const k = track.wrap(i);
+    return { x: track.x[k] - track.tz[k] * lat, z: track.z[k] + track.tx[k] * lat, r: 3.6, angle: -Math.atan2(track.tz[k], track.tx[k]) };
+  }),
+  ...VILLAGE.map(([x,z,angle])=>({x,z,angle,r:3.65})),
+];
+
+// Keep narrow access tracks clear without flattening their underlying terrain.
+export function villagePasses() {
+  const points=TRAILS.flatMap(line=>new THREE.CatmullRomCurve3(line.map(([x,z])=>new THREE.Vector3(x,0,z))).getPoints(140));
+  const cells = new Map();
+  const key=(x,z)=>Math.floor(x/12)*4096+Math.floor(z/12);
+  for(const p of points) {
+    for(let i=-1;i<=1;i++) for(let j=-1;j<=1;j++) {
+      const k=key(p.x+i*12,p.z+j*12);
+      if(!cells.has(k)) cells.set(k,[]);
+      cells.get(k).push(p);
+    }
+  }
+  return o=>cells.get(key(o.x,o.z))?.every(p=>(p.x-o.x)**2+(p.z-o.z)**2 > (4.4+o.r)**2) ?? true;
+}

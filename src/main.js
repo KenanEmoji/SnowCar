@@ -1,7 +1,11 @@
 import * as THREE from 'three';
+import { buildSettlement } from './settlement.js';
+import { createMirrors } from './mirrors.js';
+import { Navigation } from './navigation.js';
+import { buildStorm } from './weather.js';
 import { Sound } from './audio.js';
 import { buildHeadlights, Flakes, Spray, Trails } from './effects.js';
-import { buildForest, buildProps, buildRockMeshes, cabinSpots } from './forest.js';
+import { buildForest, buildProps, buildRockMeshes, cabinSpots, villagePasses } from './forest.js';
 import { countOn, EFFECTS, fx, on, setAll, setEffect, updateFx } from './fx.js';
 import { buildNiva, loadShell, WHEEL_R } from './niva.js';
 import { clamp, lerp, noise2 } from './noise.js';
@@ -9,7 +13,7 @@ import { autopilot, Car, TOP_SPEED } from './physics.js';
 import { Post } from './post.js';
 import { buildSky } from './sky.js';
 import { buildGround, buildLake } from './snow.js';
-import { buildRocks, buildTrees, ground, LAKE, Obstacles, PONDS, SPAWN, track } from './world.js';
+import { buildRocks, buildTrees, ground, Obstacles, SPAWN, track } from './world.js';
 
 const $ = (id) => document.getElementById(id);
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -27,9 +31,24 @@ renderer.info.autoReset = false;
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(60, 1, 0.15, 5000);
 const sound = new Sound();
+const weatherLevel = $('intensity');
+weatherLevel.value = localStorage.getItem('snowcar.intensity') || '100';
+$('percent').value = weatherLevel.value+'%';
+weatherLevel.oninput = () => {
+  localStorage.setItem('snowcar.intensity',weatherLevel.value);
+  $('percent').value = weatherLevel.value+'%';
+};
+let storm = localStorage.getItem('snowcar.storm') === '1';
 let state = 'loading', scale = 1, G = null;
 
-const setState = (s) => { state = s; document.body.dataset.state = s; };
+const setState = (s) => {
+  state = s; document.body.dataset.state = s;
+  if (s === 'menu') {
+    $('lead').textContent = 'Niva Bronto  /  4×4';
+    $('drive').textContent = 'Sərbəst sür';
+    $('race').textContent = 'Ralli · 2,7 km';
+  }
+};
 const nextFrame = () => new Promise((r) => setTimeout(r, 0));
 
 async function load() {
@@ -37,25 +56,33 @@ async function load() {
   const shellJob = loadShell(); // meshes the body in a worker while the world is built
   await Promise.all(['600 20px', '800 20px', 'italic 800 20px'].map((f) => document.fonts.load(`${f} "Barlow Condensed"`, 'SnowCar ƏİŞĞ 77')));
   $('loadtext').textContent = 'Qar yağır'; await nextFrame();
-  const cabins = cabinSpots(), clear = (o) => cabins.every((c) => Math.hypot(c.x - o.x, c.z - o.z) > 8.5);
+  const cabins = cabinSpots(), pass = villagePasses();
+  const clear = o => pass(o) && cabins.every(c => (c.x-o.x)**2+(c.z-o.z)**2 > 8.5**2);
   const trees = buildTrees().filter(clear), rocks = buildRocks().filter(clear);
   lap('layout');
   const sky = buildSky(renderer, scene);
-  const { shared } = buildGround(scene, trees, rocks);
+  const { shared, terrain } = buildGround(scene, trees, rocks);
   lap('ground');
   const lake = buildLake(scene, shared);
   $('loadtext').textContent = 'Meşə böyüyür'; await nextFrame();
   const forest = buildForest(renderer, scene, trees);
   lap('forest');
   buildRockMeshes(scene, rocks); buildProps(scene);
+  const settlement = buildSettlement(scene);
   $('loadtext').textContent = 'Niva yığılır'; await nextFrame();
   lap('props');
   const niva = buildNiva(await shellJob);
   lap('niva');
   scene.add(niva.group);
-  const car = new Car(new Obstacles([...trees, ...rocks.map((r) => ({ x: r.x, z: r.z, r: r.r * 0.85 })), ...cabins]));
+  const car = new Car(new Obstacles([...trees, ...rocks.map((r) => ({ x: r.x, z: r.z, r: r.r * 0.85 })), ...cabins, ...settlement.obstacles]));
   car.reset(START);
-  G = { sky, lake, forest, niva, car, lights: buildHeadlights(niva), spray: new Spray(scene), flakes: new Flakes(scene), trails: new Trails(scene), post: new Post(renderer) };
+  G = {
+    sky, lake, forest, niva, car, settlement,
+    mirrors: createMirrors(niva), nav: new Navigation(camera,terrain,trees),
+    weather: buildStorm(scene), lights: buildHeadlights(niva),
+    spray: new Spray(scene), flakes: new Flakes(scene), trails: new Trails(scene),
+    post: new Post(renderer),
+  };
   resize();
   placeCar(0); G.forest.update(car); updateFx(1);
   await renderer.compileAsync(scene, camera); lap('shaders');
@@ -84,21 +111,30 @@ function readInput(dt) {
 addEventListener('keydown', (e) => {
   if (e.ctrlKey || e.metaKey || e.altKey || state === 'loading') return;
   const playing = state === 'drive' || state === 'show';
+  if (e.target === weatherLevel && e.code.startsWith('Arrow')) return;
+  if (playing && e.code === 'KeyM' && !e.repeat) { toggleMap(); return; }
+  if (G?.nav.busy) {
+    if (e.code === 'Escape' && !e.repeat && G.nav.open) toggleMap();
+    return;
+  }
+  if ($('panel').classList.contains('open') && (e.code==='Tab' || (e.code==='Space' && e.target.closest('button')))) return;
   if (playing && (e.code === 'Tab' || KEYMAP[e.code])) e.preventDefault();
   if (KEYMAP[e.code]) { keys.add(KEYMAP[e.code]); if (state === 'show' && KEYMAP[e.code] !== 'hand') return startDrive(true); }
   if (e.repeat) return;
   const i = FXKEYS.indexOf(e.code);
   if (i >= 0) toggle(EFFECTS[i].id);
   else if (e.code === 'Tab' && playing) toggleAll();
-  else if (e.code === 'KeyC') cycleView();
+  else if (e.code === 'KeyC' && playing) cycleView();
+  else if (e.code === 'KeyV' && playing) cabinView();
   else if (e.code === 'KeyR' && state === 'drive') recover();
   else if (e.code === 'KeyE') panel();
-  else if (e.code === 'KeyM') say(sound.toggle() ? 'Səs bağlıdır' : 'Səs açıqdır', 1200, true);
+  else if (e.code === 'KeyH' && state === 'drive') document.body.classList.toggle('clean');
+  else if (e.code === 'KeyN') toggleSound();
   else if (e.code === 'Escape' || e.code === 'KeyP') { if ($('panel').classList.contains('open')) panel(false); else if (playing) pause(); else if (state === 'paused') resume(); }
 });
 addEventListener('keyup', (e) => keys.delete(KEYMAP[e.code]));
 addEventListener('blur', () => { keys.clear(); touch.clear(); });
-document.addEventListener('visibilitychange', () => { if (document.hidden && state === 'drive') pause(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden && state === 'drive' && !G.nav.busy) pause(); });
 for (const b of document.querySelectorAll('#touch button')) {
   const set = (v) => (e) => { e.preventDefault(); b.classList.toggle('down', v); touch[v ? 'add' : 'delete'](b.dataset.key); };
   b.addEventListener('pointerdown', set(true));
@@ -114,10 +150,39 @@ const rows = EFFECTS.map((e, i) => {
   b.addEventListener('click', () => toggle(e.id));
   return b;
 });
+function toggleMap() {
+  if (state !== 'drive' && state !== 'show') return;
+  panel(false);
+  keys.clear(); touch.clear(); pointers.clear();
+  document.querySelectorAll('#touch .down').forEach(b=>b.classList.remove('down'));
+  G.nav.toggle();
+  G.post.first=true;
+}
+function toggleSound() {
+  sound.toggle();
+  $('audio').setAttribute('aria-pressed',!sound.muted);
+}
+$('audio').setAttribute('aria-pressed',!sound.muted);
+$('weather').setAttribute('aria-pressed',storm);
+$('force').hidden=!storm;
+$('weather').onclick=()=>{
+  $('force').hidden=storm;
+  storm=!storm;
+  localStorage.setItem('snowcar.storm',storm?'1':'0');
+  $('weather').setAttribute('aria-pressed',storm);
+};
+$('audio').onclick=toggleSound;
+$('map').onclick=toggleMap;
+$('return').onclick=toggleMap;
+$('radar').onclick=toggleMap;
+$('camera').onclick=cycleView;
+$('inside').onclick=cabinView;
+$('settings').onclick=()=>panel();
+$('close').onclick=()=>panel(false);
 function syncFx() {
   EFFECTS.forEach((e, i) => { ticks[i].classList.toggle('on', on[e.id]); rows[i].setAttribute('aria-pressed', on[e.id]); });
   $('count').textContent = `${countOn()}/12`;
-  $('all').textContent = countOn() ? 'Hamısını bağla' : 'Hamısını aç';
+  $('all').textContent = countOn() === EFFECTS.length ? 'Hamısını bağla' : 'Hamısını aç';
 }
 let captionTimer = 0;
 function caption(term, line, off) {
@@ -126,7 +191,17 @@ function caption(term, line, off) {
 }
 function toggle(id) { const e = EFFECTS.find((x) => x.id === id); setEffect(id, !on[id]); syncFx(); caption(e.term, on[id] ? e.line : 'bağlandı', !on[id]); }
 function toggleAll() { const v = countOn() < 12; setAll(v); syncFx(); caption(v ? '12/12' : '0/12', v ? 'hamısı açıqdır' : 'ağ kağız və yaşıl konuslar'); }
-function panel(open = !$('panel').classList.contains('open')) { $('panel').classList.toggle('open', open); }
+function panel(open = !$('panel').classList.contains('open')) {
+  $('panel').classList.toggle('open',open);
+  document.body.classList.toggle('settings-open',open);
+  if(open) {
+    touch.clear();
+    document.querySelectorAll('#touch .down').forEach(b=>b.classList.remove('down'));
+    $('panel').scrollTop=0;
+    $('close').focus();
+  }
+  else document.activeElement?.blur();
+}
 let sayTimer = 0;
 function say(text, ms = 1500, small = false) { const t = $('toast'); t.textContent = text; t.className = small ? 'on small' : 'on'; clearTimeout(sayTimer); sayTimer = setTimeout(() => t.classList.remove('on'), ms); }
 
@@ -144,11 +219,15 @@ function resetRace() {
 }
 let free = false;
 function setMode(roam) {
+  if(G.nav.open) G.nav.toggle();
+  G.nav.t=0;
+  G.nav.clear();
   free = roam;
   document.body.dataset.free = String(free);
   $('best').hidden = free;
   $('race').textContent = 'Ralli · 2,7 km';
   $('drive').textContent = 'Sərbəst sür';
+  document.body.classList.remove('clean');
   view = free ? 0 : 1;
   resetCamera();
 }
@@ -163,7 +242,7 @@ function startDrive(takeover = false, roam = true) {
   if (takeover) { race.running = false; race.done = progressIndex(); race.clean = false; }
   else if (free) { resetRace(); spawn(); }
   else { resetRace(); race.countdown = 3; race.count = 4; }
-  if (state === 'show' || !takeover) { setAll(true); syncFx(); }
+  if (state === 'show' || resumeTo === 'show' && state === 'paused') { setAll(true); syncFx(); }
   setState('drive'); $('keys').classList.remove('off'); setTimeout(() => $('keys').classList.add('off'), 9000);
 }
 function startShow() {
@@ -172,8 +251,8 @@ function startShow() {
   setState('show'); $('keys').classList.add('off'); caption('0/12', 'ağ kağız və yaşıl konuslar');
 }
 let resumeTo = 'drive';
-function pause() { resumeTo = state; setState('paused'); $('race').textContent = free ? 'Ralli · 2,7 km' : 'Sərbəst sür'; $('drive').textContent = 'Davam et'; $('lead').textContent = 'Fasilə'; }
-function resume() { setState(resumeTo); $('drive').textContent = 'Sərbəst sür'; document.activeElement?.blur(); }
+function pause() { if(G.nav.open) toggleMap(); panel(false); resumeTo = state; setState('paused'); $('race').textContent = free ? 'Ralli · 2,7 km' : 'Sərbəst sür'; $('drive').textContent = 'Davam et'; $('lead').textContent = 'Fasilə'; }
+function resume() { panel(false); setState(resumeTo); $('drive').textContent = 'Sərbəst sür'; document.activeElement?.blur(); }
 function recover() { if (free) { resetCamera(); spawn(); return; } const i = G.car.q.i; G.car.reset(i); race.last = G.car.q.i; G.post.first = true; rig.init = false; }
 const progressIndex = () => (G.car.q.i > track.count / 2 && race.done < 0 ? G.car.q.i - track.count : G.car.q.i);
 
@@ -186,7 +265,12 @@ $('bars').addEventListener('click', () => panel());
 $('all').addEventListener('click', toggleAll);
 
 function updateRace(dt) {
-  if (free) return;
+  if (free) {
+    const nearEdge = Math.max(Math.abs(G.car.x), Math.abs(G.car.z)) > 688;
+    if (nearEdge && !race.edge) say('Vadinin sərhədi · geri dön', 2300, true);
+    race.edge = nearEdge;
+    return;
+  }
   const { car } = G, n = track.count;
   if (state === 'drive' && race.countdown > 0) {
     race.countdown -= dt;
@@ -222,13 +306,13 @@ function updateShow() {
   while (race.cue < 12 && f >= CUES[race.cue]) { const e = EFFECTS[race.cue++]; setEffect(e.id, true); syncFx(); caption(e.term, e.line); sound.beep(300 + race.cue * 45, 0.12); }
   if (race.flash === 0 && f > 0.925) { race.flash = 1; setAll(false); syncFx(); caption('0/12', 'eyni yol'); }
   if (race.flash === 1 && f > 0.945) { race.flash = 2; setAll(true); syncFx(); caption('12/12', 'eyni yol'); }
-  if (f > 1.02) { setState('menu'); $('lead').textContent = 'İndi sənin növbəndir.'; }
+  if (f > 1.02) setState('menu');
 }
 
 // ---------- car and camera
 
 const V = () => new THREE.Vector3();
-const VIEWS = ['wide', 'chase', 'near', 'hood'];
+const VIEWS = ['wide', 'chase', 'near', 'hood', 'cockpit'];
 let view = 0;
 const rig = { init: false, pos: V(), look: V(), dir: 0, shake: 0, fov: 60, forward: V(), carMat: new THREE.Matrix4() };
 const e1 = new THREE.Euler(0, 0, 0, 'YZX'), tmp = V(), tmp2 = V();
@@ -241,13 +325,21 @@ function resetCamera() {
   rig.init = false;
   if (G) G.post.first = true;
 }
+let exteriorView = 0;
+const inCar = () => VIEWS[view] === 'cockpit';
+function cabinView() {
+  if (!inCar()) exteriorView = view;
+  view = inCar() ? exteriorView : VIEWS.indexOf('cockpit');
+  resetCamera();
+}
 function cycleView() {
+  if (!inCar()) exteriorView = view;
   view = (view + 1) % VIEWS.length;
   resetCamera();
 }
 const canvas = $('view');
 canvas.onpointerdown = e => {
-  if (state !== 'drive' && state !== 'show') return;
+  if (!G || G.nav.busy || state !== 'drive' && state !== 'show') return;
   canvas.setPointerCapture(e.pointerId);
   pointers.set(e.pointerId, e);
 };
@@ -256,6 +348,12 @@ canvas.onpointermove = e => {
   const prev = pointers.get(e.pointerId);
   if (!prev) return;
   if (VIEWS[view] === 'hood') view = 0;
+  if (inCar() && pointers.size === 1) {
+    orbit.yaw = clamp(orbit.yaw - (e.clientX-prev.clientX)*0.006, -1.43, 1.43);
+    orbit.pitch = clamp(orbit.pitch + (e.clientY-prev.clientY)*0.004, -0.41, 0.26);
+    pointers.set(e.pointerId,e);
+    return;
+  }
   const other = [...pointers.values()].find(p => p !== prev);
   if (other) {
     const span = p => Math.max(1, Math.hypot(p.clientX-other.clientX, p.clientY-other.clientY));
@@ -267,7 +365,7 @@ canvas.onpointermove = e => {
   pointers.set(e.pointerId, e);
 };
 canvas.onwheel = e => {
-  if (state !== 'drive' && state !== 'show') return;
+  if (!G || G.nav.busy || state !== 'drive' && state !== 'show') return;
   e.preventDefault();
   if (VIEWS[view] === 'hood') view = 0;
   orbit.zoom = clamp(orbit.zoom * Math.exp(e.deltaY * 0.001), 0.5, 2.4);
@@ -299,6 +397,7 @@ function moveCamera(dt, time) {
   if (state === 'menu' || (state === 'paused' && resumeTo === 'menu')) {
     const a = car.heading + 0.62 + (calm ? 0 : Math.sin(time * 0.11) * 0.42), portrait = innerWidth < innerHeight;
     const r = portrait ? 11.5 : 6.4;
+    camera.near = 0.15;
     camera.position.set(car.x + Math.cos(a) * r, car.y + 1.25, car.z + Math.sin(a) * r);
     camera.position.y = Math.max(camera.position.y, ground(camera.position.x, camera.position.z, car.q.i).y + 0.5);
     tmp.set(-Math.sin(a), 0, Math.cos(a)); // frame the car on the right of the menu
@@ -306,6 +405,19 @@ function moveCamera(dt, time) {
     camera.fov = 42; camera.updateProjectionMatrix(); rig.init = false; return;
   }
   const mode = VIEWS[view];
+  camera.near = inCar() ? 0.023 : 0.15;
+  if (inCar()) {
+    const body = G.niva.body.matrixWorld;
+    camera.position.set(-0.257,1.422,-0.323).applyMatrix4(body);
+    const az = orbit.yaw + car.yawRate*0.07;
+    tmp.set(Math.cos(az), Math.tan(orbit.pitch - 0.142), Math.sin(az)).transformDirection(body);
+    camera.up.set(0,1,0).transformDirection(body);
+    camera.lookAt(tmp.add(camera.position));
+    camera.up.set(0,1,0);
+    camera.fov = clamp((camera.aspect < 1 ? 91 : 74) * orbit.zoom, 51, 100);
+    camera.updateProjectionMatrix();
+    return;
+  }
   // look a little towards where the car is really sliding
   const slide = v > 4 ? Math.atan2(Math.sin(Math.atan2(car.vz, car.vx) - car.heading), Math.cos(Math.atan2(car.vz, car.vx) - car.heading)) : 0;
   const goal = car.heading + (car.forwardSpeed > 2 ? clamp(slide, -0.7, 0.7) * 0.55 : 0);
@@ -340,36 +452,6 @@ function moveCamera(dt, time) {
 
 // ---------- frame
 
-const radar = $('radar').getContext('2d');
-function drawRadar(car) {
-  const g = radar;
-  g.setTransform(1,0,0,1,0,0);
-  g.fillStyle = '#102039';
-  g.fillRect(0,0,320,320);
-  g.translate(160,160);
-  g.scale(0.34,0.34);
-  g.translate(-car.x,-car.z);
-  g.fillStyle = '#70c9e5';
-  for (const p of [LAKE, ...PONDS]) {
-    g.beginPath();
-    g.ellipse(p.x,p.z,p.rx,p.rz,0,0,2*Math.PI);
-    g.fill();
-  }
-  g.strokeStyle = '#d8e3ed';
-  g.lineWidth = 8;
-  g.beginPath();
-  for (let i=0; i<track.count; i+=4) g.lineTo(track.x[i],track.z[i]);
-  g.closePath();
-  g.stroke();
-  g.translate(car.x,car.z);
-  g.rotate(car.heading);
-  g.beginPath();
-  g.moveTo(40,0); g.lineTo(-26,25); g.lineTo(-14,0); g.lineTo(-26,-25); g.closePath();
-  g.fillStyle = '#ff702c';
-  g.lineWidth = 5;
-  g.stroke(); g.fill();
-}
-
 function resize() {
   const dpr = Math.min(devicePixelRatio || 1, 1.5) * scale;
   renderer.setPixelRatio(dpr); renderer.setSize(innerWidth, innerHeight, false);
@@ -382,9 +464,9 @@ addEventListener('resize', resize);
 /** Lower the resolution when frames are slow, raise it again when there is room. */
 const pace = { sum: 0, n: 0, hold: 0 };
 function adapt(raw) {
-  if (raw > 0.25 || document.hidden) return;
+  if (document.hidden) return;
   pace.sum += raw; pace.n++;
-  if (pace.n < 50) return;
+  if (pace.n < 50 && (pace.n < 8 || pace.sum < 1.2)) return;
   const avg = pace.sum / pace.n; pace.sum = pace.n = 0;
   if (avg > 1 / 48 && scale > 0.5) { scale = Math.max(0.5, scale - 0.12); pace.hold = 8; resize(); }
   else if (avg < 1 / 58 && scale < 1 && --pace.hold < 0) { scale = Math.min(1, scale + 0.08); pace.hold = 14; resize(); }
@@ -392,8 +474,9 @@ function adapt(raw) {
 
 const idle = { steer: 0, throttle: 0, brake: 0, handbrake: true };
 let clock = 0, shownSpeed = -1, fade = 1;
-function frame(dt) {
-  const { car, niva } = G, moving = state === 'drive' || state === 'show';
+function frame(dt, realDt = dt) {
+  const { car, niva, nav } = G;
+  const moving = !nav.busy && (state === 'drive' || state === 'show');
   if (moving) {
     clock += dt;
     const held = state === 'drive' && race.countdown > 0;
@@ -409,17 +492,37 @@ function frame(dt) {
   updateFx(dt);
   placeCar(clock);
   moveCamera(moving ? dt : 0, clock);
+  const flight = nav.fly(realDt,car,calm);
+  const inside = inCar() && state !== 'menu' && nav.t<0.11;
   G.sky.update(niva.group.position, rig.forward, clock);
-  G.forest.update(camera.position); G.flakes.update(clock, renderer.domElement.height); G.lights.update(clock, camera);
-  sound.update(car, moving);
+  const snow = G.weather(dt,clock,storm ? weatherLevel.valueAsNumber/100 : 0,G.sky,car,inside,flight);
+  G.settlement.update(clock,snow,renderer.domElement.height);
+  sound.update(car,moving,snow,inside);
+  niva.cockpit(car,sound.rpm || 900,moving ? dt : 0,snow,clock,inside);
+  G.forest.update(camera.position,flight);
+  G.flakes.update(clock, renderer.domElement.height);
+  if (flight>0.1) G.flakes.points.visible=false;
+  G.lights.update(clock, camera);
+
   fade += ((state === 'paused' ? 0.45 : 0) - fade) * Math.min(1, dt * 5);
   renderer.info.reset();
+  G.mirrors(renderer,scene,inside,clock);
   G.lake.render(renderer, camera);
-  G.post.render(scene, camera, rig.carMat, { time: clock, dt: Math.max(dt, 1e-3), blur: moving && !calm ? 1.15 : 0, fade });
-  const kmh = Math.round(Math.abs(car.forwardSpeed) * 3.6);
+  G.post.render(scene, camera, rig.carMat, { time: clock, dt: Math.max(dt, 1e-3), blur: moving && !calm ? 1.15 : 0, fade, lens: inside ? 0 : snow });
+  const kmh = Math.round(car.speed * 3.6);
   if (kmh !== shownSpeed) { shownSpeed = kmh; $('speed').textContent = kmh; }
-  if (free) drawRadar(car);
-  $('time').textContent = free ? (car.surface === 'ice' ? 'Buz' : car.surface === 'road' ? 'Yol' : 'Qar') : fmt(race.running ? race.time : 0);
+  if (moving) nav.update(car);
+  const gear = car.forwardSpeed < -0.5 ? 'R' : kmh < 1 ? 'N' : String((sound.gear || 0)+1);
+  if ($('gear').textContent !== gear) $('gear').textContent = gear;
+  $('revs').style.transform='scaleX('+Math.min(1,(sound.rpm||900)/5400)+')';
+  if (document.body.dataset.inside !== String(inCar())) {
+    document.body.dataset.inside=String(inCar());
+    $('inside').setAttribute('aria-pressed',inCar());
+  }
+  const label = storm ? 'ÇOVĞUN' : 'AXŞAM';
+  if ($('conditions').textContent !== label) $('conditions').textContent = label;
+  const status = free ? (car.surface === 'ice' ? 'Buz' : car.surface === 'road' ? 'Yol' : 'Qar') : fmt(race.running ? race.time : 0);
+  if ($('time').textContent !== status) $('time').textContent = status;
   $('progress').firstElementChild.style.transform = `scaleX(${clamp(race.done / track.count, 0, 1)})`;
 }
 
@@ -428,7 +531,7 @@ function loop(t) {
   requestAnimationFrame(loop);
   const raw = (t - lastT) / 1000; lastT = t;
   if (raw <= 0) return;
-  adapt(raw); frame(Math.min(raw, 0.05));
+  adapt(raw); frame(Math.min(raw, 0.05), Math.min(raw,0.15));
 }
 
 load().then(() => {

@@ -13,6 +13,18 @@ export const PONDS = [
 ];
 export const SPAWN = { x: 125, z: 185, heading: -Math.PI / 2 };
 
+// Unploughed wheel tracks between the settlements, lake and rally circuit.
+export const TRAILS = [
+  [[140,332],[146,267],[131,227],[125,185],[126,155],[109,126],[64,106],[22,77],[19,26],[66,-20],[117,-54],[94,-106],[35,-200]],
+  [[-150,82],[-108,69],[-56,97],[22,77],[64,106],[109,126],[159,123],[220,99],[296,90]],
+  [[-120,322],[-79,255],[-6,224],[46,188],[86,168],[125,185],[189,207],[254,198],[342,200]],
+  [[-178,-4],[-124,-38],[-91,-85],[-49,-111],[94,-106],[212,-94],[295,-63],[358,-20]],
+];
+export const VILLAGE = [
+  [112,172,0.20],[108,152,-0.15],[143,162,0.42],[151,144,-0.18],[95,184,0.12],
+  [-16,107,0.14],[-34,111,-0.24],[-52,81,0.37],[209,77,-0.12],[231,80,0.27],
+];
+
 function basin(x, z, p) {
   const u = (x - p.x) / p.rx, v = (z - p.z) / p.rz;
   return Math.hypot(u, v) + 0.09 * Math.sin(5*u + 2*v) * Math.cos(4*v);
@@ -44,14 +56,14 @@ export function baseHeight(x, z) {
   const r = Math.hypot(x, z);
   const hills = 10 + fbm2(x / 210 + 3.7, z / 210 - 1.3, 3) * 34;
   const bumps = fbm2(x / 46, z / 46, 2) * 3.2;
-  const rim = smoothstep(430, 760, r);
+  const rim = smoothstep(396, 745, r);
   const ridge = 1 - Math.abs(fbm2(x / 330 + 9, z / 330, 3)) * 1.7; // crests, not domes
-  const mountains = rim * (26 + 78 * Math.max(0, ridge) ** 1.5 + 9 * fbm2(x / 70, z / 70, 3));
+  const mountains = rim * (28 + 117 * Math.max(0, ridge) ** 1.5 + 9 * fbm2(x / 70, z / 70, 3));
   const h = Math.max(3.5, hills) + bumps + mountains;
   const lr = lakeR(x, z);
   const natural = lerp(-2.5, h, smoothstep(0.93, 2.1, lr)) + smoothstep(0.98, 1.12, lr) * 1.3;
   const valley = smoothstep(1, 1.55, Math.hypot((x-55)/188, (z-70)/168));
-  const field = lerp(3.4 + 2.4 * noise2(x/78, z/76) + bumps * 0.24, natural, valley);
+  const field = lerp(3.4 + 2.4 * noise2(x/78, z/76) + bumps * 0.43, natural, valley);
   const shore = Math.min(basin(x,z,PONDS[0]), basin(x,z,PONDS[1]));
   return lerp(-0.85, field, smoothstep(0.78, 1.6, shore));
 }
@@ -165,13 +177,13 @@ export function ground(px, pz, hint) {
 }
 
 /** Deterministic forest: { x, z, y, h (height), rot, lean, r (trunk radius) }. */
-export function buildTrees(count = 5200) {
+export function buildTrees(count = 7200) {
   const rand = rng(77);
   const out = [];
   let tries = 0;
   while (out.length < count && tries++ < count * 12) {
     let x, z;
-    if (rand() < 0.62) {
+    if (rand() < 0.46) {
       const i = Math.floor(rand() * track.count);
       const side = rand() < 0.5 ? -1 : 1;
       const d = side * (10.5 + 62 * rand() ** 1.7);
@@ -191,12 +203,12 @@ export function buildTrees(count = 5200) {
     out.push({ x, z, y: y - 0.15, h, rot: rand() * 6.283, lean: (rand() - 0.5) * 0.07, r: 0.16 + h * 0.017 });
   }
   // Small groups mark the shore without closing the open approaches.
-  for (const [cx, cz] of [[68,137],[187,145],[22,60],[214,19],[-105,119],[-29,-28],[65,-66],[169,-34]]) {
+  for (const [cx, cz] of [[97,160],[159,170],[147,201],[111,199],[167,135],[88,197],[-86,38],[28,180],[-53,58],[39,-15],[-103,-144],[68,137],[187,145],[22,60],[214,19],[-105,119],[-29,-28],[65,-66],[169,-34]]) {
     for (let j = 0; j < 13; j++) {
-      const angle = j * 2.4, radius = Math.sqrt(j) * 4;
+      const angle = j * 2.4 + rand(), radius = Math.sqrt(j) * (2.8 + rand());
       const x = cx + Math.cos(angle)*radius, z = cz + Math.sin(angle)*radius;
       const g = ground(x,z);
-      if (g.ice || g.q.dist < 12 || g.y < 0.8) continue;
+      if (Math.abs(x - SPAWN.x) < 10 || g.ice || g.q.dist < 12 || g.y < 0.8) continue;
       const h = 6 + rand()*8;
       out.push({ x, z, y: g.y - 0.15, h, rot: rand()*6.28, lean: 0.04*(rand()-0.5), r: 0.16 + h*0.017 });
     }

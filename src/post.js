@@ -9,7 +9,7 @@ const pass = (uniforms, fragmentShader) => new THREE.ShaderMaterial({ uniforms, 
 const u = (value) => ({ value });
 
 const RECONSTRUCT = `uniform mat4 uInvProj; uniform sampler2D tDepth;
-vec3 viewPos(vec2 uv){ vec4 p = uInvProj * vec4(uv * 2.0 - 1.0, texture2D(tDepth, uv).r * 2.0 - 1.0, 1.0); return p.xyz / p.w; }
+vec3 viewPos(vec2 uv){ vec4 p = uInvProj * vec4(uv * 2.0 - 1.0, textureLod(tDepth, uv, 0.0).r * 2.0 - 1.0, 1.0); return p.xyz / p.w; }
 float ign(vec2 p){ return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }`;
 
 export class Post {
@@ -61,11 +61,12 @@ export class Post {
         gl_FragColor = vec4(s / 56.0 * uAmt, 1.0); }`);
     this.mFinal = pass({
       tColor: color, tDepth: depth, tAO: u(this.aoA.texture), tBloom: u(this.ups[0].texture), tRays: u(this.rays.texture), uInvProj: invProj, uInvView: u(new THREE.Matrix4()), uPrev: u(new THREE.Matrix4()), uCar: u(new THREE.Matrix4()),
-      uBlur: u(0), uAO: fx.ao, uGrade: fx.grade, uBeams: fx.beams, uTime: u(0), uFade: u(0), uAspect: u(1),
-    }, `varying vec2 vUv; uniform sampler2D tColor, tAO, tBloom, tRays; uniform mat4 uInvView, uPrev, uCar; uniform float uBlur, uAO, uGrade, uBeams, uTime, uFade, uAspect; ${RECONSTRUCT}
+      uLens: u(0), uBlur: u(0), uAO: fx.ao, uGrade: fx.grade, uBeams: fx.beams, uTime: u(0), uFade: u(0), uAspect: u(1),
+    }, `varying vec2 vUv; uniform sampler2D tColor, tAO, tBloom, tRays; uniform mat4 uInvView, uPrev, uCar; uniform float uLens, uBlur, uAO, uGrade, uBeams, uTime, uFade, uAspect; ${RECONSTRUCT}
       vec3 worldAt(vec2 uv){ return (uInvView * vec4(viewPos(uv), 1.0)).xyz; }
       bool onCar(vec3 w){ vec3 l = (uCar * vec4(w, 1.0)).xyz; return abs(l.x + 0.08) < 2.05 && l.y > 0.02 && l.y < 2.0 && abs(l.z) < 1.06; }
-      vec3 base(vec2 uv){ return texture2D(tColor, uv).rgb * mix(1.0, mix(0.22, 1.0, texture2D(tAO, uv).r), uAO); }
+      // Motion-blur taps take divergent branches. These render targets only have level zero.
+      vec3 base(vec2 uv){ return textureLod(tColor, uv, 0.0).rgb * mix(1.0, mix(0.22, 1.0, textureLod(tAO, uv, 0.0).r), uAO); }
       vec3 aces(vec3 x){ return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0); }
       vec3 toSRGB(vec3 c){ return mix(c * 12.92, 1.055 * pow(max(c, vec3(1e-5)), vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c)); }
       void main(){
@@ -95,6 +96,17 @@ export class Post {
         f = mix(f, f * f * (3.0 - 2.0 * f), 0.30);
         vec2 o = (vUv - 0.5) * vec2(mix(1.0, uAspect, 0.35), 1.0); f *= 1.0 - smoothstep(0.32, 0.95, length(o)) * 0.42;
         c = mix(toSRGB(flatC), toSRGB(clamp(f, 0.0, 1.0)), uGrade);
+        if(uLens>0.01){
+          // Snow strikes the external lens, melts, then drips down.
+          vec2 p=vUv*vec2(uAspect,1.)*13.;
+          float seed=ign(floor(p));
+          float age=fract(uTime*(1.+seed*.6)+seed*42.);
+          vec2 q=fract(p)-.28-.44*vec2(seed,fract(seed*9.));
+          q.y+=.17*age*age;
+          float r=length(q)*(1.+ign(floor(q*37.))*.42);
+          float wet=(1.-smoothstep(.055,.19,r))*(1.-age)*step(.82,seed);
+          c=mix(c,vec3(.92,.97,1.),wet*uLens*.82);
+        }
         c += (ign(gl_FragCoord.xy + fract(uTime * 7.0) * 113.0) - 0.5) * mix(0.004, 0.022, uGrade);
         gl_FragColor = vec4(mix(c, vec3(0.03, 0.05, 0.10), uFade), 1.0);
       }`);
@@ -113,7 +125,7 @@ export class Post {
 
   run(mat, target) { this.quad.material = mat; this.r.setRenderTarget(target); this.r.render(this.scene, this.cam); }
 
-  render(scene, camera, carMatrix, { time, dt, blur, fade }) {
+  render(scene, camera, carMatrix, { time, dt, blur, fade, lens = 0 }) {
     const { r } = this, F = this.mFinal.uniforms, on = (e) => fx[e].value > 0.01;
     r.setRenderTarget(this.main); r.clear(); r.render(scene, camera);
     r.shadowMap.autoUpdate = false;
@@ -140,6 +152,7 @@ export class Post {
     F.uPrev.value.copy(this.first ? this.vp : this.prev); this.first = false;
     F.uCar.value.copy(carMatrix).invert();
     F.uBlur.value = fx.blur.value * blur * Math.min(3, (1 / 60) / Math.max(dt, 1 / 400));
+    F.uLens.value = lens;
     F.uTime.value = time % 100; F.uFade.value = fade; F.uAspect.value = this.w / this.h;
     this.run(this.mFinal, null);
     this.prev.copy(this.vp);

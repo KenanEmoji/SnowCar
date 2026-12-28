@@ -39,11 +39,11 @@ THREE.ShaderChunk.fog_fragment = `#ifdef USE_FOG
 
 const skyMaterial = (disc) => new THREE.ShaderMaterial({
   side: THREE.BackSide, depthWrite: false, fog: false,
-  uniforms: { uSky: disc ? fx.sky : { value: 1 }, uFlat: { value: FLAT_SKY }, uTime: { value: 0 } },
+  uniforms: { uStorm: { value: 0 }, uSky: disc ? fx.sky : { value: 1 }, uFlat: { value: FLAT_SKY }, uTime: { value: 0 } },
   vertexShader: `varying vec3 vDir; void main(){ vDir = (modelMatrix * vec4(position, 0.0)).xyz;
     vec4 p = projectionMatrix * viewMatrix * vec4(cameraPosition + position, 1.0); gl_Position = p; }`,
   fragmentShader: `${GLSL_NOISE}${GLSL_SKY}
-    varying vec3 vDir; uniform float uSky, uTime; uniform vec3 uFlat;
+    varying vec3 vDir; uniform float uSky, uTime, uStorm; uniform vec3 uFlat;
     void main(){
       vec3 d = normalize(vDir); vec3 c = sc_sky(d);
       if (d.y > 0.0) {
@@ -56,7 +56,12 @@ const skyMaterial = (disc) => new THREE.ShaderMaterial({
         c = mix(c, lit, m * (1.0 - 0.45 * smoothstep(0.3, 0.9, d.y)));
       }
       ${disc ? 'float mu2 = dot(d, SC_SUN); c += vec3(1.0, 0.62, 0.32) * (smoothstep(0.99955, 0.9998, mu2) * 42.0 + pow(max(mu2, 0.0), 900.0) * 3.0);' : ''}
-      gl_FragColor = vec4(mix(uFlat, c, uSky), 1.0);
+      if (uStorm > .001) {
+        vec3 clouds = mix(vec3(.45,.56,.7),vec3(.116,.16,.235),smoothstep(0.,.62,d.y));
+        clouds += (sc_fbm(d.xz*5.+uTime*.09)-.5)*.16*smoothstep(0.,.27,d.y);
+        c = mix(mix(uFlat, c, uSky),clouds,uStorm);
+      } else c=mix(uFlat,c,uSky);
+      gl_FragColor = vec4(c,1.0);
     }`,
 });
 

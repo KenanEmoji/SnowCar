@@ -99,9 +99,11 @@ export class Car {
     this.vx = vf * c - vl * s;
     this.vz = vf * s + vl * c;
     this.heading += this.yawRate * dt;
-    this.x = clamp(this.x + this.vx * dt, -WORLD_SIZE / 2 + 30, WORLD_SIZE / 2 - 30);
-    this.z = clamp(this.z + this.vz * dt, -WORLD_SIZE / 2 + 30, WORLD_SIZE / 2 - 30);
-
+    const bound = WORLD_SIZE / 2 - 30;
+    this.x = clamp(this.x + this.vx * dt, -bound, bound);
+    this.z = clamp(this.z + this.vz * dt, -bound, bound);
+    if (Math.abs(this.x) === bound && this.vx*this.x > 0) this.vx = 0;
+    if (Math.abs(this.z) === bound && this.vz*this.z > 0) this.vz = 0;
     this.hit = 0;
     this.collide();
 

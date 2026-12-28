@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { fx } from './fx.js';
 import { clamp, fbm2, GLSL_NOISE, noise2, smoothstep } from './noise.js';
 import { SUN } from './sky.js';
-import { baseHeight, heightFrom, LAKE, nearest, RIBBON_HALF, track, WORLD_SIZE } from './world.js';
+import { baseHeight, heightFrom, LAKE, TRAILS, nearest, RIBBON_HALF, track, WORLD_SIZE } from './world.js';
 
 function heightToNormal(size, height, strength) {
   const h = new Float32Array(size * size), data = new Uint8Array(size * size * 4);
@@ -69,6 +69,24 @@ function buildWorldMap(trees, rocks) {
       g.closePath(); g.stroke();
     }
   });
+  // The alpha channel stores packed snow under the village trails.
+  const trails = layer(g => {
+    g.fillStyle='#000'; g.fillRect(0,0,S,S);
+    g.lineCap=g.lineJoin='round';
+    for (const line of TRAILS) {
+      const points = new THREE.CatmullRomCurve3(line.map(([x,z])=>new THREE.Vector3(x,0,z))).getPoints(400);
+      for(const [offset,width,shade] of [[0,6.8,'#222'],[0,4.8,'#777'],[-0.8,0.56,'#fff'],[0.8,0.56,'#fff']]) {
+        g.strokeStyle=shade; g.lineWidth=k*width;
+        g.beginPath();
+        points.forEach((p,i)=>{
+          const a=points[Math.max(i-1,0)], b=points[Math.min(i+1,points.length-1)];
+          const scale=offset/Math.hypot(b.x-a.x,b.z-a.z);
+          g.lineTo(to(p.x-(b.z-a.z)*scale),to(p.z+(b.x-a.x)*scale));
+        });
+        g.stroke();
+      }
+    }
+  });
   const shade = layer((g) => {
     const run = Math.hypot(SUN.x, SUN.z), sx = -SUN.x / run, sz = -SUN.z / run, tan = SUN.y / run;
     for (const o of trees) {
@@ -81,7 +99,7 @@ function buildWorldMap(trees, rocks) {
     g.filter = 'blur(1.2px)'; g.drawImage(g.canvas, 0, 0); // one pass for all of them
   });
   const data = new Uint8Array(S * S * 4);
-  for (let i = 0; i < S * S; i++) { data[i * 4] = ao[i * 4]; data[i * 4 + 1] = road[i * 4]; data[i * 4 + 2] = shade[i * 4]; data[i * 4 + 3] = 255; }
+  for (let i = 0; i < S * S; i++) { data[i * 4] = ao[i * 4]; data[i * 4 + 1] = road[i * 4]; data[i * 4 + 2] = shade[i * 4]; data[i * 4 + 3] = trails[i * 4]; }
   const t = new THREE.DataTexture(data, S, S);
   t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true;
   return t;
@@ -110,11 +128,16 @@ function snowMaterial(shared, road) {
       .replace('#include <color_fragment>', `#include <color_fragment>
         {
           vec2 p = vW.xz; float dist = length(vViewPosition);
-          gWorld = texture2D(tWorld, p / ${WORLD_SIZE.toFixed(1)} + 0.5).rgb;
+          vec4 terrainData = texture2D(tWorld, p / ${WORLD_SIZE.toFixed(1)} + 0.5);
+          gWorld = terrainData.rgb;
           gN1 = sc_fbm(p * 0.09); gN2 = sc_fbm(p * 0.85 + gN1 * 3.0);
           float grain = mix(0.5, sc_noise(p * 38.0), smoothstep(26.0, 6.0, dist));
           vec3 snow = mix(vec3(0.70, 0.78, 0.90), vec3(0.93, 0.95, 0.98), smoothstep(0.25, 0.7, gN2 * 0.7 + gN1 * 0.4));
-          snow *= 0.94 + 0.1 * grain;
+          snow *= 0.91 + 0.14 * grain;
+          float path = terrainData.a * (1.0-smoothstep(730.,745.,max(abs(p.x),abs(p.y))));
+          snow *= 1.0 - path * (.73 + .22 * gN2);
+          gPack = path;
+          gRut = smoothstep(.46,.78,path);
           #ifdef SC_ROAD
             float a = abs(vRoad.x);
             float wander = (sc_noise(vec2(vRoad.y * 0.05, 3.0)) - 0.5) * 0.7;
@@ -237,14 +260,17 @@ export function buildGround(scene, trees, rocks) {
     }));
   }
   // far mountains
-  const RINGS = 70, SEG = 460;
+  const RINGS = 118, SEG = 580;
   group.add(gridMesh(SEG, RINGS, (i, j) => {
-    const a = (i % SEG) / SEG * Math.PI * 2, t = j / RINGS, r = 700 + 2300 * t ** 1.4;
+    const a = -(i % SEG) / SEG * Math.PI * 2, t = j / RINGS;
+    // Start around the square boundary so distant ridges never cover the drivable corners.
+    const edge = (half - 12) / Math.max(Math.abs(Math.cos(a)), Math.abs(Math.sin(a)));
+    const r = edge + (3000-edge)*t**1.4;
     const x = Math.cos(a) * r, z = Math.sin(a) * r;
     const ridge = Math.max(0, 1 - Math.abs(fbm2(x / 900 + 4, z / 900, 5)) * 1.55);
     const toSun = Math.max(0, (x * SUN.x + z * SUN.z) / (r * Math.hypot(SUN.x, SUN.z))); // keep the sunset open
-    const peaks = (40 + ridge ** 1.9 * 470 + fbm2(x / 190, z / 190, 4) * 60) * smoothstep(0.02, 0.7, t) * (1 - 0.62 * toSun ** 5);
-    return [x, baseHeight(x, z) * (1 - t * 0.5) + peaks - (r < 780 ? 12 : 0), z];
+    const peaks = (40 + ridge ** 2.3 * 590 + fbm2(x / 190, z / 190, 4) * 60) * smoothstep(0.02, 0.7, t) * (1 - 0.44 * toSun ** 5);
+    return [x, baseHeight(x, z) * (1 - t * 0.5) + peaks - 8*(1-smoothstep(0,0.06,t)), z];
   }, terrain));
 
   // road ribbon with real cross-section
@@ -273,7 +299,7 @@ export function buildGround(scene, trees, rocks) {
     m.geometry.setAttribute('road', new THREE.BufferAttribute(road, 4));
     group.add(m);
   }
-  return { group, shared };
+  return { group, shared, terrain: H };
 }
 
 // ---------- frozen lake with a planar reflection
@@ -333,7 +359,7 @@ export function buildLake(scene, shared) {
           vec3 r = texture2D(tMirror, uv).rgb * 0.4;
           r += texture2D(tMirror, uv + vec2(0.0, blur)).rgb * 0.2 + texture2D(tMirror, uv - vec2(0.0, blur)).rgb * 0.2;
           r += texture2D(tMirror, uv + vec2(blur * 0.5, blur * 2.2)).rgb * 0.1 + texture2D(tMirror, uv - vec2(blur * 0.5, blur * 2.2)).rgb * 0.1;
-          float k = fres * (1.0 - gDrift) * (1.0 - gCrack * 0.5) * uReflect;
+          float k = (1.0-smoothstep(350.,520.,cameraPosition.y)) * fres * (1.0 - gDrift) * (1.0 - gCrack * 0.5) * uReflect;
           outgoingLight = mix(outgoingLight, r, k);
         }
         #include <opaque_fragment>`);

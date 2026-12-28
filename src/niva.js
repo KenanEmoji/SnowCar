@@ -1,4 +1,5 @@
 // The Niva Bronto: SDF body shell plus hand-placed parts.
+import { buildCockpit } from './cockpit.js';
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -400,7 +401,8 @@ export function buildNiva(shell) {
     kit.pair(M.glass, gridGeometry(14, 10, (u, v) => sideAt(...bilerp(grow(q, 0.012), u, v), -0.013)), 0, 0, 0);
     kit.pair(M.rubber, tube(outline(q).map(([x, y]) => sideAt(x, y, 0.001)), 0.0145, 160, 8, true), 0, 0, 0);
   }
-  kit.add(M.glass, gridGeometry(24, 10, (u, v) => frontAt(...bilerp(grow(WINDSHIELD, 0.012), u, v), -0.013)));
+  const pane = gridGeometry(24, 10, (u, v) => frontAt(...bilerp(grow(WINDSHIELD, 0.012), u, v), -0.013));
+  kit.add(M.glass, pane);
   kit.add(M.rubber, tube(outline(WINDSHIELD).map(([z, y]) => frontAt(z, y, 0.002)), 0.0165, 180, 8, true));
   kit.add(M.glass, gridGeometry(24, 10, (u, v) => rearAt(...bilerp(grow(REAR_WINDOW, 0.012), 1 - u, v), -0.013)));
   kit.add(M.rubber, tube(outline(REAR_WINDOW).map(([z, y]) => rearAt(z, y, 0.002)), 0.0165, 180, 8, true));
@@ -506,8 +508,7 @@ export function buildNiva(shell) {
     kit.add(M.trim, tube([s, [(s[0] + m[0]) / 2 + (s[0] > 0 ? 0.008 : -0.008), (s[1] + m[1]) / 2 + 0.008, (s[2] + m[2]) / 2], m], 0.0065, 12, 6));
     kit.add(M.trim, new THREE.SphereGeometry(0.018, 12, 8), ...s);
   };
-  blade([0.02, 1.292], [0.47, 1.31], frontAt, [0.02, 1.235]);
-  blade([-0.46, 1.285], [-0.01, 1.32], frontAt, [-0.42, 1.235]);
+
   blade([0.08, 1.2], [0.4, 1.455], rearAt, [0, 1.12]);
   kit.add(M.trim, cyl(0.0022, 0.24, 6), -0.05, 1.77, 0, 0, 0, 0.75);
   kit.add(M.trim, box(0.05, 0.02, 0.04, 0.008), 0.03, 1.677, 0);
@@ -520,9 +521,7 @@ export function buildNiva(shell) {
   };
   seat(-0.12, 0.33); seat(-0.12, -0.33); seat(-0.92, 0, 1.12);
   kit.add(M.interior, box(0.26, 0.24, 1.34, 0.05, 3), 0.45, 1.07, 0);
-  kit.add(M.interior, box(0.18, 0.09, 0.34, 0.03, 3), 0.42, 1.2, -0.34);
-  kit.add(M.interior, new THREE.TorusGeometry(0.185, 0.014, 10, 40), 0.22, 1.16, -0.34, 0, PI / 2, 0.0);
-  kit.add(M.interior, box(0.02, 0.03, 0.34, 0.01), 0.22, 1.16, -0.34);
+
   kit.add(M.interior, box(0.02, 0.055, 0.2, 0.01), 0.16, 1.52, 0);
   kit.add(M.interior, box(2.1, 0.02, 1.3), -0.5, 0.62, 0);
 
@@ -561,7 +560,7 @@ export function buildNiva(shell) {
   });
 
   return {
-    group: car, body, axles, wheels, materials: M,
+    group: car, body, axles, wheels, materials: M, cockpit: buildCockpit(body,M,pane),
     headlights: [[FX + 0.06, HY, -HZ], [FX + 0.06, HY, HZ]].map((p) => new THREE.Vector3(...p)),
     setBrake(v) { tailMat.emissiveIntensity = 0.5 + v * 2.6; },
   };
