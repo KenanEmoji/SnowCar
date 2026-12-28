@@ -9,7 +9,7 @@ import { autopilot, Car, TOP_SPEED } from './physics.js';
 import { Post } from './post.js';
 import { buildSky } from './sky.js';
 import { buildGround, buildLake } from './snow.js';
-import { buildRocks, buildTrees, ground, Obstacles, track } from './world.js';
+import { buildRocks, buildTrees, ground, LAKE, Obstacles, PONDS, SPAWN, track } from './world.js';
 
 const $ = (id) => document.getElementById(id);
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -76,7 +76,7 @@ function readInput(dt) {
     if (Math.abs(pad.axes[0]) > 0.12) steer = pad.axes[0];
     gas = Math.max(gas, pad.buttons[7].value); brake = Math.max(brake, pad.buttons[6].value); hand ||= pad.buttons[0].pressed;
   }
-  input.steer += clamp(steer - input.steer, -dt * 6, dt * 6);
+  input.steer += clamp(steer - input.steer, -dt * 11, dt * 11);
   input.throttle = gas; input.brake = brake; input.handbrake = hand;
   return input;
 }
@@ -90,7 +90,7 @@ addEventListener('keydown', (e) => {
   const i = FXKEYS.indexOf(e.code);
   if (i >= 0) toggle(EFFECTS[i].id);
   else if (e.code === 'Tab' && playing) toggleAll();
-  else if (e.code === 'KeyC') view = (view + 1) % VIEWS.length;
+  else if (e.code === 'KeyC') cycleView();
   else if (e.code === 'KeyR' && state === 'drive') recover();
   else if (e.code === 'KeyE') panel();
   else if (e.code === 'KeyM') say(sound.toggle() ? 'Səs bağlıdır' : 'Səs açıqdır', 1200, true);
@@ -142,31 +142,51 @@ function resetRace() {
   Object.assign(race, { time: 0, done: START, last: G.car.q.i, running: false, countdown: 0, wrong: 0, clean: true, cue: 0, flash: 0 });
   G.post.first = true; rig.init = false;
 }
-function startDrive(takeover = false) {
+let free = false;
+function setMode(roam) {
+  free = roam;
+  document.body.dataset.free = String(free);
+  $('best').hidden = free;
+  $('race').textContent = 'Ralli · 2,7 km';
+  $('drive').textContent = 'Sərbəst sür';
+  view = free ? 0 : 1;
+  resetCamera();
+}
+function spawn() {
+  G.car.place(SPAWN.x, SPAWN.z, SPAWN.heading);
+  G.post.first = true;
+  rig.init = false;
+}
+function startDrive(takeover = false, roam = true) {
+  setMode(roam);
   sound.start(); panel(false); document.activeElement?.blur();
   if (takeover) { race.running = false; race.done = progressIndex(); race.clean = false; }
+  else if (free) { resetRace(); spawn(); }
   else { resetRace(); race.countdown = 3; race.count = 4; }
   if (state === 'show' || !takeover) { setAll(true); syncFx(); }
   setState('drive'); $('keys').classList.remove('off'); setTimeout(() => $('keys').classList.add('off'), 9000);
 }
 function startShow() {
+  setMode(false);
   sound.start(); panel(false); document.activeElement?.blur(); resetRace(); setAll(false); syncFx();
   setState('show'); $('keys').classList.add('off'); caption('0/12', 'ağ kağız və yaşıl konuslar');
 }
 let resumeTo = 'drive';
-function pause() { resumeTo = state; setState('paused'); $('drive').textContent = 'Davam et'; $('lead').textContent = 'Fasilə'; }
-function resume() { setState(resumeTo); $('drive').textContent = 'Sür'; document.activeElement?.blur(); }
-function recover() { const i = G.car.q.i; G.car.reset(i); race.last = G.car.q.i; G.post.first = true; rig.init = false; }
+function pause() { resumeTo = state; setState('paused'); $('race').textContent = free ? 'Ralli · 2,7 km' : 'Sərbəst sür'; $('drive').textContent = 'Davam et'; $('lead').textContent = 'Fasilə'; }
+function resume() { setState(resumeTo); $('drive').textContent = 'Sərbəst sür'; document.activeElement?.blur(); }
+function recover() { if (free) { resetCamera(); spawn(); return; } const i = G.car.q.i; G.car.reset(i); race.last = G.car.q.i; G.post.first = true; rig.init = false; }
 const progressIndex = () => (G.car.q.i > track.count / 2 && race.done < 0 ? G.car.q.i - track.count : G.car.q.i);
 
 $('drive').addEventListener('click', () => (state === 'paused' ? resume() : startDrive()));
+$('race').addEventListener('click', () => startDrive(false, state === 'paused' && !free));
 $('show').addEventListener('click', startShow);
-$('again').addEventListener('click', () => { $('drive').textContent = 'Sür'; startDrive(); });
+$('again').addEventListener('click', () => { $('drive').textContent = 'Sərbəst sür'; startDrive(false, free); });
 $('pause').addEventListener('click', pause);
 $('bars').addEventListener('click', () => panel());
 $('all').addEventListener('click', toggleAll);
 
 function updateRace(dt) {
+  if (free) return;
   const { car } = G, n = track.count;
   if (state === 'drive' && race.countdown > 0) {
     race.countdown -= dt;
@@ -208,10 +228,51 @@ function updateShow() {
 // ---------- car and camera
 
 const V = () => new THREE.Vector3();
-const VIEWS = ['chase', 'near', 'hood'];
+const VIEWS = ['wide', 'chase', 'near', 'hood'];
 let view = 0;
 const rig = { init: false, pos: V(), look: V(), dir: 0, shake: 0, fov: 60, forward: V(), carMat: new THREE.Matrix4() };
 const e1 = new THREE.Euler(0, 0, 0, 'YZX'), tmp = V(), tmp2 = V();
+
+const orbit = { yaw: 0, pitch: 0, zoom: 1 };
+const pointers = new Map();
+function resetCamera() {
+  pointers.clear();
+  Object.assign(orbit, { yaw: 0, pitch: 0, zoom: 1 });
+  rig.init = false;
+  if (G) G.post.first = true;
+}
+function cycleView() {
+  view = (view + 1) % VIEWS.length;
+  resetCamera();
+}
+const canvas = $('view');
+canvas.onpointerdown = e => {
+  if (state !== 'drive' && state !== 'show') return;
+  canvas.setPointerCapture(e.pointerId);
+  pointers.set(e.pointerId, e);
+};
+canvas.onlostpointercapture = e => pointers.delete(e.pointerId);
+canvas.onpointermove = e => {
+  const prev = pointers.get(e.pointerId);
+  if (!prev) return;
+  if (VIEWS[view] === 'hood') view = 0;
+  const other = [...pointers.values()].find(p => p !== prev);
+  if (other) {
+    const span = p => Math.max(1, Math.hypot(p.clientX-other.clientX, p.clientY-other.clientY));
+    orbit.zoom = clamp(orbit.zoom * span(prev) / span(e), 0.5, 2.4);
+  } else {
+    orbit.yaw -= (e.clientX - prev.clientX) * 0.008;
+    orbit.pitch = clamp(orbit.pitch + (e.clientY - prev.clientY) * 0.006, -0.35, 1.12);
+  }
+  pointers.set(e.pointerId, e);
+};
+canvas.onwheel = e => {
+  if (state !== 'drive' && state !== 'show') return;
+  e.preventDefault();
+  if (VIEWS[view] === 'hood') view = 0;
+  orbit.zoom = clamp(orbit.zoom * Math.exp(e.deltaY * 0.001), 0.5, 2.4);
+};
+canvas.ondblclick = resetCamera;
 
 function placeCar(time) {
   const { car, niva } = G, g = niva.group;
@@ -250,30 +311,64 @@ function moveCamera(dt, time) {
   const goal = car.heading + (car.forwardSpeed > 2 ? clamp(slide, -0.7, 0.7) * 0.55 : 0);
   if (!rig.init) rig.dir = goal;
   rig.dir += Math.atan2(Math.sin(goal - rig.dir), Math.cos(goal - rig.dir)) * Math.min(1, dt * 5.5);
-  const c = Math.cos(rig.dir), s = Math.sin(rig.dir);
+  const c = Math.cos(rig.dir + orbit.yaw), s = Math.sin(rig.dir + orbit.yaw);
   if (mode === 'hood') {
     tmp.set(0.74, 1.44, 0).applyMatrix4(rig.carMat); tmp2.set(14, 0.8, 0).applyMatrix4(rig.carMat);
     rig.pos.copy(tmp); rig.look.copy(tmp2); rig.init = true;
   } else {
-    const far = (mode === 'near' ? 4.7 : 6.3) + fast * 0.5, h = mode === 'near' ? 1.5 : 2.05;
-    tmp.set(car.x - c * far, car.y + h, car.z - s * far);
-    tmp.y = Math.max(tmp.y, ground(tmp.x, tmp.z, car.q.i).y + 0.65);
-    tmp2.set(car.x + c * 5, car.y + 1.15 + Math.sin(car.pitch) * 3, car.z + s * 5);
+    const wide = mode === 'wide';
+    const radius = Math.max(3.7, ((wide ? 8.3 : mode === 'near' ? 4.7 : 6.3) + fast * 0.5) * orbit.zoom);
+    const angle = clamp((wide ? 0.34 : 0.18) + orbit.pitch, -0.15, 1.42);
+    const far = radius * Math.cos(angle);
+    tmp.set(car.x - c * far, car.y + 0.88 + radius * Math.sin(angle), car.z - s * far);
+    tmp.y = Math.max(tmp.y, ground(tmp.x, tmp.z, car.q.i).y + 0.45);
+    const lead = Math.max(0, 1 - Math.abs(Math.sin(orbit.yaw / 2))*3 - Math.abs(orbit.pitch)*3) * Math.min(1, orbit.zoom);
+    tmp2.set(car.x + c * 4 * lead, car.y + 0.88 + Math.sin(car.pitch) * 3 * lead, car.z + s * 4 * lead);
     if (!rig.init) { rig.pos.copy(tmp); rig.look.copy(tmp2); rig.init = true; }
     const ky = 1 - Math.exp(-dt * 9);
-    rig.pos.set(tmp.x, lerp(rig.pos.y, tmp.y, ky), tmp.z); rig.look.set(tmp2.x, lerp(rig.look.y, tmp2.y, ky), tmp2.z);
+    rig.pos.set(tmp.x, Math.max(tmp.y - 0.35, lerp(rig.pos.y, tmp.y, ky)), tmp.z); rig.look.set(tmp2.x, lerp(rig.look.y, tmp2.y, ky), tmp2.z);
   }
   rig.shake = Math.max(rig.shake * Math.exp(-dt * 6), clamp(car.hit * 0.03, 0, 0.35), car.surface === 'deep' ? fast * 0.09 : 0);
   const k = calm ? 0 : rig.shake + fast * fast * 0.014;
   camera.position.copy(rig.pos); camera.position.x += noise2(time * 17, 1) * k; camera.position.y += noise2(time * 19, 2) * k;
   camera.lookAt(rig.look);
   if (!calm) camera.rotateZ(clamp(car.yawRate * v * -0.0011, -0.035, 0.035));
-  rig.fov += ((mode === 'hood' ? 66 : 54) + fast * 22 - rig.fov) * Math.min(1, dt * 4);
+  rig.fov += ((mode === 'wide' ? 70 : mode === 'hood' ? 66 : 54) + fast * (mode === 'wide' ? 10 : 22) - rig.fov) * Math.min(1, dt * 4);
   camera.fov = innerWidth < innerHeight ? Math.min(88, rig.fov * 1.25) : rig.fov;
   camera.updateProjectionMatrix();
 }
 
 // ---------- frame
+
+const radar = $('radar').getContext('2d');
+function drawRadar(car) {
+  const g = radar;
+  g.setTransform(1,0,0,1,0,0);
+  g.fillStyle = '#102039';
+  g.fillRect(0,0,320,320);
+  g.translate(160,160);
+  g.scale(0.34,0.34);
+  g.translate(-car.x,-car.z);
+  g.fillStyle = '#70c9e5';
+  for (const p of [LAKE, ...PONDS]) {
+    g.beginPath();
+    g.ellipse(p.x,p.z,p.rx,p.rz,0,0,2*Math.PI);
+    g.fill();
+  }
+  g.strokeStyle = '#d8e3ed';
+  g.lineWidth = 8;
+  g.beginPath();
+  for (let i=0; i<track.count; i+=4) g.lineTo(track.x[i],track.z[i]);
+  g.closePath();
+  g.stroke();
+  g.translate(car.x,car.z);
+  g.rotate(car.heading);
+  g.beginPath();
+  g.moveTo(40,0); g.lineTo(-26,25); g.lineTo(-14,0); g.lineTo(-26,-25); g.closePath();
+  g.fillStyle = '#ff702c';
+  g.lineWidth = 5;
+  g.stroke(); g.fill();
+}
 
 function resize() {
   const dpr = Math.min(devicePixelRatio || 1, 1.5) * scale;
@@ -323,7 +418,8 @@ function frame(dt) {
   G.post.render(scene, camera, rig.carMat, { time: clock, dt: Math.max(dt, 1e-3), blur: moving && !calm ? 1.15 : 0, fade });
   const kmh = Math.round(Math.abs(car.forwardSpeed) * 3.6);
   if (kmh !== shownSpeed) { shownSpeed = kmh; $('speed').textContent = kmh; }
-  $('time').textContent = fmt(race.running ? race.time : 0);
+  if (free) drawRadar(car);
+  $('time').textContent = free ? (car.surface === 'ice' ? 'Buz' : car.surface === 'road' ? 'Yol' : 'Qar') : fmt(race.running ? race.time : 0);
   $('progress').firstElementChild.style.transform = `scaleX(${clamp(race.done / track.count, 0, 1)})`;
 }
 

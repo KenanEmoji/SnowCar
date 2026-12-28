@@ -338,14 +338,14 @@ export function buildLake(scene, shared) {
         }
         #include <opaque_fragment>`);
   };
-  const lake = new THREE.Mesh(new THREE.PlaneGeometry(LAKE.rx * 2.5, LAKE.rz * 2.5, 1, 1).rotateX(-Math.PI / 2), mat);
-  lake.position.set(LAKE.x, LAKE.y, LAKE.z);
+  const lake = new THREE.Mesh(new THREE.PlaneGeometry(520, 570, 1, 1).rotateX(-Math.PI / 2), mat);
+  lake.position.set(LAKE.x, LAKE.y, -57);
   lake.receiveShadow = true;
   scene.add(lake);
 
   const cam = new THREE.PerspectiveCamera(), pos = new THREE.Vector3(), look = new THREE.Vector3(), view = new THREE.Vector3();
   const plane = new THREE.Plane(), clip = new THREE.Vector4(), q = new THREE.Vector4(), rot = new THREE.Matrix4();
-  const sphere = new THREE.Sphere(lake.position.clone(), LAKE.rx * 1.2), frustum = new THREE.Frustum(), pv = new THREE.Matrix4();
+  const sphere = new THREE.Sphere(lake.position.clone(), 360), frustum = new THREE.Frustum(), pv = new THREE.Matrix4();
   return {
     mesh: lake, target,
     render(renderer, camera) {
@@ -353,7 +353,7 @@ export function buildLake(scene, shared) {
       camera.updateMatrixWorld();
       frustum.setFromProjectionMatrix(pv.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
       pos.setFromMatrixPosition(camera.matrixWorld);
-      if (!frustum.intersectsSphere(sphere) || pos.distanceTo(lake.position) > 330 || pos.y < 0.05) return false;
+      if (!frustum.intersectsSphere(sphere) || pos.distanceTo(lake.position) > 545 || pos.y < 0.05) return false;
       rot.extractRotation(camera.matrixWorld);
       look.set(0, 0, -1).applyMatrix4(rot).add(pos);
       cam.up.set(0, 1, 0).applyMatrix4(rot); cam.up.y *= -1;

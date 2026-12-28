@@ -78,3 +78,15 @@ body:not([data-state='paused']) #again { display: none; }
 }
 @media (max-width: 640px) { #bars { top: calc(var(--edge) + 74px); } #toast { top: 36%; } }
 @media (prefers-reduced-motion: reduce) { * { transition-duration: .01ms !important; } }
+
+#view { touch-action: none; }
+#radar { display: none; inset: auto var(--edge) calc(var(--edge) + 36px) auto;
+  width: clamp(100px, 18vmin, 178px); height: auto; border-radius: 50%;
+  border: 2px solid #ffffff88; box-shadow: 0 3px 16px #08152955; }
+[data-free="true"] #radar { display: block; }
+[data-free="true"] #progress { display: none; }
+[data-free="true"] .time b { font-size: clamp(20px, 3vw, 34px); }
+@media (pointer: coarse) {
+  #radar { bottom: 104px; }
+  #menu .actions button { padding: 10px 14px; font-size: 18px; }
+}

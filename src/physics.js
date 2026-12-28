@@ -10,7 +10,7 @@ const G = 9.81;
 const SURFACE = {
   road: { grip: 11.5, drive: 7.6, drag: 0.05, yaw: 7 },
   ice: { grip: 5.2, drive: 5.2, drag: 0.02, yaw: 3.4 },
-  deep: { grip: 8.5, drive: 6.6, drag: 0.42, yaw: 5 },
+  deep: { grip: 10.2, drive: 7.8, drag: 0.135, yaw: 8 },
 };
 
 export class Car {
@@ -26,6 +26,11 @@ export class Car {
     i = t.wrap(i);
     this.x = t.x[i]; this.z = t.z[i];
     this.heading = Math.atan2(t.tz[i], t.tx[i]); // forward = (cos h, sin h)
+    this.place(this.x, this.z, this.heading, i);
+  }
+
+  place(x, z, heading, i = -1) {
+    Object.assign(this, { x, z, heading, lastMean: undefined });
     this.vx = this.vz = this.vy = 0;
     this.yawRate = this.steer = this.spin = 0;
     this.pitch = this.roll = 0;
@@ -63,7 +68,7 @@ export class Car {
     const surf = SURFACE[this.surface];
 
     const steerMax = lerp(0.6, 0.17, clamp(speed / 34, 0, 1));
-    this.steer += (clamp(input.steer, -1, 1) * steerMax - this.steer) * Math.min(1, dt * 7);
+    this.steer += (clamp(input.steer, -1, 1) * steerMax - this.steer) * Math.min(1, dt * 12);
 
     const prevF = vf;
     this.throttle = clamp(input.throttle, 0, 1);
@@ -75,17 +80,21 @@ export class Car {
         if (vf > 0.4) vf = Math.max(0, vf - 12 * brake * (surf === SURFACE.ice ? 0.55 : 1) * dt);
         else vf = Math.max(-9, vf - 5 * brake * dt);
       }
-      if (input.handbrake) vf -= Math.sign(vf) * Math.min(speed, 4.5 * dt);
+      if (input.handbrake) vf -= Math.sign(vf) * Math.min(Math.abs(vf), 7 * dt);
       vf -= vf * (surf.drag + (this.throttle || brake ? 0 : 0.22)) * dt;
-      vf -= G * Math.sin(this.pitch) * 0.55 * dt; // hills matter
+      vf -= G * Math.sin(this.pitch) * 0.55 * dt;
+      if (!brake && !this.throttle && Math.abs(vf) < 0.15) vf = 0;
 
-      let grip = surf.grip * (input.handbrake ? 0.42 : 1) * (1 - 0.18 * this.throttle * Math.abs(input.steer));
+      const grip = surf.grip * (input.handbrake ? 0.42 : 1) * (1 - 0.18 * this.throttle * Math.abs(input.steer));
       const pull = clamp(-vl * 6.5, -grip, grip) * dt;
       vl += Math.abs(pull) > Math.abs(vl) ? -vl : pull;
 
-      const maxYaw = (surf.grip * (input.handbrake ? 2.1 : 1.32)) / Math.max(6, speed);
+      // Keep steering authority on ice and ease yaw once the rear slides out.
+      const yawGrip = surf === SURFACE.ice ? 7.8 : surf.grip;
+      const maxYaw = yawGrip * (input.handbrake ? 2.35 : 1.35) / Math.max(8, speed);
       const target = clamp((vf * Math.tan(this.steer)) / WHEELBASE, -maxYaw, maxYaw);
-      this.yawRate += (target - this.yawRate) * Math.min(1, dt * surf.yaw);
+      const assist = input.handbrake ? 0 : clamp(vl * 0.085, -0.52, 0.52) * Math.sign(vf);
+      this.yawRate += (target + assist - this.yawRate) * Math.min(1, dt * (surf.yaw + 3));
     }
     this.vx = vf * c - vl * s;
     this.vz = vf * s + vl * c;

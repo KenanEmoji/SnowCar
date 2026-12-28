@@ -1,6 +1,6 @@
 # SnowCar
 
-Brauzerdə işləyən qarlı ralli oyunu. Lada Niva Bronto, 2,7 km meşə yolu, donmuş göl və sürərkən açılıb-bağlanan 12 qrafik effekt. Three.js ilə yazılıb; maşın, meşə, səma, teksturalar və səs tamamilə kodla yaradılır, hazır model və ya şəkil yoxdur.
+Niva Bronto ilə qarlı vadidə sərbəst sür və ya 2,7 km ralli yolunda rekordunu yenilə. Üç donmuş göl, meşə keçidləri və 12 qrafik effekt var. Three.js səhnəsi kodla qurulur. Mühərrik üçün yaradılmış iki səs nümunəsi dövrə və yükə görə qarışdırılır.
 
 ## İşə salmaq
 
@@ -22,8 +22,10 @@ Terminalın göstərdiyi ünvanı aç. `npm run build` hazır versiyanı `dist/`
 | 1–9, 0, -, = | effektləri bir-bir açıb-bağlamaq |
 | Tab | 0/12 ↔ 12/12 |
 | E | effektlərin siyahısı |
-| C | kamera |
-| R | yola qayıtmaq |
+| C | geniş, arxa, yaxın və kapot kameraları |
+| Siçan və ya toxunuş | sürükləyərək ətrafa bax, təkərlə və ya iki barmaqla məsafəni dəyiş |
+| İki klik | kameranı mərkəzləşdir |
+| R | sərbəst sürüşdə başlanğıca, rallidə yola qayıtmaq |
 | M | səs |
 | Esc | fasilə |
 

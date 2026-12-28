@@ -7,6 +7,25 @@ export const RIBBON_HALF = 14;
 export const STEP = 2; // metres between track samples
 export const LAKE = { x: 35, z: -200, rx: 125, rz: 88, y: 0 };
 
+export const PONDS = [
+  { x: 123, z: 64, rx: 77, rz: 48 },
+  { x: -42, z: 169, rx: 52, rz: 36 },
+];
+export const SPAWN = { x: 125, z: 185, heading: -Math.PI / 2 };
+
+function basin(x, z, p) {
+  const u = (x - p.x) / p.rx, v = (z - p.z) / p.rz;
+  return Math.hypot(u, v) + 0.09 * Math.sin(5*u + 2*v) * Math.cos(4*v);
+}
+
+// Wide passes between trees lead out of the valley.
+function clearing(x, z) {
+  return Math.hypot((x - 52) / 218, (z - 56) / 219) < 1 ||
+    Math.abs(x - 90 - 45 * Math.sin(z / 64)) < 30 ||
+    Math.abs(z - 130 - 60 * Math.sin(x / 90)) < 29 ||
+    Math.abs(x + z - 65) < 37;
+}
+
 const CONTROL = [
   [-260, 300], [-120, 322], [20, 288], [140, 332], [272, 300], [342, 200],
   [296, 90], [358, -20], [318, -140], [205, -192], [120, -206], [35, -200],
@@ -30,7 +49,11 @@ export function baseHeight(x, z) {
   const mountains = rim * (26 + 78 * Math.max(0, ridge) ** 1.5 + 9 * fbm2(x / 70, z / 70, 3));
   const h = Math.max(3.5, hills) + bumps + mountains;
   const lr = lakeR(x, z);
-  return lerp(-2.5, h, smoothstep(0.93, 2.1, lr)) + smoothstep(0.98, 1.12, lr) * 1.3;
+  const natural = lerp(-2.5, h, smoothstep(0.93, 2.1, lr)) + smoothstep(0.98, 1.12, lr) * 1.3;
+  const valley = smoothstep(1, 1.55, Math.hypot((x-55)/188, (z-70)/168));
+  const field = lerp(3.4 + 2.4 * noise2(x/78, z/76) + bumps * 0.24, natural, valley);
+  const shore = Math.min(basin(x,z,PONDS[0]), basin(x,z,PONDS[1]));
+  return lerp(-0.85, field, smoothstep(0.78, 1.6, shore));
 }
 
 function buildTrack() {
@@ -124,8 +147,8 @@ export function roadProfile(dist, lat, s, lake) {
   const dry = 1 - lake;
   const ruts = -0.05 * Math.exp(-(((dist - 0.78) / 0.24) ** 2));
   const size = 0.72 + 0.45 * noise2(s * 0.11, lat > 0 ? 5 : 45);
-  const bank = 0.85 * size * Math.exp(-(((dist - 6.7) / 1.05) ** 2));
-  return (ruts + bank + 0.35 * smoothstep(5, 8, dist)) * dry;
+  const bank = 0.19 * size * Math.exp(-(((dist - 6.7) / 1.05) ** 2));
+  return (ruts + bank + 0.12 * smoothstep(5, 8, dist)) * dry;
 }
 
 export function heightFrom(px, pz, q) {
@@ -158,7 +181,7 @@ export function buildTrees(count = 5200) {
       x = (rand() - 0.5) * 1360;
       z = (rand() - 0.5) * 1360;
     }
-    if (lakeR(x, z) < 1.12) continue;
+    if (clearing(x,z) || lakeR(x, z) < 1.12) continue;
     if (noise2(x / 60 + 40, z / 60) < -0.42) continue; // clearings
     const q = nearest(x, z);
     if (q.dist < 9.6) continue;
@@ -166,6 +189,17 @@ export function buildTrees(count = 5200) {
     if (y > 120) continue;
     const h = 5.5 + 9.5 * rand() ** 1.3;
     out.push({ x, z, y: y - 0.15, h, rot: rand() * 6.283, lean: (rand() - 0.5) * 0.07, r: 0.16 + h * 0.017 });
+  }
+  // Small groups mark the shore without closing the open approaches.
+  for (const [cx, cz] of [[68,137],[187,145],[22,60],[214,19],[-105,119],[-29,-28],[65,-66],[169,-34]]) {
+    for (let j = 0; j < 13; j++) {
+      const angle = j * 2.4, radius = Math.sqrt(j) * 4;
+      const x = cx + Math.cos(angle)*radius, z = cz + Math.sin(angle)*radius;
+      const g = ground(x,z);
+      if (g.ice || g.q.dist < 12 || g.y < 0.8) continue;
+      const h = 6 + rand()*8;
+      out.push({ x, z, y: g.y - 0.15, h, rot: rand()*6.28, lean: 0.04*(rand()-0.5), r: 0.16 + h*0.017 });
+    }
   }
   return out;
 }
@@ -179,7 +213,7 @@ export function buildRocks(count = 420) {
     const d = (rand() < 0.5 ? -1 : 1) * (10.5 + 50 * rand() ** 2);
     const x = track.x[i] - track.tz[i] * d, z = track.z[i] + track.tx[i] * d;
     const q = nearest(x, z);
-    if (q.dist < 9.8 || lakeR(x, z) < 1.02) continue;
+    if (clearing(x,z) || q.dist < 9.8 || lakeR(x, z) < 1.02) continue;
     const r = 0.5 + 1.9 * rand() ** 2.2;
     out.push({ x, z, y: heightFrom(x, z, q) - r * 0.2, r, rot: rand() * 6.283, sx: 0.8 + rand() * 0.7, sy: 0.6 + rand() * 0.4 });
   }

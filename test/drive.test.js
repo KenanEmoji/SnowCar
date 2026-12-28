@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { autopilot, Car, TOP_SPEED } from '../src/physics.js';
-import { buildRocks, buildTrees, ground, nearest, Obstacles, RIBBON_HALF, track } from '../src/world.js';
+import { buildRocks, buildTrees, ground, nearest, Obstacles, PONDS, SPAWN, RIBBON_HALF, track } from '../src/world.js';
 
 const DT = 1 / 120;
 const trees = buildTrees(), rocks = buildRocks();
@@ -58,4 +58,21 @@ test('car stops, then reverses', () => {
   assert.ok(car.forwardSpeed > 10);
   for (let i = 0; i < 600; i++) car.step(DT, { throttle: 0, brake: 1, steer: 0, handbrake: false });
   assert.ok(car.forwardSpeed < -2);
+});
+
+test('free drive crosses a frozen pond and returns to snow without obstacles', () => {
+  for (const p of PONDS) assert.ok(ground(p.x, p.z).ice);
+  const car = new Car(new Obstacles([...trees, ...rocks]));
+  car.place(SPAWN.x, SPAWN.z, SPAWN.heading);
+  const surfaces = [];
+  for (let i = 0; i < 1200; i++) {
+    car.step(DT, { steer: 0, throttle: 1, brake: 0, handbrake: false });
+    assert.equal(car.hit, 0);
+    if (surfaces.at(-1) !== car.surface) surfaces.push(car.surface);
+  }
+  assert.deepEqual(surfaces, ['deep', 'ice', 'deep']);
+  assert.ok(car.z < 0);
+  car.place(SPAWN.x, SPAWN.z, SPAWN.heading);
+  assert.equal(car.speed, 0);
+  assert.equal(car.airborne, false);
 });
