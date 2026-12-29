@@ -20,6 +20,7 @@ export class Car {
   constructor(obstacles) {
     this.obstacles = obstacles;
     this.manual = false;
+    this.loose = 0; // metres of loose snow in front of the tyres
     this.wheels = [0, 1, 2, 3].map(() => ({ y: 0, ice: false, road: true }));
     this.reset(0);
   }
@@ -126,12 +127,12 @@ export class Car {
         else vf = Math.max(-9, vf - 5 * brake * dt);
       }
       if (input.handbrake) vf -= Math.sign(vf) * Math.min(Math.abs(vf), 7 * dt);
-      vf -= vf * (surf.drag + (this.throttle || brake ? 0 : 0.22)) * dt;
+      vf -= vf * (surf.drag + this.loose * 0.5 + (this.throttle || brake ? 0 : 0.22)) * dt;
       if (this.gear > 0 && vf > GEARS[this.gear - 1] * 1.06) vf -= 3.4 * dt; // engine braking past the limiter
       vf -= G * Math.sin(this.pitch) * 0.55 * dt;
       if (!brake && !this.throttle && Math.abs(vf) < 0.15) vf = 0;
 
-      const grip = surf.grip * (input.handbrake ? 0.42 : 1) * (1 - 0.18 * this.throttle * Math.abs(input.steer));
+      const grip = surf.grip * (1 - this.loose * 0.8) * (input.handbrake ? 0.42 : 1) * (1 - 0.18 * this.throttle * Math.abs(input.steer));
       const side = clamp(-vl * 6.5, -grip, grip) * dt;
       vl += Math.abs(side) > Math.abs(vl) ? -vl : side;
 

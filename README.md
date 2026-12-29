@@ -10,13 +10,19 @@ Niva Bronto ilə qarlı vadidə sərbəst sür və ya 2,7 km ralli yolunda rekor
 
 **Ötürücü** 1-dən 5-ə qədər özü keçir. **Shift** və **F** ilə əl ilə də dəyişmək olar, **G** avtomata qaytarır.
 
+**Qar** yağdıqca yerə yığılır (tam gücdə təxminən dəqiqə yarıma 24 sm). Təkərlər onu əzir, kənarlara qalaq atır, sürüşəndə iz enlənir. İzlər uzaqlaşıb qayıdanda da yerində qalır, yeni qar isə onları yavaş-yavaş basdırır. Dərin qar maşını ləngidir, öz izinlə getmək asandır.
+
+**J** və **K** sol və sağ pəncərəni açır. Sol pəncərə açılanda sürücü qolunu ora söykəyir, kəskin dönəndə əlini sükana qaytarır. **B** bunu söndürür.
+
+**Kənddə** altı növ ev var: ağac koma, boyalı bağ evi, şale, şüşəbəndli daş ev, üçbucaq ev və anbar. Hər birinin rəngi və detalları fərqlidir.
+
 **T** gecəni açır. Yaxın və uzaq işığın fərqi ən yaxşı gecə görünür.
 
 **E → Qar fırtınası** ilə çovğunu açıb gücünü 20–100% aralığında seç. Külək, görünüş məsafəsi, şüşədəki qar və avtomatik şüşəsilənlər hava ilə dəyişir.
 
 ![Niva Bronto sürücü yerindən](docs/screens/driver.jpg)
 
-[Gecə, uzaq işıq](docs/screens/night.jpg) · [Qar kəndi](docs/screens/village.jpg) · [3D xəritə](docs/screens/aerial.jpg)
+[Gecə, uzaq işıq](docs/screens/night.jpg) · [Əzilən qar](docs/screens/snow.jpg) · [Kənd evi](docs/screens/village.jpg) · [3D xəritə](docs/screens/aerial.jpg)
 
 ## İşə salmaq
 
@@ -48,6 +54,8 @@ Terminalın göstərdiyi ünvanı aç. `npm run build` hazır versiyanı `dist/`
 | Q | uzaq işıqla siqnal, basıb saxlayanda yanılı qalır |
 | Shift / F | sürəti artırmaq / azaltmaq (əl ilə) |
 | G | avtomat və ya əl ilə ötürücü |
+| J / K | sol / sağ pəncərə |
+| B | sol qolu pəncərəyə söykəmək |
 | T | gecə / axşam |
 | R | sərbəst sürüşdə başlanğıca, rallidə yola qayıtmaq |
 | M | 3D xəritə və geri dönüş |
@@ -73,6 +81,8 @@ Gamepad və telefon da işləyir.
 | `src/world.js`, `src/physics.js` | tras, relyef, sürüş fizikası, avtopilot |
 | `src/snow.js`, `src/sky.js`, `src/forest.js` | qar və göl, səma və günəş, meşə |
 | `src/effects.js`, `src/post.js` | qar dumanı, izlər, faralar, son görüntü emalı |
+| `src/tracks.js`, `src/snowcover.js` | yığılan qar və təkər izləri |
+| `src/houses.js` | evlər |
 | `src/weather.js`, `src/settlement.js` | külək, qar fırtınası və kənd detalları |
 | `src/cabin-shapes.js`, `src/cabin.js`, `src/cabin-material.js` | salonun formaları, detalları və materialları |
 | `src/cockpit.js`, `src/driver.js`, `src/mirrors.js` | şüşəsilənlər, əllər və qollar, güzgülər |

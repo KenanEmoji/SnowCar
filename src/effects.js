@@ -49,8 +49,8 @@ export class Spray {
   update(dt, car, height) {
     const v = car.speed, c = Math.cos(car.heading), s = Math.sin(car.heading), R = Math.random;
     if (!car.airborne && v > 1.5) {
-      const deep = car.surface === 'deep' ? 1.7 : car.surface === 'ice' ? 0.45 : 1;
-      this.debt += dt * clamp(v * 7 + car.slip * 55 + car.throttle * 30, 0, 460) * deep;
+      const deep = car.surface === 'deep' ? 1.7 : car.surface === 'ice' ? 0.45 : 1, plough = 1 + (car.loose ?? 0) * 6;
+      this.debt += dt * clamp(v * 7 + car.slip * 55 + car.throttle * 30, 0, 460) * deep * plough;
       const side = clamp(-car.lateral, -9, 9);
       while (this.debt > 1) {
         this.debt--;

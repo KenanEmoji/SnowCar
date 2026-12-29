@@ -24,11 +24,14 @@ function grip(y, z, radius) {
   });
   return flex;
 }
+/** Wrist on the door sill, in the mirrored space of the left hand. */
+const SILL = V(0.005, 1.262, 0.765);
 const RIM = { y: 0.083, z: 0.0305 }, BALL = { y: 0.066, z: 0.04 };
 const POSES = {
   wheel: { flex: grip(RIM.y, RIM.z, () => WHEEL.tube + 0.001), thumb: [[0.62, 0.6, 0.5], [0.72, 0.12, 0.68], [0.5, 0.25, 0.83]] },
   ball: { flex: grip(BALL.y, BALL.z, (x) => Math.sqrt(Math.max(0.00012, 0.0268 ** 2 - x * x))), thumb: [[0.66, 0.6, 0.5], [0.12, 0.72, 0.7], [-0.2, 0.7, 0.72]] },
   brake: { flex: grip(0.078, 0.03, () => 0.0165), thumb: [[0.7, 0.55, 0.5], [0.5, 0.45, 0.8], [0.1, 0.3, 0.95]] },
+  sill: { flex: FINGERS.map((_, i) => [0.42 + i * 0.05, 0.5, 0.3]), thumb: [[0.75, 0.6, 0.3], [0.55, 0.8, 0.25], [0.4, 0.88, 0.25]] },
   open: { flex: FINGERS.map((_, i) => [0.22 + i * 0.03, 0.34, 0.2]), thumb: [[0.8, 0.6, 0.25], [0.7, 0.75, 0.2], [0.62, 0.8, 0.22]] },
 };
 const mix = (a, b, t) => ({ flex: a.flex.map((f, i) => f.map((v, k) => lerp(v, b.flex[i][k], t))), thumb: a.thumb.map((d, i) => d.map((v, k) => lerp(v, b.thumb[i][k], t))) });
@@ -129,7 +132,7 @@ export class Driver {
     const front = limb(cloth, V(-0.47, 0.86, DRIVER_Z), V(-0.52, 1.07, DRIVER_Z), 0.145, 0.15, 2); this.torso = [front];
     for (const [r, p, m] of [[0.151, V(-0.52, 1.07, DRIVER_Z), cloth], [0.09, V(-0.46, 0.855, DRIVER_Z - 0.095), denim], [0.09, V(-0.46, 0.855, DRIVER_Z + 0.095), denim]]) { const b = add(new THREE.SphereGeometry(r, 28, 20), m); b.position.copy(p); if (m === cloth) this.torso.push(b); }
 
-    this.reach = 0; this.pull = 0; this.linger = 0;
+    this.reach = 0; this.pull = 0; this.linger = 0; this.lean = 0; this.busy = 0;
     this.tmp = { a: V(), b: V(), c: V(), q: new THREE.Quaternion(), p: V(), q2: new THREE.Quaternion(), m: new THREE.Matrix4() };
   }
 
@@ -160,7 +163,21 @@ export class Driver {
     this.pull = clamp(this.pull + Math.sign(grab - this.pull) * dt * 5.6 * (Math.abs(grab - this.pull) > 0.001 ? 1 : 0), 0, 1);
 
     this.onRim(1.42 - wheel, -DRIVER_Z, this.left.pos, this.left.quat);
-    this.left.apply(POSES.wheel);
+    // left arm on the window sill, elbow out. A hard turn brings the hand back to the wheel
+    if (Math.abs(wheel) > 0.62) this.busy = 0.9; else this.busy -= dt;
+    const rest = st.armOut && this.busy <= 0 ? 1 : 0;
+    this.lean = clamp(this.lean + Math.sign(rest - this.lean) * Math.min(Math.abs(rest - this.lean), dt * (rest ? 1.5 : 3.2)), 0, 1);
+    let grip2 = POSES.wheel;
+    if (this.lean > 0) {
+      const t = smoothstep(0, 1, this.lean), up = Math.sin(t * PI), L = this.left, sway = Math.sin(performance.now() * 0.0007) * 0.012;
+      const yy = T.a.set(0.95, -0.14 + sway, 0.2).normalize(), zz = T.b.set(-0.12, -0.96, 0.24); zz.addScaledVector(yy, -zz.dot(yy)).normalize();
+      T.q2.setFromRotationMatrix(basis.makeBasis(T.c.crossVectors(yy, zz), yy, zz));
+      T.p.set(0.002, -0.05, 0).applyQuaternion(T.q2).negate().add(SILL); // the wrist lies on the sill
+      L.pos.lerp(T.p, t); L.pos.y += up * 0.09; L.pos.z -= up * 0.03; L.quat.slerp(T.q2, t);
+      grip2 = t < 0.5 ? mix(POSES.wheel, POSES.open, smoothstep(0, 0.4, t)) : mix(POSES.open, POSES.sill, smoothstep(0.55, 1, t));
+    }
+    this.left.apply(grip2);
+    this.arms[0].lean = smoothstep(0, 1, this.lean);
     const R = this.right;
     this.onRim(1.42 + wheel, DRIVER_Z, R.pos, R.quat);
     let pose = POSES.wheel;
@@ -186,11 +203,12 @@ export class Driver {
   }
 
   solve(arm, hand) {
-    const T = this.tmp, L1 = 0.31, L2 = 0.275, s = arm.s;
+    const T = this.tmp, L1 = 0.31, L2 = 0.275, s = arm.s, lean = arm.lean ?? 0;
+    if (s < 0) arm.shoulder.set(-0.5 + 0.04 * lean, 1.15 + 0.045 * lean, DRIVER_Z - 0.2 - 0.05 * lean);
     arm.wrist.set(0.002, -0.05, 0).applyQuaternion(hand.quat).add(hand.pos); if (s < 0) arm.wrist.z *= -1;
     const d = T.a.subVectors(arm.wrist, arm.shoulder), dist = Math.min(d.length(), L1 + L2 - 0.002); d.normalize();
     const along = (L1 * L1 - L2 * L2 + dist * dist) / (2 * dist), up = Math.sqrt(Math.max(0, L1 * L1 - along * along));
-    const hint = T.b.set(-0.1, -1, s * 0.55); hint.addScaledVector(d, -hint.dot(d)).normalize();
+    const hint = T.b.set(-0.1 * (1 - lean), -1 + 1.12 * lean, s * (0.55 + 0.45 * lean)); hint.addScaledVector(d, -hint.dot(d)).normalize();
     arm.elbow.copy(arm.shoulder).addScaledVector(d, along).addScaledVector(hint, up);
     this.stretch(arm.fore, arm.wrist, arm.elbow); this.stretch(arm.upper, arm.elbow, arm.shoulder); arm.joint.position.copy(arm.elbow);
     const dir = T.c.subVectors(arm.elbow, arm.wrist).normalize(), q = T.q.setFromUnitVectors(V(0, 1, 0), dir);

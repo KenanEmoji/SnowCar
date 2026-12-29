@@ -3,7 +3,8 @@ import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { fx } from './fx.js';
 import { fbm2, lerp, rng } from './noise.js';
-import { heightFrom, nearest, track, VILLAGE, TRAILS } from './world.js';
+import { heightFrom, nearest, track, TRAILS } from './world.js';
+import { HOUSES } from './houses.js';
 
 const NEAR = 105, MAX_NEAR = 900;
 
@@ -264,57 +265,10 @@ export function buildProps(scene) {
   arch.position.set(t.x[0], t.y[0], t.z[0]); arch.rotation.y = Math.atan2(t.tx[0], t.tz[0]);
   arch.traverse((m) => { m.castShadow = m.receiveShadow = true; }); scene.add(arch);
 
-  // cabins with lit windows
-  const wood = new THREE.MeshStandardMaterial({ color: 0x4b3323, roughness: 0.9 }), snow = new THREE.MeshStandardMaterial({ color: 0xe4ebf5, roughness: 0.95 });
-  const glow = new THREE.MeshStandardMaterial({ color: 0x201008, emissive: 0xffa040, emissiveIntensity: 2.35 });
-  for (const {x,z,angle} of cabinSpots()) {
-    const h = new THREE.Group();
-    const add = (geo, mat, px, py, pz, rx = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(px, py, pz); m.rotation.x = rx; m.castShadow = m.receiveShadow = true; h.add(m); };
-    for (let q = 0; q < 9; q++) { add(new THREE.CylinderGeometry(0.17, 0.17, 7.4, 8).rotateZ(Math.PI / 2), wood, 0, 0.2 + q * 0.31, 2.5); add(new THREE.CylinderGeometry(0.17, 0.17, 7.4, 8).rotateZ(Math.PI / 2), wood, 0, 0.2 + q * 0.31, -2.5); }
-    add(new THREE.BoxGeometry(6.8, 2.9, 4.9), wood, 0, 1.4, 0);
-    const gable = new THREE.Shape([[-2.6, 0], [2.6, 0], [0, 2.1]].map((p) => new THREE.Vector2(...p)));
-    add(new THREE.ExtrudeGeometry(gable, { depth: 6.8, bevelEnabled: false }).rotateY(Math.PI / 2).translate(-3.4, 0, 0), wood, 0, 2.8, 0);
-    for (const s of [-1, 1]) add(new THREE.BoxGeometry(8, 0.42, 3.75), snow, 0, 3.95, s * 1.5, s * 0.68);
-    for (const s of [-1, 1]) for (const wx of [-1.8, 1.8]) add(new THREE.BoxGeometry(1.05, 0.9, 0.08), glow, wx, 1.6, s * 2.7);
-    add(new THREE.BoxGeometry(0.7, 1.8, 0.7), wood, 2, 4.9, -0.7);
-    add(new THREE.BoxGeometry(.89,.16,.89),dark,2,5.83,-.7);
-    for (const s of [-1,1]) {
-      add(new THREE.BoxGeometry(8.08,.17,3.82),wood,0,3.70,s*1.48,s*.68);
-      for(let j=-3;j<=3;j++) add(new THREE.BoxGeometry(.12,.17,.68),wood,j,2.53,2.62*s);
-      add(new THREE.BoxGeometry(.12,2.5,1.12),dark,s*3.43,1.2,0);
-      add(new THREE.BoxGeometry(.09,.55,.66),glow,s*3.49,1.83,0);
-      for (const wx of [-1.8,1.8]) {
-        add(new THREE.BoxGeometry(.065,.95,.09),wood,wx,1.6,s*2.75);
-        add(new THREE.BoxGeometry(1.16,.065,.09),wood,wx,1.6,s*2.75);
-        add(new THREE.BoxGeometry(1.28,.105,.24),snow,wx,1.12,s*2.73);
-      }
-    }
-    add(new THREE.BoxGeometry(6.85,1,5.08),dark,0,-.36,0);
-    h.position.set(x, yAt(x, z) - 0.2, z); h.rotation.y = angle;
-    // Merge each cabin by material to keep draw calls low.
-    for (const mat of [wood,snow,dark,glow]) {
-      const pieces=h.children.filter(m=>m.material===mat).map(m=>{
-        m.updateMatrix();
-        const geo=m.geometry.index?m.geometry.toNonIndexed():m.geometry;
-        return geo.applyMatrix4(m.matrix);
-      });
-      const part=new THREE.Mesh(mergeGeometries(pieces),mat);
-      part.position.copy(h.position); part.rotation.copy(h.rotation);
-      part.castShadow=part.receiveShadow=true;
-      scene.add(part);
-    }
-  }
 }
 
-export const CABINS = [[60, 21], [505, -22], [905, 23], [1180, -21]];
-/** Collision circles for the cabins, and clearings so no tree grows through them. */
-export const cabinSpots = () => [
-  ...CABINS.map(([i, lat]) => {
-    const k = track.wrap(i);
-    return { x: track.x[k] - track.tz[k] * lat, z: track.z[k] + track.tx[k] * lat, r: 3.6, angle: -Math.atan2(track.tz[k], track.tx[k]) };
-  }),
-  ...VILLAGE.map(([x,z,angle])=>({x,z,angle,r:3.65})),
-];
+/** House plots, kept clear of trees and rocks. */
+export const cabinSpots = () => HOUSES.map(({ x, z, a }) => ({ x, z, angle: a, r: 3.65 }));
 
 // Keep narrow access tracks clear without flattening their underlying terrain.
 export function villagePasses() {

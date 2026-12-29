@@ -1,6 +1,7 @@
 import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { ground, VILLAGE } from './world.js';
+import { chimneys } from './houses.js';
 import { rng } from './noise.js';
 import { DAY } from './sky.js';
 
@@ -63,8 +64,8 @@ export function buildSettlement(scene) {
 
   // Thin drifting chimney plumes using one point cloud for the whole valley.
   const origins=[], phase=[];
-  for (const [x,z,a] of VILLAGE) for(let i=0;i<20;i++) {
-    origins.push(x+2*Math.cos(a)-.7*Math.sin(a),ground(x,z).y+5.61,z-2*Math.sin(a)-.7*Math.cos(a));
+  for (const top of chimneys()) for(let i=0;i<20;i++) {
+    origins.push(...top);
     phase.push(i/20,rand());
   }
   const geometry=new T.BufferGeometry();

@@ -370,9 +370,23 @@ export function buildNiva(shell, shapes) {
     return q.map((p) => [p[0] + Math.sign(p[0] - c[0]) * a, p[1] + Math.sign(p[1] - c[1]) * a]);
   };
   for (const q of Object.values(SIDE_WINDOWS)) {
-    kit.pair(M.glass, gridGeometry(14, 10, (u, v) => sideAt(...bilerp(grow(q, 0.012), u, v), -0.013)), 0, 0, 0);
+    if (q !== SIDE_WINDOWS.door) kit.pair(M.glass, gridGeometry(14, 10, (u, v) => sideAt(...bilerp(grow(q, 0.012), u, v), -0.013)), 0, 0, 0);
     kit.pair(M.rubber, tube(outline(q).map(([x, y]) => sideAt(x, y, 0.001)), 0.0145, 160, 8, true), 0, 0, 0);
   }
+  // door glass winds down: the sheet always fills the opening up to its own top edge
+  M.doorGlass = M.glass.clone();
+  M.glassEdge = new THREE.MeshStandardMaterial({ color: 0x8fc4b8, roughness: 0.15, transparent: true, opacity: 0.8, side: THREE.DoubleSide });
+  const doorGlass = [-1, 1].map((s) => {
+    const q = grow(SIDE_WINDOWS.door, 0.012), at = (u, v, off) => { const p = sideAt(...bilerp(q, u, v), off); p[2] *= s; return p; };
+    const make = (nu, nv, mat, order) => { const m = new THREE.Mesh(gridGeometry(nu, nv, (u, v) => at(u, v, -0.013)), mat); m.renderOrder = order; m.frustumCulled = false; body.add(m); return m; };
+    const sheet = make(14, 10, M.doorGlass, 5), edge = make(14, 1, M.glassEdge, 6);
+    const shape = (m, nu, nv, f) => { const p = m.geometry.attributes.position; let k = 0; for (let i = 0; i <= nu; i++) for (let j = 0; j <= nv; j++) p.setXYZ(k++, ...f(i / nu, j / nv)); p.needsUpdate = true; m.geometry.computeVertexNormals(); };
+    edge.visible = false;
+    return (open) => {
+      const top = 1 - open; sheet.visible = top > 0.02; edge.visible = open > 0.01 && top > 0.02;
+      shape(sheet, 14, 10, (u, v) => at(u, v * top, -0.013)); shape(edge, 14, 1, (u, v) => at(u, top, -0.010 - v * 0.007));
+    };
+  });
   const pane = gridGeometry(24, 10, (u, v) => frontAt(...bilerp(grow(WINDSHIELD, 0.012), u, v), -0.013));
   kit.add(M.glass, pane);
   kit.add(M.rubber, tube(outline(WINDSHIELD).map(([z, y]) => frontAt(z, y, 0.002)), 0.0165, 180, 8, true));
@@ -530,6 +544,8 @@ export function buildNiva(shell, shapes) {
   return {
     group: car, body, axles, wheels, housings, materials: M, cockpit,
     headlights: [[FX + 0.06, HY, -HZ], [FX + 0.06, HY, HZ]].map((p) => new THREE.Vector3(...p)),
+    /** side 0 left, 1 right. open 0..1 */
+    setWindow(side, open) { doorGlass[side](open); },
     /** Bulbs follow the lamp state; filaments warm up and cool down. */
     setLamps(L, car, dt) {
       const k = Math.min(1, dt * 26), to = (o, key, v) => { o[key] += (v - o[key]) * k; };

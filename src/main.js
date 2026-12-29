@@ -11,10 +11,12 @@ import { EYE } from './cockpit.js';
 import { BEAMS, Lights } from './lights.js';
 import { buildNiva, loadCabin, loadShell, WHEEL_R } from './niva.js';
 import { clamp, lerp, noise2, smoothstep } from './noise.js';
+import { buildHouses, houseObstacles } from './houses.js';
 import { autopilot, Car, TOP_SPEED } from './physics.js';
 import { Post } from './post.js';
 import { buildSky } from './sky.js';
 import { buildGround, buildLake } from './snow.js';
+import { SnowCover } from './snowcover.js';
 import { buildRocks, buildTrees, ground, Obstacles, SPAWN, track } from './world.js';
 
 const $ = (id) => document.getElementById(id);
@@ -63,23 +65,23 @@ async function load() {
   const trees = buildTrees().filter(clear), rocks = buildRocks().filter(clear);
   lap('layout');
   const sky = buildSky(renderer, scene);
-  const { shared, terrain } = buildGround(scene, trees, rocks);
+  const { shared, terrain, group: land, layerMaterial } = buildGround(scene, trees, rocks);
   lap('ground');
   const lake = buildLake(scene, shared);
   $('loadtext').textContent = 'Meşə böyüyür'; await nextFrame();
   const forest = buildForest(renderer, scene, trees);
   lap('forest');
-  buildRockMeshes(scene, rocks); buildProps(scene);
+  buildRockMeshes(scene, rocks); buildProps(scene); buildHouses(scene);
   const settlement = buildSettlement(scene);
   $('loadtext').textContent = 'Niva yığılır'; await nextFrame();
   lap('props');
   const niva = buildNiva(...await shellJob);
   lap('niva');
   scene.add(niva.group);
-  const car = new Car(new Obstacles([...trees, ...rocks.map((r) => ({ x: r.x, z: r.z, r: r.r * 0.85 })), ...cabins, ...settlement.obstacles]));
+  const car = new Car(new Obstacles([...trees, ...rocks.map((r) => ({ x: r.x, z: r.z, r: r.r * 0.85 })), ...houseObstacles(), ...settlement.obstacles]));
   car.reset(START);
   G = {
-    sky, lake, forest, niva, car, settlement,
+    sky, lake, forest, niva, car, settlement, cover: new SnowCover(renderer, scene, land, lake.mesh, layerMaterial),
     mirrors: createMirrors(niva, EYE), nav: new Navigation(camera,terrain,trees),
     weather: buildStorm(scene), lights: buildHeadlights(niva),
     spray: new Spray(scene), flakes: new Flakes(scene), trails: new Trails(scene),
@@ -93,7 +95,7 @@ async function load() {
 /** Compile and upload everything now, behind the loading screen, so no camera or weather change stalls later. */
 async function warmUp() {
   renderer.debug.checkShaderErrors = import.meta.env.DEV;
-  G.niva.cockpit.drawFirst();
+  G.niva.cockpit.drawFirst(); G.cover.warm(G.car);
   // programs depend on the render target, so compile for the one the game draws into
   renderer.setRenderTarget(G.post.main);
   const ready = renderer.compileAsync(scene, camera);
@@ -131,6 +133,22 @@ function readInput(dt) {
   return input;
 }
 
+// ---------- windows
+
+const win = { want: [0, 0], open: [0, 0], arm: true };
+function toggleWindow(side) { win.want[side] = win.want[side] ? 0 : 1; sound.click(1200, 0.3, 0.02); syncWindows(); }
+function syncWindows() { for (const b of document.querySelectorAll('#lamps [data-win]')) b.setAttribute('aria-pressed', !!win.want[b.dataset.win]); }
+for (const b of document.querySelectorAll('#lamps [data-win]')) b.addEventListener('click', () => { toggleWindow(Number(b.dataset.win)); b.blur(); });
+function moveWindows(dt) {
+  let moving = false;
+  for (const k of [0, 1]) {
+    const d = win.want[k] - win.open[k];
+    if (!d) continue;
+    moving = true; win.open[k] += Math.sign(d) * Math.min(Math.abs(d), dt / 1.5); G.niva.setWindow(k, win.open[k]);
+  }
+  if (moving !== win.moving) { win.moving = moving; sound.winding(moving); }
+}
+
 // ---------- lamps and gear lever
 
 const LAMPS = { KeyZ: 'signal', KeyX: 'hazard', KeyL: 'beam', KeyQ: 'flash' };
@@ -143,13 +161,13 @@ function lamp(what) {
   sound.click(what === 'hazard' ? 900 : 1500, 0.4, 0.03);
 }
 function shift(d) { if (!G.car.shiftBy(d)) sound.click(260, 0.4, 0.05); }
-for (const b of document.querySelectorAll('#lamps button')) {
+for (const b of document.querySelectorAll('#lamps [data-lamp]')) {
   const what = b.dataset.lamp;
   if (what !== 'flash') { b.addEventListener('click', () => { lamp(what); b.blur(); }); continue; }
   b.addEventListener('pointerdown', (e) => { b.setPointerCapture(e.pointerId); lamp('flash'); });
   for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(n, () => lights.pull(false));
 }
-const lampButtons = Object.fromEntries([...document.querySelectorAll('#lamps button')].map((b) => [b.dataset.lamp, b]));
+const lampButtons = Object.fromEntries([...document.querySelectorAll('#lamps [data-lamp]')].map((b) => [b.dataset.lamp, b]));
 let lampKey = '';
 function syncLamps() {
   const on = { left: lights.left, right: lights.right, hazard: lights.hazard && lights.lit, beam: lights.beam > 0, flash: lights.high };
@@ -191,6 +209,8 @@ addEventListener('keydown', (e) => {
   else if (e.code === 'KeyR' && state === 'drive') recover();
   else if (e.code === 'KeyE') panel();
   else if (e.code === 'KeyT') { toggleNight(); if (playing) say(night ? 'Gecə' : 'Axşam', 900, true); }
+  else if (playing && (e.code === 'KeyJ' || e.code === 'KeyK')) toggleWindow(e.code === 'KeyJ' ? 0 : 1);
+  else if (playing && e.code === 'KeyB') { win.arm = !win.arm; if (win.arm && !win.want[0]) toggleWindow(0); }
   else if (playing && LAMPS[e.code]) lamp(LAMPS[e.code]);
   else if (state === 'drive' && (e.code === 'ShiftLeft' || e.code === 'ShiftRight')) shift(1);
   else if (state === 'drive' && e.code === 'KeyF') shift(-1);
@@ -566,6 +586,7 @@ function frame(dt, realDt = dt) {
     if (lights.update(dt, cmd.steer) ) sound.click(lights.lit ? 2300 : 1750, inCar() ? 0.34 : 0.12, 0.012);
     handbrake = !held && cmd.handbrake;
     updateRace(dt);
+    car.loose = G.cover.log.looseUnder(car);
     G.spray.update(dt, car, renderer.domElement.height); G.trails.update(car);
   } else if (state === 'menu') clock += dt;
   updateFx(dt);
@@ -576,10 +597,12 @@ function frame(dt, realDt = dt) {
   dusk += clamp((night ? 1 : 0) - dusk, -realDt * 0.7, realDt * 0.7);
   const dark = smoothstep(0, 1, dusk) * (1 - flight);
   G.sky.update(niva.group.position, rig.forward, clock, dark);
-  const snow = G.weather(dt,clock,storm ? weatherLevel.valueAsNumber/100 : 0,G.sky,car,inside,flight);
+  const snow = G.weather(dt,clock,storm ? weatherLevel.valueAsNumber/100 : 0,G.sky,car,inside,flight,Math.max(...win.open));
+  G.cover.update(moving || state === 'menu' ? dt : 0, snow, car, camera, moving);
   G.settlement.update(clock,snow,renderer.domElement.height);
-  sound.update(car,moving,snow,inside);
-  niva.cockpit.update(car, moving ? dt : 0, { snow, time: clock, inside, lights, handbrake, look: orbit.yaw, night: dark });
+  sound.update(car,moving,snow,inside,Math.max(...win.open));
+  moveWindows(moving ? dt : 0);
+  niva.cockpit.update(car, moving ? dt : 0, { snow, time: clock, inside, lights, handbrake, look: orbit.yaw, night: dark, windows: win.open, armOut: win.arm });
   niva.setLamps(lights, car, dt);
   G.forest.update(camera.position,flight);
   G.flakes.update(clock, renderer.domElement.height);
@@ -589,7 +612,8 @@ function frame(dt, realDt = dt) {
   fade += ((state === 'paused' ? 0.45 : 0) - fade) * Math.min(1, dt * 5);
   renderer.info.reset();
   if (nav.t < 0.11) G.mirrors.update(renderer, scene, camera, inside);
-  G.lake.render(renderer, camera);
+  const layer = G.cover.mesh.visible;
+  G.cover.mesh.visible = false; G.lake.render(renderer, camera); G.cover.mesh.visible = layer;
   G.post.render(scene, camera, rig.carMat, { time: clock, dt: Math.max(dt, 1e-3), blur: moving && !calm ? 1.15 : 0, fade, lens: inside ? 0 : snow, inside });
   const kmh = Math.round(car.speed * 3.6);
   if (kmh !== shownSpeed) { shownSpeed = kmh; $('speed').textContent = kmh; }
@@ -621,7 +645,7 @@ function loop(t) {
 
 load().then(() => {
   syncFx(); showBest(); setState('menu');
-  if (import.meta.env.DEV) window.__game = { G, lights, lamp, orbit, keys, race, fx, renderer, camera, scene, frame, setAll, setEffect, syncFx, startDrive, startShow, resetRace, rig, setState, get scale() { return scale; }, setView(v) { view = v; }, autopilot, track };
+  if (import.meta.env.DEV) window.__game = { G, win, lights, lamp, orbit, keys, race, fx, renderer, camera, scene, frame, setAll, setEffect, syncFx, startDrive, startShow, resetRace, rig, setState, get scale() { return scale; }, setView(v) { view = v; }, autopilot, track };
   requestAnimationFrame((t) => { lastT = t; loop(t); });
 }).catch((err) => {
   console.error(err);

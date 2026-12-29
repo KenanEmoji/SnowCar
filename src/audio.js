@@ -39,6 +39,16 @@ export class Sound {
     o.frequency.value = f; g.gain.setValueAtTime(0.22, t); g.gain.exponentialRampToValueAtTime(0.001, t + len);
     o.connect(g).connect(this.out); o.start(); o.stop(t + len);
   }
+  /** Electric window motor. */
+  winding(on) {
+    if (!this.ctx) return;
+    if (!this.motor) {
+      const c = this.ctx, o = c.createOscillator(), f = c.createBiquadFilter(), g = c.createGain();
+      o.type = 'sawtooth'; o.frequency.value = 96; f.type = 'bandpass'; f.frequency.value = 420; f.Q.value = 1.4; g.gain.value = 0;
+      o.connect(f).connect(g).connect(this.out); o.start(); this.motor = g.gain;
+    }
+    this.motor.setTargetAtTime(on ? 0.11 : 0, this.ctx.currentTime, 0.03);
+  }
   /** Short mechanical tick: relay, stalk, gear lever. */
   click(f = 1900, gain = 0.3, len = 0.018, delay = 0) {
     if (!this.ctx) return;
@@ -52,7 +62,7 @@ export class Sound {
     if (this.ctx) this.out.gain.setTargetAtTime(this.muted ? 0 : 0.5, this.ctx.currentTime, 0.05);
     return this.muted;
   }
-  update(car, active, storm = 0, inside = false) {
+  update(car, active, storm = 0, inside = false, open = 0) {
     if (!this.ctx) return;
     const t = this.ctx.currentTime, v = car.speed, set = (p, x, k = 0.06) => p.setTargetAtTime(x, t, k), on = active ? 1 : 0;
     const load = car.shift > 0 ? 0.1 : car.throttle, rpm = car.rpm;
@@ -64,10 +74,10 @@ export class Sound {
       set(run.src.playbackRate, Math.max(0.53, rpm / 3100), 0.09);
       set(idle.gain.gain, on * Math.sqrt(1 - mix) * 1.55);
       set(run.gain.gain, on * Math.sqrt(mix) * (1.45 + load * 1.5));
-      set(this.tone.frequency, (1100 + rpm * 0.46 + load * 3900) * (inside ? 0.45 : 1));
+      set(this.tone.frequency, (1100 + rpm * 0.46 + load * 3900) * (inside ? 0.45 + 0.42 * open : 1));
     }
-    set(this.wind.g.gain, on * (clamp(v / 45, 0, 1) ** 2 * 0.16 + storm * (0.42 + 0.12 * Math.sin(t * 1.8))) * (inside ? 0.46 : 1)); set(this.wind.b.frequency, 350 + v * 22);
-    set(this.snow.g.gain, on * (car.airborne ? 0 : clamp(v / 25, 0, 1) * (car.surface === 'deep' ? 0.42 : car.surface === 'ice' ? 0.07 : 0.2)));
+    set(this.wind.g.gain, on * (clamp(v / 45, 0, 1) ** 2 * 0.16 + storm * (0.42 + 0.12 * Math.sin(t * 1.8))) * (inside ? 0.46 + 0.75 * open : 1)); set(this.wind.b.frequency, 350 + v * 22);
+    set(this.snow.g.gain, on * (car.airborne ? 0 : clamp(v / 25, 0, 1) * (car.surface === 'deep' ? 0.42 : car.surface === 'ice' ? 0.07 : 0.2) * (1 + (car.loose ?? 0) * 4)));
     set(this.skid.g.gain, on * clamp(car.slip / 9, 0, 1) * 0.16);
   }
 }

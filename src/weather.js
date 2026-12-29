@@ -47,12 +47,12 @@ export function buildStorm(scene) {
   scene.add(snow);
   const color = new T.Color(0.45,0.56,0.7), night = new T.Color(0.034,0.043,0.062);
   let power=0;
-  return (dt,clock,target,sky,car,inside,flight)=>{
+  return (dt,clock,target,sky,car,inside,flight,open=0)=>{
     power = lerp(power,target,1-Math.exp(-dt*2.2));
     const strength = power*(1-flight);
     const gusts = 0.92 + 0.08*Math.sin(clock*1.8) + 0.065*Math.cos(clock*0.62);
     uniforms.amount.value = Math.min(1,strength*gusts);
-    uniforms.eye.value = inside ? 0.9 : 0;
+    uniforms.eye.value = inside ? 0.9 - 0.62*open : 0; // flakes blow in through an open window
     uniforms.velocity.value.set(car.vx,car.vy,car.vz);
     uniforms.clock.value = clock;
     snow.visible = strength > 0.005;

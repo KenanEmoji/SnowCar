@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { fx } from './fx.js';
 import { clamp, fbm2, GLSL_NOISE, noise2, smoothstep } from './noise.js';
 import { DAY, SUN } from './sky.js';
+import { coverU, GLSL_COVER, LAYER_VERTEX } from './snowcover.js';
 import { baseHeight, heightFrom, LAKE, TRAILS, nearest, RIBBON_HALF, track, WORLD_SIZE } from './world.js';
 
 function heightToNormal(size, height, strength) {
@@ -105,12 +106,17 @@ function buildWorldMap(trees, rocks) {
   return t;
 }
 
-function snowMaterial(shared, road) {
+/** kind: 'land', 'road' or 'layer' (the fresh snow on top of both). */
+function snowMaterial(shared, kind) {
+  const road = kind === 'road', layer = kind === 'layer';
   const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.6 });
-  mat.defines = road ? { SC_ROAD: 1 } : {};
+  mat.defines = road ? { SC_ROAD: 1 } : layer ? { SC_LAYER: 1 } : {};
   mat.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, shared);
-    s.vertexShader = s.vertexShader
+    if (layer) s.vertexShader = s.vertexShader
+      .replace('#include <common>', `#include <common>\nvarying vec3 vW; varying vec3 vWN; varying float vLand; uniform vec2 uGrid; uniform float uWorldSize; uniform highp sampler2D tLand; uniform sampler2D tWorld;\n${GLSL_NOISE}${GLSL_COVER}`)
+      .replace('#include <begin_vertex>', LAYER_VERTEX);
+    else s.vertexShader = s.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vW; varying vec3 vWN;\n#ifdef SC_ROAD\nattribute vec4 road; varying vec4 vRoad;\n#endif')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvW = position; vWN = normal;\n#ifdef SC_ROAD\nvRoad = road;\n#endif');
     s.fragmentShader = s.fragmentShader
@@ -121,8 +127,12 @@ function snowMaterial(shared, road) {
         #endif
         uniform float uNoise, uNormal, uRough, uAO, uShadow, uSSS, uSky, uDay;
         uniform sampler2D tSnow, tTread, tWorld;
-        float gRut = 0.0, gPack = 0.0, gRock = 0.0, gN1 = 0.5, gN2 = 0.5; vec3 gWorld = vec3(1.0);
-        ${GLSL_NOISE}
+        float gRut = 0.0, gPack = 0.0, gFresh = 0.0, gRock = 0.0, gN1 = 0.5, gN2 = 0.5; vec3 gWorld = vec3(1.0);
+        ${GLSL_NOISE}${GLSL_COVER}
+        #ifdef SC_LAYER
+        varying float vLand;
+        #endif
+        vec2 gT = vec2(0.0); float gLoose = 0.0;
         float sparkle(vec2 c){ vec3 q = fract(vec3(mod(c, 1021.0).xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
         const vec3 SC_SUN_DIR = vec3(${SUN.toArray().map((v) => v.toFixed(5)).join(',')});`)
       .replace('#include <color_fragment>', `#include <color_fragment>
@@ -130,11 +140,19 @@ function snowMaterial(shared, road) {
           vec2 p = vW.xz; float dist = length(vViewPosition);
           vec4 terrainData = texture2D(tWorld, p / ${WORLD_SIZE.toFixed(1)} + 0.5);
           gWorld = terrainData.rgb;
+          gT = sc_tracks(p); gFresh = sc_cover() * (1.0 - gT.x);
+          #ifdef SC_LAYER
+            gLoose = sc_loose(p, terrainData, vLand) * sc_near(p); gFresh = 1.0;
+            if (sc_height(gLoose, gT) < max(0.018, gLoose * 0.12)) discard; // pressed flat: the ground shows
+          #else
+            gLoose = sc_loose(p, terrainData, vW.y);
+          #endif
           gN1 = sc_fbm(p * 0.09); gN2 = sc_fbm(p * 0.85 + gN1 * 3.0);
           float grain = mix(0.5, sc_noise(p * 38.0), smoothstep(26.0, 6.0, dist));
           vec3 snow = mix(vec3(0.70, 0.78, 0.90), vec3(0.93, 0.95, 0.98), smoothstep(0.25, 0.7, gN2 * 0.7 + gN1 * 0.4));
           snow *= 0.91 + 0.14 * grain;
           float path = terrainData.a * (1.0-smoothstep(730.,745.,max(abs(p.x),abs(p.y))));
+          path *= 1.0 - gFresh;
           snow *= 1.0 - path * (.73 + .22 * gN2);
           gPack = path;
           gRut = smoothstep(.46,.78,path);
@@ -143,12 +161,17 @@ function snowMaterial(shared, road) {
             float wander = (sc_noise(vec2(vRoad.y * 0.05, 3.0)) - 0.5) * 0.7;
             float r1 = abs(abs(vRoad.x + wander) - 0.76), r2 = abs(abs(vRoad.x - wander * 2.2 + 0.5) - 0.8);
             gRut = max(smoothstep(0.24, 0.12, r1), 0.72 * smoothstep(0.2, 0.1, r2));
-            gPack = smoothstep(5.3, 3.6, a + (gN2 - 0.5) * 1.8);
+            gPack = smoothstep(5.3, 3.6, a + (gN2 - 0.5) * 1.8) * (1.0 - gFresh); gRut *= 1.0 - gFresh;
             snow = mix(snow, vec3(0.56, 0.61, 0.69) * (0.84 + 0.28 * gN2), gPack * 0.86);
             float dirt = smoothstep(0.55, 0.8, sc_fbm(vec2(vRoad.x * 1.4, vRoad.y * 0.12) + 5.0) + gRut * 0.12);
             snow = mix(snow, vec3(0.31, 0.28, 0.26), dirt * gPack * 0.5);
             snow = mix(snow, vec3(0.33, 0.40, 0.49), gRut * gPack * 0.66);
           #endif
+          // pressed snow turns dense and blue, clods beside the track stay bright
+          float press = gT.x * smoothstep(0.02, 0.12, gLoose);
+          snow = mix(snow, vec3(0.55, 0.63, 0.75) * (0.88 + 0.24 * gN2), press * 0.62);
+          snow *= 1.0 + 0.05 * gT.y * (1.0 - gT.x);
+          gPack = max(gPack, press * 0.75);
           float steep = 1.0 - normalize(vWN).y;
           float streak = sc_fbm(vec2(vW.x + vW.z, vW.y * 0.35) * 0.045) - 0.45 + (gN2 - 0.5) * 0.35 * smoothstep(260.0, 60.0, dist);
           gRock = smoothstep(0.20, 0.31, steep + streak * 0.42) * smoothstep(10.0, 34.0, vW.y);
@@ -177,18 +200,25 @@ function snowMaterial(shared, road) {
             vec2 uv1 = vec2(e1 / 0.44 + 0.5, vRoad.y / 1.1), uv2 = vec2(e2 / 0.38 + 0.5, vRoad.y / 1.1 + 0.37);
             vec2 t1 = texture2D(tTread, uv1).xy * 2.0 - 1.0, t2 = texture2D(tTread, uv2).xy * 2.0 - 1.0;
             float m1 = step(abs(e1), 0.22), m2 = step(abs(e2), 0.19) * (1.0 - m1);
-            float keep = smoothstep(0.2, 0.55, sc_noise(vec2(vRoad.y * 0.13, 8.0))) * smoothstep(95.0, 25.0, dist);
+            float keep = smoothstep(0.2, 0.55, sc_noise(vec2(vRoad.y * 0.13, 8.0))) * smoothstep(95.0, 25.0, dist) * (1.0 - gFresh);
             vec2 t = t1 * m1 + t2 * m2 * 0.7;
             d = mix(d, vec2(0.0), (m1 + m2) * 0.65) + (lat2 * t.x * sign(vRoad.x) + tan2 * t.y) * keep * 1.15;
           #endif
           wn = normalize(wn + vec3(d.x, 0.0, d.y) * 0.62 * uNormal);
+          { // walls of the wheel marks
+            float e = 0.047, k = smoothstep(46.0, 26.0, dist);
+            if (k > 0.0) {
+              vec2 g = vec2(sc_height(gLoose, sc_tracks(p + vec2(e, 0.0))) - sc_height(gLoose, sc_tracks(p - vec2(e, 0.0))), sc_height(gLoose, sc_tracks(p + vec2(0.0, e))) - sc_height(gLoose, sc_tracks(p - vec2(0.0, e)))) / (2.0 * e);
+              wn = normalize(wn - vec3(g.x, 0.0, g.y) * k * min(1.0, 1.6 / (length(g) + 0.001)));
+            }
+          }
           normal = normalize((viewMatrix * vec4(wn, 0.0)).xyz);
         }`)
       .replace('#include <aomap_fragment>', `
         {
           float far = smoothstep(62.0, 88.0, length(vViewPosition));
           reflectedLight.directDiffuse *= mix(1.0, gWorld.b, far * uShadow);
-          float ao = mix(1.0, gWorld.r, uAO);
+          float ao = mix(1.0, gWorld.r * (1.0 - 0.42 * gT.x * smoothstep(0.03, 0.3, gLoose)), uAO);
           reflectedLight.indirectDiffuse *= ao; reflectedLight.indirectSpecular *= ao;
           reflectedLight.directDiffuse *= mix(1.0, ao, 0.35);
           vec3 wn = normalize((vec4(normal, 0.0) * viewMatrix).xyz);
@@ -208,7 +238,7 @@ function snowMaterial(shared, road) {
           totalEmissiveRadiance += vec3(1.0, 0.86, 0.7) * sp * lit * 5.0 * uNoise * uRough * (1.0 - gRock);
         }`);
   };
-  mat.customProgramCacheKey = () => (road ? 'snow-road' : 'snow');
+  mat.customProgramCacheKey = () => `snow-${kind}`;
   return mat;
 }
 
@@ -236,7 +266,7 @@ export function buildGround(scene, trees, rocks) {
   const tWorld = buildWorldMap(trees, rocks), tSnow = snowNormal(), tTread = treadNormal();
   const shared = {
     uNoise: fx.noise, uNormal: fx.normal, uRough: fx.rough, uAO: fx.ao, uShadow: fx.shadow, uSSS: fx.sss, uSky: fx.sky, uDay: DAY,
-    tWorld: { value: tWorld }, tSnow: { value: tSnow }, tTread: { value: tTread },
+    ...coverU, uWorldSize: { value: WORLD_SIZE }, tWorld: { value: tWorld }, tSnow: { value: tSnow }, tTread: { value: tTread },
   };
   const group = new THREE.Group();
   scene.add(group);
@@ -248,7 +278,7 @@ export function buildGround(scene, trees, rocks) {
     H[i * (N + 1) + j] = heightFrom(x, z, q) - (q.dist < 9.8 ? 1.3 : 0);
   }
   const h = (i, j) => H[clamp(i, 0, N) * (N + 1) + clamp(j, 0, N)];
-  const terrain = snowMaterial(shared, false), C = 8, per = N / C;
+  const terrain = snowMaterial(shared, 'land'), C = 8, per = N / C;
   for (let a = 0; a < C; a++) for (let b = 0; b < C; b++) {
     group.add(gridMesh(per, per, (i, j) => {
       const I = a * per + i, J = b * per + j;
@@ -276,7 +306,7 @@ export function buildGround(scene, trees, rocks) {
   // road ribbon with real cross-section
   const LAT = [0, 0.4, 0.58, 0.7, 0.82, 1.0, 1.2, 2.2, 3.4, 4.6, 5.2, 5.6, 6.0, 6.4, 6.8, 7.2, 7.7, 8.3, 9.2, 10.4, 12, RIBBON_HALF];
   const lats = [...LAT.slice(1).reverse().map((v) => -v), ...LAT], L = lats.length - 1;
-  const roadMat = snowMaterial(shared, true), t = track, parts = 14;
+  const roadMat = snowMaterial(shared, 'road'), t = track, parts = 14;
   for (let p = 0; p < parts; p++) {
     const i0 = Math.floor((p * t.count) / parts), i1 = Math.floor(((p + 1) * t.count) / parts);
     const point = (i, j) => {
@@ -299,7 +329,7 @@ export function buildGround(scene, trees, rocks) {
     m.geometry.setAttribute('road', new THREE.BufferAttribute(road, 4));
     group.add(m);
   }
-  return { group, shared, terrain: H };
+  return { group, shared, terrain: H, layerMaterial: snowMaterial(shared, 'layer') };
 }
 
 // ---------- frozen lake with a planar reflection
@@ -318,7 +348,7 @@ export function buildLake(scene, shared) {
         varying vec3 vW; varying vec4 vM;
         uniform float uNoise, uNormal, uRough, uAO, uReflect, uShadow; uniform sampler2D tMirror, tSnow, tWorld;
         float gDrift = 0.0, gCrack = 0.0; vec3 gWorld = vec3(1.0);
-        ${GLSL_NOISE}
+        ${GLSL_NOISE}${GLSL_COVER}
         vec2 cracks(vec2 p){ // distance to the borders of jittered cells
           vec2 n = floor(p), f = fract(p); float a = 8.0, b = 8.0;
           for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
@@ -333,6 +363,7 @@ export function buildLake(scene, shared) {
           float lane = smoothstep(0.45, 0.72, gWorld.g), berm = smoothstep(0.36, 0.44, gWorld.g) * smoothstep(0.56, 0.46, gWorld.g);
           float n = sc_fbm(p * vec2(0.05, 0.09) + 3.0), m = sc_fbm(p * 0.7);
           gDrift = smoothstep(0.50, 0.66, n + (m - 0.5) * 0.35 - lane * 0.22 + berm * 0.10);
+          { float c = sc_cover(), t = sc_tracks(p).x; gDrift = mix(gDrift, 0.93 + 0.07 * m, c) * (1.0 - 0.8 * t * c); }
           vec2 q = p + (vec2(sc_noise(p * 0.8), sc_noise(p * 0.8 + 9.0)) - 0.5) * 1.5;
           float px = length(vViewPosition) * 0.0011;
           float k1 = cracks(q * 0.13).x / 0.13, k2 = cracks(q * 0.42 + 4.0).x / 0.42, breaks = smoothstep(0.35, 0.6, sc_noise(p * 0.31));

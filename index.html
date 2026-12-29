@@ -20,7 +20,7 @@
     <div class="speed"><div id="gears" title="Ötürücü"><i>R</i><i>N</i><i>1</i><i>2</i><i>3</i><i>4</i><i>5</i></div><b id="speed">0</b><small>KM/H</small><div class="revs"><i id="revs"></i></div></div>
     <div id="caption" role="status"><b></b><span></span></div>
     <div id="toast" role="status"></div>
-    <div id="keys"><kbd>W A S D</kbd> Sür <kbd>Boşluq</kbd> Əl əyləci <kbd>Z</kbd> Dönmə <kbd>X</kbd> Qəza <kbd>L</kbd> İşıq <kbd>Q</kbd> Uzaq <kbd>V</kbd> Salon</div>
+    <div id="keys"><kbd>W A S D</kbd> Sür <kbd>Boşluq</kbd> Əl əyləci <kbd>Z</kbd> Dönmə <kbd>X</kbd> Qəza <kbd>L</kbd> İşıq <kbd>Q</kbd> Uzaq <kbd>V</kbd> Salon <kbd>J</kbd> Pəncərə</div>
     <div id="progress"><i></i></div>
   </div>
   <div id="lamps" role="group" aria-label="İşıqlar">
@@ -29,6 +29,8 @@
     <button data-lamp="right" title="Sağa dönmə (Z)" aria-label="Sağa dönmə"><svg viewBox="0 0 24 24"><path d="M21 12 12 4v5H3v6h9v5z"/></svg></button>
     <button data-lamp="beam" title="İşıqlar (L)" aria-label="Yaxın işıq"><svg viewBox="0 0 24 24"><path d="M12 4c10 0 10 16 0 16z"/><path class="low" d="M9 6 2 8m7 2-7 2m7 2-7 2m7 2-7 2"/><path class="far" d="M9 6H2m7 4H2m7 4H2m7 4H2"/></svg><kbd>L</kbd></button>
     <button data-lamp="flash" title="Uzaq işığı yandırıb-söndür (Q)" aria-label="Uzaq işıqla siqnal"><svg viewBox="0 0 24 24"><path d="M12 4c10 0 10 16 0 16z"/><path d="M9 6H2m7 4H2m7 4H2m7 4H2"/></svg><kbd>Q</kbd></button>
+    <button data-win="0" aria-pressed="false" title="Sol pəncərə (J)" aria-label="Sol pəncərə"><svg viewBox="0 0 24 24"><path d="M3 20V11l6-7h12v16z"/><path d="M12 8v8m-3-3 3 3 3-3"/></svg><kbd>J</kbd></button>
+    <button data-win="1" aria-pressed="false" title="Sağ pəncərə (K)" aria-label="Sağ pəncərə"><svg viewBox="0 0 24 24"><path d="M21 20V11l-6-7H3v16z"/><path d="M12 8v8m-3-3 3 3 3-3"/></svg><kbd>K</kbd></button>
   </div>
   <nav id="tools" aria-label="Oyun">
     <button id="map" title="Xəritə (M)" aria-label="Xəritə" aria-expanded="false">
@@ -60,7 +62,7 @@
     <label id="force" hidden>Şiddət <input type="range" id="intensity" min="20" max="100" step="5" value="100"/><output id="percent" for="intensity">100%</output></label>
     <button id="audio" class="switch"><svg viewBox="0 0 24 24"><path d="M2 9h4l6-5v16l-6-5H2zM16 8q4 4 0 8M19 5q7 7 0 14"/></svg> Səs <kbd>N</kbd></button>
     <details id="help"><summary>İdarəetmə</summary>
-      <p>WASD / oxlar · sürüş<br>Boşluq · əl əyləci<br>R · bərpa<br>Z · dönmə işığı: sol, sağ, sönülü<br>X · qəza işığı<br>L · yaxın, uzaq, sönülü<br>Q · uzaq işıqla siqnal<br>T · gecə və axşam<br>Shift / F · sürət artır, azalt<br>G · avtomat və ya əl ilə ötürücü<br>V · sürücü yeri<br>C · kamera<br>M · xəritə və hədəf<br>H · göstəriciləri gizlət<br>Esc · fasilə</p>
+      <p>WASD / oxlar · sürüş<br>Boşluq · əl əyləci<br>R · bərpa<br>Z · dönmə işığı: sol, sağ, sönülü<br>X · qəza işığı<br>L · yaxın, uzaq, sönülü<br>Q · uzaq işıqla siqnal<br>T · gecə və axşam<br>J / K · sol, sağ pəncərə<br>B · sol qolu pəncərəyə söykə<br>Shift / F · sürət artır, azalt<br>G · avtomat və ya əl ilə ötürücü<br>V · sürücü yeri<br>C · kamera<br>M · xəritə və hədəf<br>H · göstəriciləri gizlət<br>Esc · fasilə</p>
       <p>Ətrafa baxmaq üçün sürüklə. Kameranı sıfırlamaq üçün iki dəfə kliklə.</p>
     </details>
     <div class="fx-heading"><h3>Qrafika</h3><button id="all" type="button">Hamısını bağla</button></div>

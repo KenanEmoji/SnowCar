@@ -3,20 +3,30 @@ import { test } from 'node:test';
 import * as T from 'three';
 import { Car } from '../src/physics.js';
 import { ground, Obstacles, SPAWN, VILLAGE } from '../src/world.js';
-import { cabinSpots } from '../src/forest.js';
+import { HOUSES, houseObstacles } from '../src/houses.js';
 import { buildSettlement } from '../src/settlement.js';
 import { Navigation } from '../src/navigation.js';
 
 test('fences, poles and village leave an open run to the ice', () => {
   for (const [x,z] of VILLAGE) assert.equal(ground(x,z).ice,false);
   const {obstacles} = buildSettlement(new T.Scene());
-  const car = new Car(new Obstacles([...cabinSpots(),...obstacles]));
+  const car = new Car(new Obstacles([...houseObstacles(),...obstacles]));
   car.place(SPAWN.x,SPAWN.z,SPAWN.heading);
   for(let i=0;i<1200;i++){
     car.step(1/120,{throttle:1, brake:0, steer:0, handbrake:false});
     assert.equal(car.hit,0);
   }
   assert.ok(car.z<0);
+});
+
+test('houses are varied, stand clear of the road and never float', () => {
+  assert.ok(new Set(HOUSES.map(h=>h.type)).size>=6);
+  assert.equal(new Set(HOUSES.map(h=>h.type+h.wall+h.roof)).size,HOUSES.length);
+  for(const h of HOUSES) for(const x of [-h.L/2,h.L/2]) for(const z of [-h.D/2,h.D/2]) {
+    const g=ground(...h.at(x,z));
+    assert.ok(g.y<h.y && g.y>h.y-h.sink-.1, `${h.type} ${g.y} ${h.y} ${h.sink}`);
+    assert.ok(g.q.dist>7, `${h.type} stands ${g.q.dist} m from the road`);
+  }
 });
 
 test('map flight covers the driveable area in portrait and landscape, and returns to the original view', () => {

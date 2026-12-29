@@ -114,6 +114,7 @@ body.settings-open #touch { display:none; }
 #lamps [data-lamp=hazard].on { color:#fff; background:#ee3524; }
 #lamps [data-lamp=beam].on { color:#59f08a; } #lamps [data-lamp=beam][data-beam='2'] { color:#72b1ff; }
 #lamps [data-lamp=beam] .far, #lamps [data-lamp=beam][data-beam='2'] .low { display:none; } #lamps [data-lamp=beam][data-beam='2'] .far { display:inline; }
+#lamps [data-win][aria-pressed=true] { color:#081424; background:#eef3fb; }
 #lamps [data-lamp=flash].on { color:#081424; background:#72b1ff; }
 body:not(:is([data-state='drive'],[data-state='show'])) #lamps, [data-map=true] #lamps, body.settings-open #lamps, body.clean #lamps { display:none; }
 .speed .revs { position:absolute; bottom:0; height:6px; left:0; right:0; background:#ffffff55; mask:repeating-linear-gradient(102deg,black 0 5px,transparent 5px 7px); }

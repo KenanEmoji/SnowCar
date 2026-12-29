@@ -86,17 +86,17 @@ export function buildCockpit(body, materials, pane, shapes, emblem) {
     drawFirst() { for (const g of [cabin.root, driver.group]) g.traverse((o) => { if (o.isMesh && !o.material.transparent) o.renderOrder = -5; }); },
     root: cabin.root, charm: cabin.charm, materials: cabin.M,
     get lean() { return accel; },
-    update(car, dt, { snow, time, inside, lights, handbrake, look = 0, night = 0 }) {
+    update(car, dt, { snow, time, inside, lights, handbrake, look = 0, night = 0, windows = [0, 0], armOut = false }) {
       cabinU.uCabNight.value = Math.max(night, snow * 0.45);
       body.updateMatrixWorld();
       cabinU.uBodyM.value.copy(body.matrixWorld); inv.copy(body.matrixWorld).invert(); cabinU.uBodyInv.value.copy(inv);
       cabinU.uSunB.value.copy(SUN).transformDirection(inv);
       driver.group.visible = inside;
-      materials.glass.opacity = inside ? 0.05 : 0.66;
+      materials.glass.opacity = inside ? 0.05 : 0.66; materials.doorGlass.opacity = inside ? 0.1 : 0.66;
       wipe(dt, snow, time, inside);
       if (dt > 0) { const v = car.forwardSpeed; accel += (clamp((v - speed) / dt, -14, 14) - accel) * Math.min(1, dt * 7); speed = v; }
       wheel += (clamp(car.steer * 3.1, -1.5, 1.5) - wheel) * Math.min(1, dt * 14 + (dt === 0 ? 1 : 0));
-      const st = { wheel, lights, handbrake, look, accel, storm: snow > 0.08 };
+      const st = { wheel, lights, handbrake, look, accel, armOut: armOut && windows[0] > 0.8, storm: snow > 0.08 };
       cabin.update(dt, car, st, time);
       if (inside) driver.update(dt, car, st);
     },
