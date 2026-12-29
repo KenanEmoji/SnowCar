@@ -58,7 +58,7 @@ export function createMirrors(niva, eyeLocal) {
     /** Refreshes one visible pane per call. `eyeWorld` is null outside the cabin. */
     update(renderer, scene, camera, seated) {
       frustum.setFromProjectionMatrix(pv.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse.copy(camera.matrixWorld).invert()));
-      if (!seated && ++wait % 5) return; // from outside they are small: refresh rarely
+      if (++wait % (seated ? 2 : 6)) return; // a whole extra scene: every other frame inside, rarely from outside
       const near = camera.position.distanceTo(niva.group.position) < 9;
       const visible = list.filter((m, i) => { m.mesh.getWorldPosition(m.sphere.center); return (seated || (i > 0 && near)) && frustum.intersectsSphere(m.sphere); });
       if (!visible.length) return;

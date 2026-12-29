@@ -87,7 +87,25 @@ async function load() {
   };
   resize();
   placeCar(0); G.forest.update(car); updateFx(1);
-  await renderer.compileAsync(scene, camera); lap('shaders');
+  await warmUp(); lap('shaders');
+}
+
+/** Compile and upload everything now, behind the loading screen, so no camera or weather change stalls later. */
+async function warmUp() {
+  renderer.debug.checkShaderErrors = import.meta.env.DEV;
+  G.niva.cockpit.drawFirst();
+  // programs depend on the render target, so compile for the one the game draws into
+  renderer.setRenderTarget(G.post.main);
+  const ready = renderer.compileAsync(scene, camera);
+  renderer.setRenderTarget(null);
+  await ready;
+  const hidden = [], culled = [];
+  scene.traverse((o) => { if (o.isLight) return; if (!o.visible) { hidden.push(o); o.visible = true; } if (o.frustumCulled) { culled.push(o); o.frustumCulled = false; } });
+  G.post.render(scene, camera, rig.carMat, { time: 0, dt: 1 / 60, blur: 1, fade: 1, lens: 1, inside: true });
+  for (const o of hidden) o.visible = false;
+  for (const o of culled) o.frustumCulled = true;
+  for (let i = 0; i < 6; i++) G.mirrors.update(renderer, scene, camera, true);
+  G.post.first = true;
 }
 
 // ---------- input
@@ -526,7 +544,8 @@ function adapt(raw) {
   pace.sum += raw; pace.list.push(raw);
   if (pace.list.length < 60 && (pace.list.length < 8 || pace.sum < 1.2)) return;
   const avg = pace.list.sort((a, b) => a - b)[pace.list.length >> 1]; pace.sum = 0; pace.list = [];
-  if (avg > 1 / 48 && scale > 0.5) { scale = Math.max(0.5, scale - 0.12); pace.hold = 8; resize(); }
+  // one jump to the size that fits; every resize costs a hitch of its own
+  if (avg > 1 / 48 && scale > 0.5) { scale = Math.max(0.5, Math.min(scale - 0.1, scale * Math.sqrt(1 / 58 / avg))); pace.hold = 10; resize(); }
   else if (avg < 1 / 58 && scale < 1 && --pace.hold < 0) { scale = Math.min(1, scale + 0.12); pace.hold = 6; resize(); }
 }
 
@@ -591,9 +610,13 @@ function frame(dt, realDt = dt) {
 let lastT = 0;
 function loop(t) {
   requestAnimationFrame(loop);
+  // menus do not need every refresh: leave the graphics card to the rest of the computer
+  const rest = state === 'paused' ? 90 : state === 'menu' ? 24 : 0;
+  if (t - lastT < rest) return;
   const raw = (t - lastT) / 1000; lastT = t;
   if (raw <= 0) return;
-  adapt(raw); frame(Math.min(raw, 0.05), Math.min(raw,0.15));
+  if (!rest) adapt(raw);
+  frame(Math.min(raw, 0.05), Math.min(raw,0.15));
 }
 
 load().then(() => {

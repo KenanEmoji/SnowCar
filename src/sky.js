@@ -89,7 +89,7 @@ const skyMaterial = (disc) => new THREE.ShaderMaterial({
 
 export function buildSky(renderer, scene) {
   const dome = new THREE.Mesh(new THREE.SphereGeometry(3800, 48, 32), skyMaterial(true));
-  dome.frustumCulled = false; dome.renderOrder = -10;
+  dome.frustumCulled = false; dome.renderOrder = 50; // last of the opaque: only shades the pixels nothing covers
   scene.add(dome);
 
   // Prefilter the same sky as an image-based light.

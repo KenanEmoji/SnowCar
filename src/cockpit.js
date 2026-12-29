@@ -82,6 +82,8 @@ export function buildCockpit(body, materials, pane, shapes, emblem) {
   let wheel = 0, speed = 0, accel = 0;
   wipe(0, 0, 0, false);
   return {
+    /** The cabin fills most of the view: drawn first, it hides the world behind it for free. */
+    drawFirst() { for (const g of [cabin.root, driver.group]) g.traverse((o) => { if (o.isMesh && !o.material.transparent) o.renderOrder = -5; }); },
     root: cabin.root, charm: cabin.charm, materials: cabin.M,
     get lean() { return accel; },
     update(car, dt, { snow, time, inside, lights, handbrake, look = 0, night = 0 }) {

@@ -64,6 +64,17 @@ export const CABIN_LIGHT = (inside) => {
   return `${s.slice(0, at)}{ float scOut = ${s.slice(at, end).replace('directLight.color *=', '').replace(';', '')}; directLight.color *= mix(scOut, scCabin, ${inside}); }${s.slice(end)}`;
 };
 
+/** Only the sun reaches a surface that is always inside: lamp loops are removed, not multiplied by zero. */
+const SUN_ONLY = (() => {
+  let s = CABIN_LIGHT('1.0');
+  for (const kind of ['POINT', 'SPOT']) {
+    const head = `#if ( NUM_${kind}_LIGHTS > 0 ) && defined( RE_Direct )`;
+    if (!s.includes(head)) throw new Error('three.js light chunk changed: update cabin-material.js');
+    s = s.replace(head, '#if 0');
+  }
+  return s;
+})();
+
 function grainTexture() {
   const S = 512, N = 26, data = new Uint8Array(S * S * 4);
   const cell = (i, j, k) => { const a = ((i % N) + N) % N, b = ((j % N) + N) % N; return noise2(a * 7.13 + k * 31.7 + 0.5, b * 5.71 + k * 11.3 + 0.5) * 0.5 + 0.5; };
@@ -116,7 +127,7 @@ export function cabinMaterial({ grain = ['g', 9, 0.05], glsl = '', pars = '', at
           float det = dot(sx, r1) * faceDirection;
           normal = normalize(abs(det) * normal - sign(det) * (clamp(dh.x, -4e-4, 4e-4) * r1 + clamp(dh.y, -4e-4, 4e-4) * r2) * uCabGrain);
         }`)
-      .replace('#include <lights_fragment_begin>', `scCabin = cab_sun(vCab);\n${CABIN_LIGHT('1.0')}`)
+      .replace('#include <lights_fragment_begin>', `scCabin = cab_sun(vCab);\n${SUN_ONLY}`)
       .replace('#include <aomap_fragment>', `
         {
           vec3 bn = normalize((vec4(normal, 0.0) * viewMatrix * uBodyM).xyz);
