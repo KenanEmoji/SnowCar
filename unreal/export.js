@@ -16,7 +16,7 @@ import { SUN } from '../src/sky.js';
 import { buildGround } from '../src/snow.js';
 import { EYE } from '../src/cockpit.js';
 import { LEVER, WHEEL } from '../src/cabin-shapes.js';
-import { buildRocks, buildTrees, ground, LAKE, Obstacles, SPAWN, track, WORLD_SIZE } from '../src/world.js';
+import { buildRocks, buildTrees, ground, LAKE, Obstacles, SPAWN, track, TRAILS, WORLD_SIZE } from '../src/world.js';
 
 const save = async (name, body) => { const r = await fetch(`/__save?name=${encodeURIComponent(name)}`, { method: 'POST', body }); if (!r.ok) throw new Error(`${name}: ${await r.text()}`); };
 const out = { textures: {}, materials: {}, meshes: {}, nodes: {} };
@@ -217,12 +217,33 @@ async function clouds() {
   let k = 7; const rand = () => { k = (k * 16807) % 2147483647; return k / 2147483647; }, tops = chimneys(), mat = new T.MeshBasicMaterial(); names.set(mat, 'fx_cloud');
   for (const [name, g] of [['SM_Flakes', cloud(14000, () => [rand(), rand(), rand(), rand()], () => [0, 0, 0])], ['SM_Smoke', cloud(tops.length * 22, (i) => [(i % 22) / 22, rand(), 0, 0], (i) => tops[Math.floor(i / 22)])]]) { const o = new T.Group(); o.add(new T.Mesh(g, mat)); await bake(name, o, { weld: false }); }
 }
+/** Top view of the valley for the minimap and the big map, with the place names on a separate clear sheet. */
+async function map() {
+  const S = 2048, k = S / WORLD_SIZE, to = (v) => (v + WORLD_SIZE / 2) * k, H = new Float32Array(512 * 512), c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d');
+  for (let j = 0; j < 512; j++) for (let i = 0; i < 512; i++) H[j * 512 + i] = ground((i + 0.5) * WORLD_SIZE / 512 - WORLD_SIZE / 2, (j + 0.5) * WORLD_SIZE / 512 - WORLD_SIZE / 2).y;
+  const small = document.createElement('canvas'); small.width = small.height = 512; const q = small.getContext('2d'), im = q.createImageData(512, 512), at = (i, j) => H[Math.min(511, Math.max(0, j)) * 512 + Math.min(511, Math.max(0, i))];
+  for (let j = 0; j < 512; j++) for (let i = 0; i < 512; i++) { // light from the top left, colder and darker with height
+    const y = at(i, j), light = Math.min(1.35, Math.max(0.35, 0.92 + ((at(i + 1, j) - at(i - 1, j)) + (at(i, j + 1) - at(i, j - 1))) * 0.075)), t = Math.min(1, Math.max(0, y / 130)), snow = [214 - 74 * t, 226 - 66 * t, 238 - 52 * t], ice = y <= 0.02;
+    im.data.set(ice ? [92, 158, 190, 255] : [snow[0] * light, snow[1] * light, snow[2] * light, 255], (j * 512 + i) * 4);
+  }
+  q.putImageData(im, 0, 0); g.imageSmoothingQuality = 'high'; g.drawImage(small, 0, 0, S, S);
+  const spots = cabinSpots(), pass = villagePasses(); g.fillStyle = 'rgba(38,66,62,.62)';
+  for (const t of buildTrees().filter((o) => pass(o) && spots.every((p) => (p.x - o.x) ** 2 + (p.z - o.z) ** 2 > 72))) { g.beginPath(); g.arc(to(t.x), to(t.z), 1.5 + t.h * 0.13, 0, 7); g.fill(); }
+  g.lineJoin = g.lineCap = 'round'; const stroke = (w, style, pts, close) => { g.lineWidth = w; g.strokeStyle = style; g.beginPath(); pts.forEach(([x, z]) => g.lineTo(to(x), to(z))); if (close) g.closePath(); g.stroke(); };
+  const paths = TRAILS.map((l) => new T.CatmullRomCurve3(l.map(([x, z]) => new T.Vector3(x, 0, z))).getPoints(160).map((p) => [p.x, p.z])), road = Array.from({ length: track.count }, (_, i) => [track.x[i], track.z[i]]);
+  for (const p of paths) { stroke(7, 'rgba(60,72,88,.75)', p); stroke(4, '#cdd6de', p); } stroke(17, '#2b3442', road, true); stroke(11, '#f6b74e', road, true);
+  for (const h of HOUSES) { g.save(); g.translate(to(h.x), to(h.z)); g.rotate(-h.angle); g.fillStyle = '#1d2530'; g.fillRect(-h.L * k * 0.5 - 3, -h.D * k * 0.5 - 3, h.L * k + 6, h.D * k + 6); g.fillStyle = '#e2573a'; g.fillRect(-h.L * k * 0.5, -h.D * k * 0.5, h.L * k, h.D * k); g.restore(); }
+  await save('tex/T_Map.png', await new Promise((r) => c.toBlob(r, 'image/png')));
+  g.clearRect(0, 0, S, S); g.textAlign = 'center'; g.textBaseline = 'middle';
+  for (const [name, x, z, size] of [['Böyük göl', 35, -200, 46], ['Dağ keçidi', -410, -375, 46], ['Ralli yolu', -392, -150, 46], ['Qar kəndi', 147, 214, 46], ['Şamlıq', 387, 60, 46], ['Start', track.x[0], track.z[0] - 26, 38]]) { g.font = `800 ${size}px "Barlow Condensed"`; g.lineWidth = 10; g.strokeStyle = 'rgba(14,20,30,.85)'; g.strokeText(name, to(x), to(z)); g.fillStyle = '#fff'; g.fillText(name, to(x), to(z)); }
+  await save('tex/T_MapNames.png', await new Promise((r) => c.toBlob(r, 'image/png')));
+}
 const opaque = (d) => { const o = new Uint8ClampedArray(d); for (let i = 3; i < o.length; i += 4) o[i] = 255; return o; };
 const alpha = (d) => { const o = new Uint8ClampedArray(d.length); for (let i = 0; i < o.length; i += 4) { o[i] = o[i + 1] = o[i + 2] = d[i + 3]; o[i + 3] = 255; } return o; };
 
 try {
   await Promise.all(['600 20px', '800 20px', 'italic 800 20px'].map((f) => document.fonts.load(`${f} "Barlow Condensed"`, 'SnowCar ƏİŞĞ 77')));
   const renderer = new T.WebGLRenderer(), part = new URLSearchParams(location.search).get('part');
-  if (part === 'car') await car(); else if (part === 'world') await world(renderer); else await clouds();
+  if (part === 'car') await car(); else if (part === 'world') await world(renderer); else if (part === 'map') await map(); else await clouds();
   await describe(); await save(`layout_${part ?? 'all'}.json`, JSON.stringify(out)); window.done = 'ok';
 } catch (e) { console.error(e.stack); window.done = `failed: ${e.message}`; }

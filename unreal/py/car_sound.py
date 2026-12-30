@@ -1,7 +1,7 @@
 """How the car sounds, with the numbers of src/audio.js. Run before car_logic.py, which calls it every frame."""
 from bp import *
 b = Bp('BP_Niva'); G = {k: v['gain'] for k, v in json.load(open(f'{IMPORT}/snd/sounds.json')).items()}
-b.var('Boolean', 'Muted', 'Lit', 'WasLit'); b.var('Integer', 'SoundGear'); b.var('Float', 'LoadNow', 'SnowNow', 'Level', 'Ground'); b.fn('MoveSound', 'FeelGround')
+b.var('Boolean', 'Grounded', 'Muted', 'Lit', 'WasLit'); b.var('Integer', 'SoundGear'); b.var('Float', 'LoadNow', 'SnowNow', 'Level', 'Ground', 'Volume'); b.fn('MoveSound', 'FeelGround')
 M = f'{ROOT}/Materials'; mv = '(`self.Chaos Wheeled Vehicle Movement Component`)'; path = lambda n: f'"{ROOT}/Sounds/{n}.{n}"'
 clamp = lambda v, lo, hi: f'(`KismetMathLibrary.FClamp` {v} {lo} {hi})'; sf = lambda a, c, k: f'(`KismetMathLibrary.SelectFloat` {a} {c} {k})'
 vol = lambda part, v, name: f'(`AudioComponent.SetVolumeMultiplier` (`self.{part}`) (* (`self.Level`) (/ {v} {G[name]:.4f})))'
@@ -21,8 +21,7 @@ b.write(f'''
 (fn `MoveSound`
   (params (Dt :type Float))
   ; 0.5 as in the browser, times 2.84: a recording showed that Unreal's headroom and mono panning take 9 dB
-  (set `self.Level` {sf('0.0', '1.42', '(`self.Muted`)')})
-  (`self.FeelGround`)
+  (set `self.Level` (* (`self.Volume`) {sf('0.0', '1.42', '(`self.Muted`)')}))
   (bind _gas (`ChaosVehicleMovementComponent.GetThrottleInput` {mv}))
   (set `self.LoadNow` (`KismetMathLibrary.FInterpTo` (`self.LoadNow`) {sf('0.1', clamp('_gas', '0.0', '1.0'), f'(== {gear} 0)')} Dt 14.0))
   ; engine: the idle loop hands over to the pulling loop between 1050 and 2600 rpm
@@ -35,7 +34,7 @@ b.write(f'''
   (bind _fast {clamp(f'(/ {speed} 45.0)', '0.0', '1.0')})
   {vol('WindSound', f'(* (+ (* 0.16 _fast _fast) (* (`self.Storm`) (+ 0.42 (* 0.12 (`KismetMathLibrary.Sin` (* 1.8 (`GameplayStatics.GetTimeSeconds`))))))) {sf(f"(+ 0.46 (* 0.75 {opened}))", "1.0", "(`self.Inside`)")})', 'S_Wind')}
   {pitch('WindSound', clamp(f'(/ (+ 350.0 (* 22.0 {speed})) 700.0)', '0.5', '2.0'))}
-  (bind _down (not (and (`ChaosVehicleWheel.IsInAir` (`KismetArrayLibrary.Array_Get` (`ChaosWheeledVehicleMovementComponent.Wheels` {mv}) 0)) (`ChaosVehicleWheel.IsInAir` (`KismetArrayLibrary.Array_Get` (`ChaosWheeledVehicleMovementComponent.Wheels` {mv}) 1)) (`ChaosVehicleWheel.IsInAir` (`KismetArrayLibrary.Array_Get` (`ChaosWheeledVehicleMovementComponent.Wheels` {mv}) 2)) (`ChaosVehicleWheel.IsInAir` (`KismetArrayLibrary.Array_Get` (`ChaosWheeledVehicleMovementComponent.Wheels` {mv}) 3)))))
+  (bind _down (`self.Grounded`))
   (set `self.SnowNow` (`KismetMathLibrary.FInterpTo` (`self.SnowNow`) {sf(f'(* (`self.Ground`) {clamp(f"(/ {speed} 25.0)", "0.0", "1.0")} (+ 1.0 (* 4.0 (`KismetMaterialLibrary.GetScalarParameterValue` "{M}/MPC_SnowCar.MPC_SnowCar" "SnowDepth"))))', '0.0', '_down')} Dt 14.0))
   {vol('SnowSound', '(`self.SnowNow`)', 'S_Snow')}
   {vol('SkidSound', sf(f'(* 0.16 {clamp("(/ (* 0.01 (`KismetMathLibrary.Abs` (`KismetMathLibrary.Dot_VectorVector` (`self.GetVelocity`) (`self.GetActorRightVector`)))) 9.0)", "0.0", "1.0")})', '0.0', '_down'), 'S_Skid')}
@@ -48,4 +47,4 @@ b.write(f'''
     (if (`self.Lit`) {click('S_RelayOn', sf('1.0', '0.35', '(`self.Inside`)'))} (else {click('S_RelayOff', sf('1.0', '0.35', '(`self.Inside`)'))}))
     (set `self.WasLit` (`self.Lit`))))
 ''')
-b.finish()
+b.finish(Volume=1.0)

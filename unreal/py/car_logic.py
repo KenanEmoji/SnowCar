@@ -79,7 +79,9 @@ b.write(f'''
   (set `self.Lit` _lit)
   (bind _high (or (`self.Flash`) (== (`self.Beam`) 2)))
   (bind _power {sf('90000.0', sf('26000.0', '0.0', '(== (`self.Beam`) 1)'), '_high')})
-  (`LightComponent.SetIntensity` (links (`self.HeadL`) (`self.HeadR`)) _power)
+  ; a light with no power still costs its shadow map, so it is switched off
+  (`SceneComponent.SetVisibility` (links (`self.HeadL`) (`self.HeadR`)) (> _power 0.0) false)
+  (`LightComponent.SetIntensity` (links (`self.HeadL`) (`self.HeadR`)) (* 1.4 _power))
   (`SceneComponent.K2_SetRelativeRotation` (links (`self.HeadL`) (`self.HeadR`)) {rot('0.0', sf('-1.0', '-4.5', '_high'), '0.0')} false false)
   ({par} (`self.GlowHead`) "Glow" {sf('6.0', sf('2.0', '0.01', '(== (`self.Beam`) 1)'), '_high')})
   (bind _tail {sf('9.0', sf('1.4', '0.05', '(!= (`self.Beam`) 0)'), '(`self.Braking`)')})
@@ -119,9 +121,10 @@ b.write(f'''
     (`KismetArrayLibrary.Array_Set` (`self.LastMark`) Index (`KismetMathLibrary.MakeVector` _nowx _nowy _nowz) true)))
 
 (fn `PressSnow`
+  (bind (_roll _pitch _yaw) (`KismetMathLibrary.BreakRotator` (`self.K2_GetActorRotation`)))
   (bind (_atx _aty _atz) (`KismetMathLibrary.BreakVector` (`KismetMathLibrary.Multiply_VectorFloat` (`self.K2_GetActorLocation`) 0.01)))
   (bind (_vx _vy _vz) (`KismetMathLibrary.BreakVector` (`KismetMathLibrary.Multiply_VectorFloat` (`self.GetVelocity`) 0.01)))
-  (`KismetMaterialLibrary.SetVectorParameterValue` {MPC} "Car" (`KismetMathLibrary.MakeColor` _atx _aty _atz 1.0))
+  (`KismetMaterialLibrary.SetVectorParameterValue` {MPC} "Car" (`KismetMathLibrary.MakeColor` _atx _aty _atz (* 0.0174533 _yaw)))
   (`KismetMaterialLibrary.SetVectorParameterValue` {MPC} "Velocity" (`KismetMathLibrary.MakeColor` _vx _vy _vz 1.0))
   (bind (_canvas _size _context) (`KismetRenderingLibrary.BeginDrawCanvasToRenderTarget` {RT}))
   (bind _ix (`KismetMathLibrary.FFloor` (/ _atx 8.0))) (bind _iy (`KismetMathLibrary.FFloor` (/ _aty 8.0)))
@@ -139,14 +142,14 @@ flip = lambda n: f'(set `self.{n}` (not (`self.{n}`)))'
 b.write(f'''
 (event `self.ReceiveBeginPlay`
   (`parent.ReceiveBeginPlay`)
-  (`self.MakeGlow`)
+  (`self.MakeGlow`) (`self.MakePuffs`)
   (set `self.LastMark` (`|MakeArray` (0.0 0.0 -999.0) (0.0 0.0 -999.0) (0.0 0.0 -999.0) (0.0 0.0 -999.0)))
   (set `self.MarksReady` true)
   (`self.ApplyCamera`))
 (event `self.ReceiveTick`
   (params (DeltaSeconds))
   (`parent.ReceiveTick` DeltaSeconds)
-  (if (`self.MarksReady`) (`self.MoveParts` DeltaSeconds) (`self.MoveLamps` DeltaSeconds) (`self.MoveSound` DeltaSeconds) (`self.PressSnow`)))
+  (if (`self.MarksReady`) (`self.FeelGround`) (`self.Handling` DeltaSeconds) (`self.MoveParts` DeltaSeconds) (`self.MoveLamps` DeltaSeconds) (`self.MoveSound` DeltaSeconds) (if (or (> (`KismetMathLibrary.VSize` (`self.GetVelocity`)) 5.0) (< (`GameplayStatics.GetTimeSeconds`) 2.0)) (`self.PressSnow`)) (`self.Spray` DeltaSeconds)))
 ''' + key('C', '(set `self.CamIndex` (mod (+ 1 (`self.CamIndex`)) 3)) (`self.ApplyCamera`)') + key('V', '(set `self.CamIndex` (select `bool` (`self.Inside`) :`false` 2 :`true` 0)) (`self.ApplyCamera`)')
  + key('L', '(set `self.Beam` (select `int` (`self.Beam`) :`0` 1 :`1` 2 :`2` 0))' + click('S_Switch')) + key('Q', '(set `self.Flash` true)', '(set `self.Flash` false)') + key('X', flip('Hazard') + click('S_Hazard')) + key('N', flip('Muted'))
  + key('Z', '(set `self.BlinkTime` 0.0) (set `self.Signal` (select `int` (+ 1 (`self.Signal`)) :`0` 1 :`1` -1 :`2` 0))' + click('S_Switch')) + key('J', flip('WantLeft') + click('S_WindowKey')) + key('K', flip('WantRight') + click('S_WindowKey'))

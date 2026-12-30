@@ -47,7 +47,7 @@ def add(name, klass, parent='Mesh', **props):
 mesh = lambda n: EAL.load_asset(f'{ROOT}/Meshes/SM_Niva_{n}')
 def static(name, m, parent='Mesh', loc=(0, 0, 0), rot=(0, 0, 0), **k):
     o = add(name, unreal.StaticMeshComponent, parent, static_mesh=mesh(m), relative_location=unreal.Vector(*loc), relative_rotation=unreal.Rotator(roll=rot[0], pitch=rot[1], yaw=rot[2]), **k)
-    o.set_collision_enabled(unreal.CollisionEnabled.NO_COLLISION); o.set_editor_property('generate_overlap_events', False); return o
+    o.set_collision_enabled(unreal.CollisionEnabled.NO_COLLISION); o.set_editor_property('generate_overlap_events', False); o.set_editor_property('cast_shadow', name == 'Body' or name.startswith('Wheel')); return o
 deg, at = math.degrees, lambda n: pos(C['nodes'][n]['p']).to_tuple()
 base = P['Mesh'][1]; base.set_editor_property('skeletal_mesh_asset', EAL.load_asset(f'{ROOT}/Meshes/SK_Niva')); base.set_editor_property('anim_class', None); base.set_editor_property('visible', False)
 static('Body', 'Body'); static('Axles', 'Axles'); static('Glass', 'Glass', cast_shadow=False); static('Cabin', 'Cabin'); static('DoorGlassL', 'DoorGlass_L', cast_shadow=False); static('DoorGlassR', 'DoorGlass_R', cast_shadow=False)
@@ -56,11 +56,11 @@ static('Lever', 'Lever', loc=at('Lever'), rot=(0, deg(0.13), 0)); static('Handbr
 static('Charm', 'Charm', loc=(14.5, 0, 144) if C['nodes']['Charm']['p'] == [0, 0, 0] else at('Charm'))
 for i in (0, 1): static(f'Needle{i}', f'Needle{i}', loc=at(f'Needle{i}')); static(f'Wiper{i}', f'Wiper{i}', loc=at(f'Wiper{i}'), rot=(deg(-0.1), deg(0.831), 0))
 for k, w in zip(('FL', 'FR', 'RL', 'RR'), C['car']['wheels']): static(f'Wheel{k}', 'WheelTire', loc=pos(w).to_tuple(), rot=(0, 0, 180 if w[2] < 0 else 0))
-d = add('Driver', unreal.SkeletalMeshComponent, skeletal_mesh_asset=EAL.load_asset(f'{ROOT}/Meshes/SK_Niva_Driver')); d.set_collision_enabled(unreal.CollisionEnabled.NO_COLLISION)
+d = add('Driver', unreal.SkeletalMeshComponent, skeletal_mesh_asset=EAL.load_asset(f'{ROOT}/Meshes/SK_Niva_Driver')); d.set_collision_enabled(unreal.CollisionEnabled.NO_COLLISION); d.set_editor_property('cast_shadow', False)
 eye = pos(C['car']['eye']).to_tuple()
 add('CabinCamera', unreal.CameraComponent, relative_location=unreal.Vector(*eye), relative_rotation=unreal.Rotator(0, -6, 0), field_of_view=78.0, auto_activate=False)
 for s, p in zip('LR', C['car']['headlights']):
-    x, y, z = pos(p).to_tuple(); add(f'Head{s}', unreal.SpotLightComponent, relative_location=unreal.Vector(x + 6, y, z), relative_rotation=unreal.Rotator(0, -3.5, 0), intensity=0.0, attenuation_radius=9000.0, outer_cone_angle=34.0, inner_cone_angle=12.0, light_color=unreal.Color(r=255, g=226, b=184, a=255), cast_shadows=True, volumetric_scattering_intensity=1.5)
+    x, y, z = pos(p).to_tuple(); add(f'Head{s}', unreal.SpotLightComponent, relative_location=unreal.Vector(x + 6, y, z), relative_rotation=unreal.Rotator(0, -3.5, 0), intensity=0.0, attenuation_radius=9000.0, outer_cone_angle=34.0, inner_cone_angle=12.0, light_color=unreal.Color(r=255, g=226, b=184, a=255), cast_shadows=s == 'L', volumetric_scattering_intensity=1.5)
     if f'Tail{s}' in P: ss.delete_subobject(P['Mesh'][0], P[f'Tail{s}'][0], niva); P.pop(f'Tail{s}')
     add(f'Rear{s}', unreal.SpotLightComponent, relative_location=unreal.Vector(-196, y, 85), relative_rotation=unreal.Rotator(0, -12, 180), intensity=0.0, attenuation_radius=520.0, outer_cone_angle=72.0, inner_cone_angle=20.0, light_color=unreal.Color(r=255, g=20, b=12, a=255), cast_shadows=False)
 add('DashGlow', unreal.PointLightComponent, relative_location=unreal.Vector(2, -33, 122), intensity=0.0, attenuation_radius=130.0, source_radius=8.0, light_color=unreal.Color(r=255, g=196, b=132, a=255), cast_shadows=False)
@@ -75,7 +75,7 @@ def struct(name, **k):
     s = mv.get_editor_property(name)
     for a, b in k.items(): s.set_editor_property(a, b)
     mv.set_editor_property(name, s)
-struct('engine_setup', max_torque=215.0, max_rpm=5400.0, engine_idle_rpm=880.0, engine_brake_effect=0.12, engine_rev_up_moi=4.0, engine_rev_down_rate=700.0)
+struct('engine_setup', max_torque=265.0, max_rpm=5400.0, engine_idle_rpm=880.0, engine_brake_effect=0.05, engine_rev_up_moi=4.0, engine_rev_down_rate=700.0)
 struct('transmission_setup', use_automatic_gears=True, use_auto_reverse=True, final_ratio=4.7, forward_gear_ratios=[3.67, 2.1, 1.36, 1.0, 0.82], reverse_gear_ratios=[3.53], change_up_rpm=4700.0, change_down_rpm=2100.0, gear_change_time=0.32, transmission_efficiency=0.92)
 struct('differential_setup', differential_type=unreal.VehicleDifferential.ALL_WHEEL_DRIVE, front_rear_split=0.5)
 for k, v in dict(mass=1285.0, chassis_width=168.0, chassis_height=164.0, drag_coefficient=0.45, downforce_coefficient=0.05, enable_center_of_mass_override=True, center_of_mass_override=unreal.Vector(4, 0, 58)).items(): mv.set_editor_property(k, v)

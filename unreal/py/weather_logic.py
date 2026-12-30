@@ -1,8 +1,10 @@
 """Snowfall, piling snow, and evening or night. E: snowstorm, T: night."""
 from bp import *
 b = Bp('BP_Weather'); MPC = f'"{ROOT}/Materials/MPC_SnowCar.MPC_SnowCar"'; RT = f'"{ROOT}/Materials/RT_Tracks.RT_Tracks"'
-b.var('Boolean', 'WantStorm', 'WantNight'); b.var('Float', 'StormNow', 'NightNow', 'Depth', 'FillWait', 'FillAmount'); b.var('MaterialInstanceDynamic Object Reference', 'Fill')
+b.var('Boolean', 'WantStorm', 'WantNight'); b.var('Float', 'SkyWait', 'SkyAge', 'StormNow', 'NightNow', 'Depth', 'FillWait', 'FillAmount'); b.var('MaterialInstanceDynamic Object Reference', 'Fill')
 b.fn('Snowfall', 'Light')
+WANT = lambda n: f'(`KismetMathLibrary.SelectFloat` 1.0 0.0 (`self.{n}`))'
+CHANGING = f'(or (> (`KismetMathLibrary.Abs` (- (`self.NightNow`) {WANT("WantNight")})) 0.001) (> (`KismetMathLibrary.Abs` (- (`self.StormNow`) {WANT("WantStorm")})) 0.01))'
 mix = lambda a, c, k: f'(`KismetMathLibrary.Lerp` {a} {c} {k})'; sf = lambda a, c, k: f'(`KismetMathLibrary.SelectFloat` {a} {c} {k})'
 put = lambda n, v: f'(`KismetMaterialLibrary.SetScalarParameterValue` {MPC} "{n}" {v})'
 b.write(f'''
@@ -30,7 +32,13 @@ b.write(f'''
   (set `self.NightNow` (`KismetMathLibrary.FInterpTo_Constant` (`self.NightNow`) {sf('1.0', '0.0', '(`self.WantNight`)')} Dt 0.35))
   (bind _n (* (`self.NightNow`) (`self.NightNow`) (- 3.0 (* 2.0 (`self.NightNow`))))) (bind _s (`self.StormNow`))
   {put('Night', '_n')}
-  (`SceneComponent.SetVisibility` (`self.Stars`) (> _n 0.02) false)
+  (`SceneComponent.SetVisibility` (`self.Sun`) (< _n 0.995) false) (`SceneComponent.SetVisibility` (`self.Moon`) (> _n 0.005) false)
+  ; the sky light is refreshed only while the sky changes, not every frame
+  (set `self.SkyWait` (+ Dt (`self.SkyWait`)))
+  (set `self.SkyAge` {sf('0.0', '(+ Dt (`self.SkyAge`))', CHANGING)})
+  (if (and (> (`self.SkyWait`) 0.4) (< (`self.SkyAge`) 1.6))
+    (set `self.SkyWait` 0.0)
+    (`SkyLightComponent.RecaptureSky` (`self.SkyFill`)))
   (`LightComponent.SetIntensity` (`self.Sun`) (* 9.0 (* (- 1.0 _n) (- 1.0 (* 0.88 _s)))))
   (`LightComponent.SetIntensity` (`self.Moon`) (* 0.055 (* _n (- 1.0 (* 0.8 _s)))))
   (`SkyLightComponent.SetIntensity` (`self.SkyFill`) {mix('1.0', '1.6', '_n')})

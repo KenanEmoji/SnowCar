@@ -21,10 +21,10 @@ for p in sorted(EAL.list_assets(f'{ROOT}/Meshes', False)):
         if not mat: print('no material', n, s)
         else: o.set_material(i, mat)
     solid = n.startswith(('SM_Land', 'SM_Road', 'SM_FarHills'))
-    nan = solid or n in ('SM_Rock', 'SM_Pine_0', 'SM_Pine_1', 'SM_Niva_Body', 'SM_Niva_Cabin', 'SM_Niva_WheelTire', 'SM_Niva_Wheel')
+    nan = solid or n in ('SM_Rock', 'SM_Pine_0', 'SM_Pine_1', 'SM_Niva_Body', 'SM_Niva_Cabin', 'SM_Niva_WheelTire', 'SM_Niva_Wheel', 'SM_Niva_Axles', 'SM_Settlement', 'SM_RallyProps') or n.startswith('SM_House')
     if nan:
         s = o.get_editor_property('nanite_settings'); s.set_editor_property('enabled', True)
-        if solid: s.set_editor_property('fallback_target', unreal.NaniteFallbackTarget.RELATIVE_ERROR); s.set_editor_property('fallback_relative_error', 0.0)
+        if solid or n.startswith('SM_House'): s.set_editor_property('fallback_target', unreal.NaniteFallbackTarget.RELATIVE_ERROR); s.set_editor_property('fallback_relative_error', 0.0)
         if 'Pine' in n: s.set_editor_property('shape_preservation', unreal.NaniteShapePreservation.PRESERVE_AREA)
         sub.set_nanite_settings(o, s, apply_changes=True)
     b = o.get_editor_property('body_setup')

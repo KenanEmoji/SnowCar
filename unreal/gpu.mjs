@@ -1,0 +1,10 @@
+// usage: node unreal/gpu.mjs [csv] [from fraction]. Frame rate and the most expensive GPU and CPU parts of a CSV profile (newest one by default).
+import fs from 'node:fs'; import path from 'node:path'; import os from 'node:os';
+const dirs = [path.join(os.homedir(), 'AppData/Local/UnrealEngine/5.9/Saved/Profiling/CSV'), 'D:/SnowCarUE/Saved/Profiling/CSV', 'D:/SnowCarUE/Build/Test/Windows/SnowCar/Saved/Profiling/CSV', path.join(os.homedir(), 'AppData/Local/SnowCar/Saved/Profiling/CSV')];
+const all = dirs.filter(fs.existsSync).flatMap((d) => fs.readdirSync(d).filter((f) => f.endsWith('.csv')).map((f) => path.join(d, f))).sort((a, b) => fs.statSync(b).mtimeMs - fs.statSync(a).mtimeMs);
+const file = process.argv[2]?.endsWith('.csv') ? process.argv[2] : all[0], from = +(process.argv[3] ?? 0.5), L = fs.readFileSync(file, 'utf8').trim().split(/\r?\n/).map((l) => l.split(',')), h = L[0], i = h.indexOf('FrameTime');
+const v = L.slice(1).filter((r) => !isNaN(parseFloat(r[i])) && +r[i] > 0), q = v.slice(Math.floor(v.length * from)), avg = (k) => q.reduce((s, r) => s + (+r[k] || 0), 0) / q.length, t = q.map((r) => +r[i]).sort((a, b) => a - b);
+console.log(`${path.basename(file)}: ${q.length} frames, ${(1000 / avg(i)).toFixed(0)} fps, slowest 1% ${(1000 / t[Math.floor(t.length * 0.99)]).toFixed(0)} fps, worst ${t.at(-1).toFixed(0)} ms | game ${avg(h.indexOf('GameThreadTime')).toFixed(1)} render ${avg(h.indexOf('RenderThreadTime')).toFixed(1)} rhi ${avg(h.indexOf('RHIThreadTime')).toFixed(1)} gpu ${avg(h.indexOf('GPUTime')).toFixed(1)} ms`);
+const mem = h.map((n, k) => [n, avg(k)]).filter(([n]) => /PhysicalUsedMB|LocalUsedMB|VirtualUsedMB/i.test(n)); if (mem.length) console.log(mem.map(([n, m]) => `${n} ${m.toFixed(0)}`).join('  '));
+const top = (re, min, n) => h.map((name, k) => [name, avg(k)]).filter(([name, m]) => re.test(name) && m > min).sort((a, b) => b[1] - a[1]).slice(0, n).map(([name, m]) => `${m.toFixed(2)} ${name}`).join('\n  ');
+console.log('GPU\n  ' + top(/^GPU[\w]*\//, 0.08, 34)); console.log('CPU\n  ' + top(/^Exclusive\/(GameThread|RenderThread)/, 0.3, 12));

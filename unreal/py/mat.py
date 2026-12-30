@@ -4,7 +4,7 @@ ML, MP = unreal.MaterialEditingLibrary, unreal.MaterialProperty
 OUT = unreal.CustomMaterialOutputType
 F = {1: OUT.CMOT_FLOAT1, 2: OUT.CMOT_FLOAT2, 3: OUT.CMOT_FLOAT3, 4: OUT.CMOT_FLOAT4}
 NOISE = '''struct SCN {
- float hash(float2 p){ p = frac(p * float2(123.34, 456.21)); p += dot(p, p + 45.32); return frac(p.x * p.y); }
+ float hash(float2 p){ int2 i = int2(floor(p * 8.0 + 0.5)); uint n = uint(i.x) * 374761393u + uint(i.y) * 668265263u; n = (n ^ (n >> 13)) * 1274126177u; return float((n ^ (n >> 16)) & 0xffffffu) / 16777216.0; }
  float noise(float2 p){ float2 i = floor(p), f = frac(p); f = f*f*(3.0-2.0*f); return lerp(lerp(hash(i), hash(i+float2(1,0)), f.x), lerp(hash(i+float2(0,1)), hash(i+float2(1,1)), f.x), f.y); }
  float fbm(float2 p){ float s = 0.0, a = 0.5; for (int i = 0; i < 4; i++) { s += a*noise(p); p = p*2.03 + 17.1; a *= 0.5; } return s; }
  float2 tracks(Texture2D t, SamplerState q, float2 p, float2 car){ float2 d = abs(p - car); float w = 1.0 - smoothstep(38.0, 43.0, max(d.x, d.y)); if (w <= 0.0) return 0; float o = 0.034; float2 s = t.SampleLevel(q, (p + float2(o, o)) / 96.0, 0).rg + t.SampleLevel(q, (p + float2(-o, o)) / 96.0, 0).rg + t.SampleLevel(q, (p + float2(o, -o)) / 96.0, 0).rg + t.SampleLevel(q, (p - float2(o, o)) / 96.0, 0).rg; return saturate(s * 0.25) * w; }
