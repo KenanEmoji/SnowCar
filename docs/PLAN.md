@@ -1,0 +1,344 @@
+# SnowCar: böyük plan
+
+**Şəkilli variant:** `docs/plan/make/pdf.sh` onu `docs/SnowCar-plan.pdf` kimi yazır.
+
+30 dekabr 2026. Unreal versiyası üçün.
+
+**Vəziyyət:** 1-ci mərhələ hazırdır. Qalanları plandır.
+
+**Oyunu haradan açmalı:** `D:\SnowCarUE\OYNA.bat`. Son testi Unreal redaktorunun içində etmisən. Orada oyun ağır işləyir və Esc oyunu bağlayır.
+
+---
+
+## 1. Videolarda nə gördüm
+
+İki video iki ayrı oyundandır. Kadr-kadr baxdım və salonun ekranda nə qədər tərpəndiyini ölçdüm. Səsi dinləyə bilmədim, ona görə səs barədə heç nə yazmıram.
+
+### Video 1: "It Was Dry Yesterday" (ralli, 13 saniyə)
+
+Ekran iki yerə bölünüb: eyni sürüş, iki fərqli kamera. Müəllif yazır ki, yuxarıda baş yellənməsi sönülüdür, aşağıda isə həddindən artıqdır, və hansının yaxşı olduğunu soruşur.
+
+| Saniyə | Nə baş verir |
+|---|---|
+| 0,1–0,4 | Əllər sükanın yuxarısındadır. Sükanın təpəsində narıncı lent var, dönmə bucağı ondan görünür |
+| 0,7 | Sağa dönür: sol əl sükanı buraxmadan o biri tərəfə keçir, qol sinənin qabağından uzanır |
+| 1,0–1,3 | Sükan düzəlir, bir əl kifayət edir, o biri kadrdan çıxır |
+| 1,4–1,9 | Çuxur. Aşağı kamerada bütün üfüq yana əyilir, güzgüdəki bibər demək olar üfüqi qalxır. Şüşə silənlər işləyir |
+| 2,2–2,5 | Sağa kəskin dönmə, qollar çarpazlaşır |
+| 2,8–3,4 | Sola dönmə: bu dəfə sağ əl üstdən keçir |
+| 3,7–6,4 | Düz yol. İki əl yuxarıda, sükanı xırda-xırda düzəldir |
+| 6,7–9,7 | Maşın dönür, günəş salona girir: işıq ləkələri qolun, panelin və sükanın üstü ilə sürüşür |
+| 10,0–12,0 | Günəşə qarşı gedir, salon qaralır, əllər siluet kimi görünür |
+| 12,6–13,0 | Silənlər yenə işləyir |
+
+Salonda: başını tərpədən it fiquru, güzgüdən asılan bibər, saat, açar düymələr, yaşıl-qırmızı dövriyyə lampaları, qırmızı rəqəmli ekran, kapotun üstündə qar.
+
+### Video 2: Bugi Games (gecə, yol maşını, 30 saniyə)
+
+Bizim Niva üçün əsas nümunə budur.
+
+| Saniyə | Nə baş verir |
+|---|---|
+| 0–3 | İki əl sükanda, təxminən 10 və 2 istiqamətində. Baş barmaq sükanın üstü boyunca uzanır, dörd barmaq arxadan qavrayır. Qarşıdan narıncı mayaklı yük maşını gəlir |
+| 3,2–4,5 | **Sürət atır.** Sağ əl sükandan ayrılır (3,2), qola çatır (3,4), qolu itələyir (3,5–4,0), qayıdır (4,2), sükanı tutur (4,5). Cəmi 1,3 saniyə. Sol əl bütün bu vaxt sükandadır |
+| 5 | Keçib gedən yük maşını sol güzgüdə görünür |
+| 7,4–9,2 | **Radio.** Sağ əl radionun düyməsindədir, sol əl sürür |
+| 9,2–11,6 | **Sağa dönmə.** Sol əl sükanla birlikdə təpəyə qalxır, qol paneli qismən örtür. Sağ əl sükanın üstü ilə aşağı sürüşür. 11-ci saniyədə qabaqdan qar tozu qalxır |
+| 11,8 | Əllər öz yerinə qayıdır |
+| 13, 19–20, 27–28 | Yenə sürət atır, hər dəfə bir əllə sürməyə davam edir |
+| 15 | Taxta körpü |
+| 23,2–25,6 | **Sola dönmə.** Eyni hərəkətin güzgü əksi: sağ əl yuxarıda, sol əl aşağıda |
+| 29–30 | Qabaqda qırmızı işıq, işığı salona düşür |
+
+**Əllər:** qəhvəyi dəri əlcək, oynaqlarda qırışlar, tikiş, biləkdə toqqalı kəmər, trikotaj manjet, tünd göy kurtka, qolunda boz əksetdirici zolaq.
+
+**Salondakı əşyalar:**
+- güzgüdən asılan ev fiquru, pəncərəsi yanır və yellənir
+- naviqasiya açıq telefon
+- paneldə kağızlar, maşın tərpəndikcə yerini dəyişir
+- stəkanlıqda kofe
+- ipdən asılan vəsiqə
+- yaşıl ekranlı radio, saat və −18 °C
+- narıncı işıqlı cihazlar və düymələr
+
+**Güzgülər:** əsl əks var. Sol güzgünün üstündə qar yığılıb, şüşəsində damcılar var, arxa lampaların qırmızısı qarın üstündə görünür.
+
+**Görünüş:** ön şüşənin kənarı buz bağlayıb, yan pəncərədə sürət bulanıqlığı var, ekranda göstərici demək olar yoxdur.
+
+### Baş yellənməsi, rəqəmlə
+
+Salonun orta hesabla nə qədər tərpəndiyi (ekranın faizi ilə, təxmini ölçü):
+
+| Kamera | Yuxarı-aşağı | Sağa-sola | Bir silkələnmə |
+|---|---|---|---|
+| Video 1, yuxarı ("sönülü") | 4,6 % | 1,9 % | 0,34 s |
+| Video 1, aşağı ("həddən artıq") | 4,8 % | 4,9 % | 0,46 s |
+| Video 2 | 2,3 % | 1,1 % | 0,40 s |
+
+Nəticə: gözü yoran əsasən **sağa-sola** yellənmədir. Bizdə başlanğıc ayar Video 2 kimi olacaq, qalanı ayarlardan seçiləcək.
+
+Bu oyunlardan ideya və hərəkət götürürük. Modellər, şəkillər və nişanlar bizim özümüzünkü olacaq.
+
+---
+
+## 2. Bəyənmədiklərin: səbəbi və həlli
+
+| Nə demisən | Səbəb | Həll |
+|---|---|---|
+| Esc oyundan çıxarır, ayarları açmır | **Tapıldı.** Unreal redaktorunda Esc "oyunu dayandır" düyməsidir | `OYNA.bat`-da Esc menyunu açır. Redaktorda dayandırmanı Shift+Esc edəcəyəm |
+| X basanda arxada heç nə yanmır | **Tapıldı, şəkildə təkrarladım.** GitHub versiyasında arxa lampa 4 hissədir: gabarit, stop, dönmə, geri. Köçürəndə hamısı bir işığa birləşib, dönmə siqnalı itib | Dörd hissəni ayırıram. X hər iki tərəfi, Z sol və ya sağı yandırıb-söndürür |
+| L basanda arxa işıqlar parıldayır | **Tapıldı.** Eyni səbəb: L bütün arxa lampanı, sarı və ağ hissəsi ilə birlikdə yandırır | L arxa işığa toxunmur. Əsl maşında zəif qırmızı gabarit yanır, istəsən ayarlardan açarsan |
+| İşığın keyfiyyəti, parıltı yoxdur | **Tapıldı.** Dönmə işığının ətrafa düşən işığı ümumiyyətlə yoxdur | Hər lampaya parıltı, qarın üstünə düşən işıq, şüşə naxışı. Lampa birdən yox, közərərək yanıb-sönür |
+| Aşağı qrafikada evlərdə qırılmalar | **Tapıldı, şəkildə təkrarladım.** Aşağı ayarda günəşin kölgəsi tam sönür, işıq divarın içindən keçib taxta və daş aralarını parladır | Ən aşağı ayarda da sadə günəş kölgəsi qalır |
+| Gecəyə keçəndə yavaşlayır | **Təkrarladım.** Keçid vaxtı oyun 68 ms-ə qədər donur, ən pis anlarda 18 FPS. Kodda bu vaxt göy saniyədə 2–3 dəfə yenidən çəkilir, günəş və ay eyni anda kölgə salır. Ən güclü ehtimal budur | Gündüz və gecə göyü əvvəlcədən hazır olur, biri o birinə keçir. Eyni anda yalnız bir işıq kölgə salır |
+| M basanda xəritə qəfil açılır | GitHub-dakı kamera uçuşu köçürülməyib | 2-ci mərhələ |
+| Maşının içi yoxdur, əllər pisdir | Köçürəndə dərinin, tikişin və panelin naxışları itib. Əllər sükana yapışıb, sürət atmır | 3-cü mərhələ |
+| Avtomat sürət yoxdur | Var, amma G düyməsində gizlidir. Shift və ya F basanda sönür, ekranda heç nə yazılmır | Aşağıda |
+
+Şəkillər (indiki vəziyyət):
+
+Arxa lampalar. Solda sönülü, ortada X (heç nə dəyişmir), sağda L:
+
+![Arxa lampalar](plan/arxa-lampalar.jpg)
+
+Solda ən aşağı qrafika: daş və taxta araları parıldayır. Sağda yüksək:
+
+![Aşağı qrafika](plan/asagi-qrafika.jpg)
+
+Salonun indiki halı:
+
+![Salon](plan/salon-indi.jpg)
+
+---
+
+## 3. Mərhələlər
+
+Hər mərhələnin sonunda yeni `OYNA.bat` hazır olur, sən yoxlayırsan, sonra növbəti başlayır.
+
+### Mərhələ 1. Səhvlərin düzəlişi (hazırdır)
+
+- 2-ci bölmədəki lampalar, aşağı qrafika, gecə keçidi və Esc.
+- **Lampalar:** S basanda stoplar parlaq qırmızı olur. Geri gedəndə ağ lampa yanır. X və Z yanıb-sönəndə rele tıqqıltısı işıqla eyni anda gəlir. Dönmədən sonra Z özü sönür (GitHub-dakı kimi).
+- **Sürətlər:** oyun avtomatda başlayır. Shift 1 artırır, F 1 azaldır, 6 saniyədən sonra avtomat özü davam edir. G tam mexanikaya keçirir. Ekranda **A** və ya **M** yazılır, seçim ayarlarda da var.
+
+**Hazırdır:** hər lampanın yanmış və sönmüş şəkli fərqlidir, həm gündüz, həm gecə. Gecəyə keçiddə heç bir kadr 25 ms-dən uzun deyil. Aşağı qrafikada evin divarında işıq sızması yoxdur.
+
+### Mərhələ 2. M: kamera göyə qalxır
+
+GitHub-dakı sistemin eynisi, Unreal-ın öz dünyası ilə:
+
+1. M basırsan. Kamera maşından ayrılır, yuxarı qalxır, tədricən aşağıya baxır. Uçuş təxminən 1,5 saniyədir.
+2. Altda şəkil yox, **əsl dünya** görünür: evlər, meşə, göl, maşının özü.
+3. Yuxarı çatanda yazılar, yollar, ralli xətti və maşının oxu yavaşca görünür.
+4. Siçan təkəri yaxınlaşdırır, sürükləmək xəritəni tərpədir, klik hədəf qoyur. Hədəfə məsafə mini xəritədə də yazılır.
+5. Yenə M: kamera eyni yolla maşına enir və əvvəlki baxışa qayıdır, salonda idinsə, salona.
+6. Uçuşun ortasında M bassan, oradan geri dönür. Uçuş vaxtı maşın özü yavaşlayıb dayanır.
+
+**Hazırdır:** heç bir an kəskin keçid yoxdur, qalxma və enmə vaxtı FPS 60-dan aşağı düşmür.
+
+### Mərhələ 3. Salon və əllər (ən vacibi)
+
+**Əl modeli.** Üç yol var:
+
+| Yol | Yaxşı tərəfi | Pis tərəfi |
+|---|---|---|
+| **Öz əlcəyimizi yüksək detalla yenidən qurmaq (seçimim)** | Bizə məxsusdur, sükana tam uyğun gəlir, yüngüldür | Ən çox iş budur |
+| Unreal-ın hazır maneken əli | Tez alınır | Robot əlinə oxşayır |
+| Epic-in MetaHuman-ı | Çox realdır | Ağırdır, sənin Epic hesabın lazımdır |
+
+Əllərin skeleti olacaq, hər barmaq ayrı bükülür.
+
+**Əlcəyin teksturası**
+
+| İndi | İstənilən (yeni nümunə) |
+|---|---|
+| ![İndi](plan/img/ue_glove.jpg) | ![İstənilən](plan/img/glove_new.jpg) |
+
+- **Dəri:** qəhvəyi, xırda məsaməli. Sürtülən yerdə açıq, qatda tünd.
+- **Tikişlər:** oynaqların arxasında bir xətt, əlin belində üç cüt xətt, barmaqların yanında tikiş. Sap açıq rənglidir və qabarıqdır.
+- **Qatlar:** barmaq büküləndə dəri büzüşür, açılanda hamarlaşır.
+- **Bilək:** metal toqqalı kəmər və trikotaj manjet.
+- **Kurtka:** tünd göy parça, qatlar, əksetdirici zolaq.
+- **Təbəqələr:** rəng, relyef və parlaqlıq, hər biri 4096 × 4096. Aşağı qrafikada 1024 × 1024.
+- **Qar:** pəncərə açıq olanda əlcəyin üstünə qar düşür, əriyib nəm iz qoyur.
+- **Ayarlarda:** əlcəyin rəngi (qəhvəyi, qara, boz) və əlcəksiz əl.
+
+**Tutuş**
+
+| Sürücünün gözündən | Öndən |
+|---|---|
+| ![Gözdən](plan/img/grip_eye.jpg) | ![Öndən](plan/img/grip_front.jpg) |
+
+- **Baş barmaq** sükanın üzü ilə yuxarı uzanır, cihazların üstünə çıxmır. İçəri keçmir: yolsuzluqda sükan sıçrayanda barmağı zədələyir.
+- **Dörd barmaq** bir sıra kimi birlikdə bükülür və arxadan dolanır. Heç biri ayrıca qabağa çıxmır, sükanın içinə girmir.
+- **Bilək** qolun davamıdır, düz sürəndə təxminən 34° bükülür. Dirsək qapıya dəymir.
+- **Variantlar:** A. 9 və 3 (əsas), B. 10 və 2, C. rahat sürüş: bir əl yuxarıda, o biri ötürücünün qolunda.
+
+**Döndərmə**
+- **Kiçik dönmə:** əllər sükanla birlikdə gedir.
+- **Orta dönmə:** bir əl sükanla təpəyə qalxır, o biri sükanın üstü ilə sürüşür (Video 2, 9–11 s).
+- **Böyük dönmə:** əl-əl üstündən keçir, qollar çarpazlaşır (Video 1, 2,2–3,4 s).
+- **Buraxanda:** sükan ovucun içində sürüşüb özü düzəlir.
+
+**Sürət atma**
+- Sağ əl sükandan ayrılır, qolu tutur, düzgün yuvaya itələyir, qayıdır. Cəmi 1,1–1,3 saniyə.
+- **Dönərkən sürət atsan, sol əl tək sükanı döndərməyə davam edir.**
+- Tez-tez sürət atanda əl qolun üstündə gözləyir, hər dəfə qayıtmır.
+- Boşluq basanda sağ əl əl əyləcini çəkir.
+
+**Əl məşğuldursa, iş gözləyir**
+- Hər əlin eyni anda bir işi var. Sürət atanda sağ əl başqa düyməyə basa bilmir.
+- Sürət atanda pəncərə açılmır: sol əl sükanı tək saxlayır. Sürət keçən kimi növbədəki iş başlayır.
+
+**Panel və əşyalar**
+- GitHub-dakı salonun detalları qayıdır: tikişli sükan, dərinin və plastikin naxışı, bütün düymələr, işıqlı cihazlar.
+- Əsl əks verən üç güzgü. Üstündə qar yığılır, şüşəsində damcı olur.
+- Canlı əşyalar: güzgüdən asılan "NIVA 4×4", kofe stəkanı, telefon (bizim xəritə ilə), kağızlar, radio və temperatur. Hamısı fizika ilə yellənir.
+- Şüşənin kənarında buz, silənlərin təmizlədiyi iz, kapotun üstündə qar.
+- Günəş salona girəndə işıq qolların və panelin üstü ilə sürüşür. Gecə cihazlar əlləri yüngülcə işıqlandırır.
+- Sürücünün bədəni: aşağı baxanda kurtka və ayaqlar görünür, ayaq pedala basır.
+
+**Hazırdır:** 8 sükan bucağında yaxın şəkil çəkirəm, heç birində barmaq sükanın içinə girmir. Tikiş və dəri məsaməsi yaxından aydın görünür, əlcək FPS-i 2-dən çox azaltmır. Sürət atma videodakı ilə yan-yana müqayisə olunur. Salon baxışı 90 FPS-dən yuxarıdır.
+
+### Mərhələ 4. Baş hərəkəti və kəmər
+
+Baş maşına yapışmır, kürəkdəki yay kimi onun arxasınca gedir:
+
+- **Əyləc:** baş qabağa gedir, burun aşağı enir. **Qaz:** baş arxaya yaslanır.
+- **Dönmə:** bədən kənara əyilir, göz isə dönmənin içinə baxır.
+- **Çuxur:** qısa zərbə, 0,4 saniyəlik yellənmə. **Zərbə:** güclü silkələnmə.
+- **Boşda:** mühərrikin yüngül titrəməsi.
+- Siçanla ətrafa baxmaq: sol pəncərə, sağ pəncərə, arxa, aşağı.
+
+**Kəmər (B düyməsi və ya salonda kliklə):** əl kəməri çəkib bağlayır, çıqqıltı səsi gəlir. Kəmərlə bədən təxminən iki dəfə az yellənir. Kəmərsiz panelda qırmızı işıq yanır və xəbərdarlıq səslənir.
+
+**Ayarlarda:** Sönülü, Yüngül, Real (Video 2), Güclü (Video 1-in aşağı kamerası). Yuxarı-aşağı, sağa-sola, əyilmə və zərbə üçün ayrıca sürgülər.
+
+**Hazırdır:** "Real" ayarda ölçü Video 2-yə yaxındır: 2,3 % və 1,1 %.
+
+### Mərhələ 5. Salonda klik etmək (nişangah)
+
+- Nişangah adətən **görünmür**. Yalnız basıla bilən şeyə baxanda kiçik nöqtə çıxır, yanında qısa ad yazılır, məsələn "Şüşəni aç".
+- Sol şüşəyə və ya onun düyməsinə baxırsan, klikləyirsən: əl düyməyə gedir, şüşə səslə enir. Yenə klik: qalxır. Basıb saxlasan, istədiyin yerdə dayanır.
+- Sağ şüşə də belədir.
+- Basıla bilənlər: şüşələr, faralar, qəza işığı, silənlər, radio, qızdırıcı, kəmər, əl əyləci, salon işığı.
+- Eyni işlərin klaviatura düymələri də qalır, ayarlardan dəyişir. J və K-nı söndürmək olar.
+
+Bu sistem elə qurulur ki, sonradan mühərriki açarla işə salmaq da asan əlavə olunsun.
+
+### Mərhələ 6. Test xəritəsi
+
+Menyudan açılan ayrıca xəritə: "Test meydanı".
+
+- **Düz blok:** 200 × 200 m. Üstündə 10 metrdən bir xətt, əyləc yolunu görmək üçün.
+- **Yoxuşlar:** 5°, 15°, 25°, 35°, 45° və 65°. Hər biri iki formada: **təmiz** və **qarlı**. Başında dərəcə lövhəsi, yuxarısında düz meydança.
+- **Qar zolaqları:** 0, 5, 10 və 24 sm dərinlik yan-yana.
+- **Çala-çuxur yolu:** asqı və baş yellənməsi üçün.
+- **Ev və əşyalar:** bir ev, hasar, odun, dirək, konuslar.
+- **Lampa divarı:** qaranlıq yer, faraları və arxa işıqları yoxlamaq üçün.
+- **Ekranda ölçülər:** sürət, yoxuşun dərəcəsi, təkərlərin boşa fırlanması, əyləc yolu, 0–60.
+- R düyməsi maşını başa qaytarır.
+
+Yoxuşlarda gözlədiyim davranış (yapışma hesabından çıxır, testdə dəqiqləşəcək):
+
+| Yoxuş | Təmiz | Qarlı |
+|---|---|---|
+| 5°, 15° | rahat çıxır | çıxır |
+| 25° | çıxır | yalnız sürətlə gələndə |
+| 35° | aşağı sürətdə çıxır | sürüşüb qayıdır |
+| 45° | həddir, sürət lazımdır | çıxmır |
+| 65° | çıxmır | çıxmır |
+
+Dikdə dayanıb əl əyləcini çəkəndə maşın təmiz yolda yerində qalır. Qarda çox dikdirsə, yavaş-yavaş sürüşür.
+
+### Mərhələ 7. Qar sistemi 2
+
+İndiki sistem qalır, üstünə əlavə olunur:
+
+- **İzlər itmir:** indi təxminən 40 metrdən sonra yox olur. Bütün sürdüyün yol yadda qalacaq, qar yağanda tədricən dolacaq.
+- **Qar maşına təsir edir:** dərin qarda batır, yavaşlayır. Yerində çox qaz versən, təkər özünə çala qazır və ilişirsən.
+- **Qar itələnir:** bamperin qabağında yığılır, təkərin yanında kəsəklər qalır.
+- **Bərkimiş qar:** eyni izdən çox keçəndə buza çevrilir, parıldayır və sürüşkən olur.
+- **Maşının üstü:** dam, kapot, güzgü və faralar qar bağlayır. Sürəndə uçur, silənlər təmizləyir.
+- **Tullanan qar:** toz və iri topalar ayrı-ayrı.
+- **Görünüş:** günəşdə parıltı, küləyin sürüdüyü qar.
+
+### Mərhələ 8. Tam ayarlar
+
+**Görünüş (seçildi): 4 və 1-in birləşməsi.** Solda siyahı, sağda canlı Niva. Maşının hissəsinə basanda onun bölməsi açılır, qrafikada ağ xətt iki ayarı eyni yerdə müqayisə edir.
+
+![İlk səhifə](plan/img/menu_5.jpg)
+![Qrafika](plan/img/menu_6.jpg)
+![İdarəetmə](plan/img/menu_7.jpg)
+
+Hər bölmədə "ilkin hala qaytar" olacaq.
+
+| Bölmə | İçində |
+|---|---|
+| **Oyun** | sürət qutusu, km/s və ya mil/s, göstəricilər (tam, az, sönülü), mini xəritə, ipucu, dil |
+| **İdarəetmə** | **bütün düymələri dəyişmək**, eyni düymə iki yerdədirsə xəbərdarlıq, geympad, sükanın həssaslığı və qayıtma sürəti, siçanın həssaslığı, əyləc və qaz yumşaqlığı |
+| **Kamera** | baxış bucağı (salon və xarici ayrı), baş yellənməsi (4 hazır səviyyə və ayrı sürgülər), oturacağın hündürlüyü, kamera məsafəsi |
+| **Qrafika** | ümumi keyfiyyət, render dəqiqliyi, kölgə, işıq, güzgülər, qar, izlər, duman, ağaclar, tekstura, bulanıqlıq, parıltı, kənar hamarlığı. Hər sətirdə "FPS-ə təsiri" yazılır |
+| **Ekran** | ekran ölçüsü, tam ekran, FPS həddi, V-Sync, parlaqlıq, FPS göstəricisi |
+| **Səs** | ümumi, mühərrik, təkər, külək, siqnallar, radio, interfeys ayrı-ayrı |
+| **Maşın** | gabarit işığı, avtomatik fara, avtomatik silən, kəmər xəbərdarlığı |
+
+Esc menyunu açır, içəridə Esc bir addım geri qaytarır. Dəyişiklik dərhal görünür və yadda qalır.
+
+### Mərhələ 9. Səslər
+
+Bəyəndiyin səslər qalır, üstünə:
+
+- Salonda səs boğuqdur, şüşə açılanda külək və mühərrik gücləşir.
+- Sürət atanda qolun çıqqıltısı, sükanın dərisinin xışıltısı, kəmərin və hər düymənin öz səsi.
+- Qarın dərinliyinə görə fərqli xırıltı, buzda ayrı səs.
+- Çuxurda əşyaların cingiltisi, silənin rezin səsi, damdan düşən qar.
+- Radioda sadə musiqi. Mahnıların icazəsi lazımdır, ona görə yalnız öz yaratdığım və ya azad musiqi.
+
+---
+
+## 4. Optimizasiya: hər mərhələnin şərti
+
+Ayrı mərhələ deyil. Hər mərhələnin sonunda eyni üsulla ölçürəm, həddən aşağı düşsə, irəli getmirəm.
+
+Ayrıca oyunda (`OYNA.bat`), sənin ekranının ölçüsündə (2560 × 1440):
+
+| Vəziyyət | İndi | Hədəf |
+|---|---|---|
+| Yüksək, xarici kamera | 109 FPS, pis anlarda 94 | ən azı 100, pis anlarda 80 |
+| Yüksək, boran | 106 | ən azı 95 |
+| Yüksək, salon və üç güzgü | ölçülməyib, güzgülər hələ yoxdur | ən azı 90 |
+| Aşağı | 185 | ən azı 170, kölgə ilə birlikdə |
+| Ultra | 53 | ən azı 60 |
+| Gecəyə keçid (redaktorda) | ən uzun kadr 68 ms | 25 ms-dən qısa |
+
+Bahalı hissələr və tədbir:
+- **Güzgülər:** hər kadrda üçü yox, növbə ilə biri çəkilir, xarici kamerada tam sönür.
+- **Qar izləri:** yalnız maşının ətrafı tam detalda.
+- **Salon:** yalnız içəridə olanda tam detal.
+
+---
+
+## 5. Sonraya saxlananlar
+
+Yadda saxlanılıb, hələ edilmir:
+
+- **Palçıq sistemi:** qar tam bitəndən sonra. Test xəritəsində yoxuşların palçıqlı forması.
+- **Mühərriki işə salmaq:** açar, starter, soyuqda çətin işə düşmək, sönmək.
+- **Karakterin maşından düşməsi:** qapını açmaq, gəzmək, qarı təmizləmək.
+- Aşağı ötürmə və diferensial kilidi (əsl Nivada var).
+- Yanacaq, mühərrikin istiliyi, şüşənin tərləməsi.
+- Ralli rejimi və qolu pəncərəyə söykəmək (GitHub versiyasında var).
+- Yolda başqa maşınlar, qar təmizləyən texnika.
+
+---
+
+## 6. Mənim qəbul etdiyim qərarlar
+
+Uyğun deyilsə, de, dəyişim:
+
+1. L arxa işıqları yandırmır (ayarlarda açmaq olar).
+2. Oyun avtomat sürətlə başlayır.
+3. Əlləri və əlcəyi özüm sıfırdan qururam, əlcək qəhvəyi dəridir.
+4. Baş yellənməsinin başlanğıc səviyyəsi Video 2 kimidir.
+5. Sıra belədir: səhvlər, M xəritəsi, salon və əllər, baş və kəmər, klik, test xəritəsi, qar, ayarlar, səs.

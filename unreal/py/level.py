@@ -28,7 +28,7 @@ MOV = unreal.ComponentMobility.MOVABLE
 add('Sun', unreal.DirectionalLightComponent, mobility=MOV, relative_rotation=unreal.Rotator(0, pitch, yaw), intensity=9.0, light_color=unreal.Color(r=255, g=236, b=214, a=255), atmosphere_sun_light=True, dynamic_shadow_distance_movable_light=30000.0, volumetric_scattering_intensity=0.7)
 add('Moon', unreal.DirectionalLightComponent, mobility=MOV, relative_rotation=unreal.Rotator(0, -34, yaw + 70), intensity=0.0, light_color=unreal.Color(r=170, g=196, b=255, a=255), atmosphere_sun_light=True, atmosphere_sun_light_index=1, forward_shading_priority=0)
 add('Atmosphere', unreal.SkyAtmosphereComponent, mie_scattering_scale=0.006, rayleigh_scattering_scale=0.036)
-add('SkyFill', unreal.SkyLightComponent, mobility=MOV, real_time_capture=False, intensity=1.0, lower_hemisphere_is_black=False)
+add('SkyFill', unreal.SkyLightComponent, mobility=MOV, real_time_capture=True, intensity=1.0, lower_hemisphere_is_black=False)
 add('Fog', unreal.ExponentialHeightFogComponent, mobility=MOV, fog_density=0.010, fog_height_falloff=0.06, enable_volumetric_fog=True, volumetric_fog_scattering_distribution=0.55, volumetric_fog_distance=6000.0)
 pp = add('Post', unreal.PostProcessComponent, unbound=True); st = pp.get_editor_property('settings')
 for k, v in dict(auto_exposure_min_brightness=-3.0, auto_exposure_max_brightness=12.0, auto_exposure_bias=0.9, auto_exposure_speed_up=3.0, auto_exposure_speed_down=2.0, bloom_intensity=0.5, vignette_intensity=0.35, motion_blur_amount=0.35, film_slope=0.88, white_temp=6300.0).items(): st.set_editor_property('override_' + k, True); st.set_editor_property(k, v)

@@ -33,7 +33,7 @@ def blueprint(name, parent, folder='Blueprints'):
     p = f'{ROOT}/{folder}/{name}'
     if EAL.does_asset_exist(p): return EAL.load_asset(p)
     f = unreal.BlueprintFactory(); f.set_editor_property('parent_class', parent); return tools.create_asset(name, f'{ROOT}/{folder}', unreal.Blueprint, f)
-blueprint('BP_Save', unreal.SaveGame); b = Bp('BP_Save'); b.var('Float', 'Volume'); b.var('Boolean', 'ShowFps'); b.finish(Volume=1.0, ShowFps=False)
+blueprint('BP_Save', unreal.SaveGame); b = Bp('BP_Save'); b.var('Float', 'Volume'); b.var('Boolean', 'ShowFps', 'Manual', 'SideLamps'); b.finish(Volume=1.0, ShowFps=False, Manual=False, SideLamps=False)
 SAVE = f'{ROOT}/Blueprints/BP_Save.BP_Save_C'; NIVA = f'{ROOT}/Blueprints/BP_Niva.BP_Niva_C'; HUD = f'{UI}/WBP_Hud.WBP_Hud_C'; MENU = f'{UI}/WBP_Menu.WBP_Menu_C'
 
 WX = f'{ROOT}/Blueprints/BP_Weather.BP_Weather_C'
@@ -80,17 +80,19 @@ h = Wbp('WBP_Hud'); root = h.add('CanvasPanel', 'Root')
 h.place(h.add('Image', 'MiniMap', root, True, brush=brush_of('M_MiniMap', (236, 236)), visibility=SHOWN), (0, 1), (34, -34), (236, 236))
 h.place(h.text('Speed', root, '0', 74, var=True, justification=unreal.TextJustify.RIGHT, shadow_offset=unreal.Vector2D(0, 2), shadow_color_and_opacity=col((0, 0, 0, 0.55))), (1, 1), (-122, -34), auto=True)
 h.place(h.text('Unit', root, 'km/s', 17, DIM), (1, 1), (-52, -50), auto=True); h.place(h.text('Gear', root, 'N', 40, ORANGE, var=True, shadow_offset=unreal.Vector2D(0, 2), shadow_color_and_opacity=col((0, 0, 0, 0.55))), (1, 1), (-54, -78), auto=True)
+h.place(h.text('Mode', root, 'A', 19, (1, 1, 1, 0.92), var=True, shadow_offset=unreal.Vector2D(0, 2), shadow_color_and_opacity=col((0, 0, 0, 0.55))), (1, 1), (-34, -88), auto=True)
 h.place(h.text('Fps', root, '', 17, (0.55, 1.0, 0.6, 1), var=True), (0, 0), (20, 14), auto=True)
-h.place(h.text('Hint', root, 'Esc / P  menyu     M  xəritə     C  kamera     E  boran     T  gecə     H  göstəriciləri gizlət', 15, (0.85, 0.90, 0.96, 0.9), 'Regular', True, shadow_offset=unreal.Vector2D(0, 1), shadow_color_and_opacity=col((0, 0, 0, 0.7))), (0.5, 1), (0, -30), auto=True)
+h.place(h.text('Hint', root, 'Esc / P  menyu     M  xəritə     C  kamera     G  avtomat / mexanika     E  boran     T  gecə     H  göstəriciləri gizlət', 15, (0.85, 0.90, 0.96, 0.9), 'Regular', True, shadow_offset=unreal.Vector2D(0, 1), shadow_color_and_opacity=col((0, 0, 0, 0.7))), (0.5, 1), (0, -30), auto=True)
 h.place(h.add('Image', 'BigMap', root, True, brush=brush_of('M_BigMap', (920, 920)), visibility=COLLAPSED), (0.5, 0.5), (0, 0), (920, 920))
 for g in ('Refresh', 'ToggleMap'): bpcall(h, 'AddFunctionGraph', graphName=g)
 bpcall(h, 'AddVariable', variableName='FpsNow', typeName='Float'); bpcall(h, 'AddVariable', variableName='MapOpen', typeName='Boolean')
 vis = lambda c: f'(select `bool` {c} :`false` "Collapsed" :`true` "HitTestInvisible" :!type `ESlateVisibility Enum`)'; num = lambda v: f'(`KismetTextLibrary.Conv_IntToText` (`KismetMathLibrary.Round` {v}))'
 h.write(f'''
 (fn `Refresh`
-  (params (Kmh :type Float) (GearNumber :type Integer) (ShowFps :type Boolean) (Dt :type Float))
+  (params (Kmh :type Float) (GearNumber :type Integer) (ShowFps :type Boolean) (Dt :type Float) (Auto :type Boolean))
   (`TextBlock.SetText` (`self.Speed`) {num('(`KismetMathLibrary.Abs` Kmh)')})
   (`TextBlock.SetText` (`self.Gear`) (`KismetTextLibrary.Conv_StringToText` (select `int` (+ 1 (`KismetMathLibrary.Clamp` GearNumber -1 5)) :`0` "R" :`1` "N" :`2` "1" :`3` "2" :`4` "3" :`5` "4" :`6` "5")))
+  (`TextBlock.SetText` (`self.Mode`) (select `bool` Auto :`true` "A" :`false` "M"))
   (if (> (`GameplayStatics.GetTimeSeconds`) 25.0) (`Widget.SetVisibility` (`self.Hint`) "Collapsed"))
   (set `self.FpsNow` (`KismetMathLibrary.FInterpTo` (`self.FpsNow`) (/ 1.0 (`KismetMathLibrary.FMax` 0.001 Dt)) Dt 3.0))
   (`TextBlock.SetText` (`self.Fps`) (`KismetTextLibrary.Conv_StringToText` (`KismetStringLibrary.Concat_StrStr` (`KismetStringLibrary.Conv_IntToString` (`KismetMathLibrary.Round` (`self.FpsNow`))) " FPS")))
@@ -113,6 +115,8 @@ ROWS = [('Preset', 'Ümumi keyfiyyət', f'(select `int` (+ 1 {clampi(f"(`GameUse
   ('Size', 'Ekran ölçüsü', f'(`KismetStringLibrary.Concat_StrStr` (`KismetStringLibrary.Conv_IntToString` (`self.SizeX`)) (`KismetStringLibrary.Concat_StrStr` " × " (`KismetStringLibrary.Conv_IntToString` (`self.SizeY`))))', '(`self.StepSize` Dir)'),
   ('Limit', 'FPS həddi', f'(select `bool` (== {limit} 0) :`true` "Limitsiz" :`false` (`KismetStringLibrary.Conv_IntToString` {limit}))', f'(`self.StepLimit` Dir)'),
   ('Sync', 'V-Sync', f'(select `bool` (`GameUserSettings.IsVSyncEnabled` {S}) :`true` "Açıq" :`false` "Bağlı")', f'(`GameUserSettings.SetVSyncEnabled` {S} (not (`GameUserSettings.IsVSyncEnabled` {S})))'),
+  ('Gearbox', 'Sürət qutusu', '(select `bool` (`self.Manual`) :`true` "Mexanika" :`false` "Avtomat")', '(set `self.Manual` (not (`self.Manual`))) (set `self.Fresh` true)'),
+  ('SideLamps', 'Gabarit işıqları', '(select `bool` (`self.SideLamps`) :`true` "Açıq" :`false` "Bağlı")', '(set `self.SideLamps` (not (`self.SideLamps`)))'),
   ('Fps', 'FPS göstər', '(select `bool` (`self.ShowFps`) :`true` "Açıq" :`false` "Bağlı")', '(set `self.ShowFps` (not (`self.ShowFps`)))'),
   ('Volume', 'Səs', '(`KismetStringLibrary.Concat_StrStr` (`KismetStringLibrary.Conv_IntToString` (`KismetMathLibrary.Round` (* 100.0 (`self.Volume`)))) " %")', '(set `self.Volume` (`KismetMathLibrary.FClamp` (+ (`self.Volume`) (* 0.1 (`KismetMathLibrary.Conv_IntToDouble` Dir))) 0.0 1.5))')]
 m = Wbp('WBP_Menu'); root = m.add('CanvasPanel', 'Root')
@@ -130,18 +134,19 @@ for key, label, _, _ in ROWS:
     sb = m.add('SizeBox', f'Box{key}', line); sb.set_width_override(186); sb.slot.set_editor_property('vertical_alignment', mid); m.text(f'Value{key}', sb, '', 18, var=True, justification=unreal.TextJustify.CENTER)
     m.button(f'More{key}', line, '›', 21, (1, 1, 1, 0.06), align='CENTER', pad=(15, 1, 15, 3)).slot.set_editor_property('vertical_alignment', mid)
 foot = m.add('HorizontalBox', 'Foot', rows); foot.slot.set_editor_property('padding', unreal.Margin(0, 18, 0, 0)); m.button('Auto', foot, 'Kompüterə görə seç', 18, (1, 1, 1, 0.10)); x = m.button('Back', foot, 'Bağla', 18, (1, 1, 1, 0.10)); x.slot.set_editor_property('padding', unreal.Margin(12, 0, 0, 0))
-for k, v in dict(ShowFps='Boolean', Volume='Float', ScaleNow='Integer', SizeX='Integer', SizeY='Integer', SizeIndex='Integer').items(): bpcall(m, 'AddVariable', variableName=k, typeName=v)
+for k, v in dict(ShowFps='Boolean', Manual='Boolean', SideLamps='Boolean', Fresh='Boolean', Volume='Float', ScaleNow='Integer', SizeX='Integer', SizeY='Integer', SizeIndex='Integer').items(): bpcall(m, 'AddVariable', variableName=k, typeName=v)
 for g in ('ShowAll', 'Step', 'StepWindow', 'StepSize', 'StepLimit', 'LoadMine', 'SaveMine', 'CloseMenu'): bpcall(m, 'AddFunctionGraph', graphName=g)
 say_ = lambda v: f'(`KismetTextLibrary.Conv_StringToText` {v})'; PC = '(`GameplayStatics.GetPlayerController` 0)'
 m.write(f'''
 (fn `LoadMine`
   (if (`GameplayStatics.DoesSaveGameExist` "SnowCar" 0)
     (bind _save (cast `{SAVE_M}` (`GameplayStatics.LoadGameFromSlot` "SnowCar" 0)))
-    (set `self.Volume` (`{SAVE_M}.Volume` _save)) (set `self.ShowFps` (`{SAVE_M}.ShowFps` _save))
-    (else (set `self.Volume` 1.0) (set `self.ShowFps` false))))
+    (set `self.Volume` (`{SAVE_M}.Volume` _save)) (set `self.ShowFps` (`{SAVE_M}.ShowFps` _save)) (set `self.Manual` (`{SAVE_M}.Manual` _save)) (set `self.SideLamps` (`{SAVE_M}.SideLamps` _save))
+    (else (set `self.Volume` 1.0) (set `self.ShowFps` false) (set `self.Manual` false) (set `self.SideLamps` false)))
+  (set `self.Fresh` true))
 (fn `SaveMine`
   (bind _new (cast `{SAVE_M}` (`GameplayStatics.CreateSaveGameObject` "{SAVE}")))
-  (set `{SAVE_M}.Volume` _new (`self.Volume`)) (set `{SAVE_M}.ShowFps` _new (`self.ShowFps`))
+  (set `{SAVE_M}.Volume` _new (`self.Volume`)) (set `{SAVE_M}.ShowFps` _new (`self.ShowFps`)) (set `{SAVE_M}.Manual` _new (`self.Manual`)) (set `{SAVE_M}.SideLamps` _new (`self.SideLamps`))
   (`GameplayStatics.SaveGameToSlot` _new "SnowCar" 0))
 (fn `StepWindow`
   (params (Dir :type Integer))
@@ -234,7 +239,12 @@ c.write(f'''
     (bind (_niva _isniva) (cast `{NIVA_M}` (`self.K2_GetPawn`) :!pure true))
     (if _isniva
       (bind _move (`{NIVA_M}.Chaos Wheeled Vehicle Movement Component` _niva))
-      (`{HUD_M}.Refresh` (`self.Hud`) (* 0.036 (`ChaosVehicleMovementComponent.GetForwardSpeed` _move)) (`ChaosVehicleMovementComponent.GetCurrentGear` _move) (`{MENU_M}.ShowFps` (`self.Menu`)) DeltaSeconds)
+      (`{HUD_M}.Refresh` (`self.Hud`) (* 0.036 (`ChaosVehicleMovementComponent.GetForwardSpeed` _move)) (`ChaosVehicleMovementComponent.GetCurrentGear` _move) (`{MENU_M}.ShowFps` (`self.Menu`)) DeltaSeconds (`ChaosVehicleMovementComponent.GetUseAutoGears` _move))
+      ; the menu sets the gearbox when it was just changed there, otherwise it follows the G key
+      (if (`{MENU_M}.Fresh` (`self.Menu`))
+        (set `{NIVA_M}.ManualGears` _niva (`{MENU_M}.Manual` (`self.Menu`))) (set `{NIVA_M}.ManualTime` _niva 99.0) (set `{MENU_M}.Fresh` (`self.Menu`) false)
+        (else (set `{MENU_M}.Manual` (`self.Menu`) (`{NIVA_M}.ManualGears` _niva))))
+      (set `{NIVA_M}.SideLamps` _niva (`{MENU_M}.SideLamps` (`self.Menu`)))
       (set `{NIVA_M}.Volume` _niva (`{MENU_M}.Volume` (`self.Menu`))))))
 ; the heaviest case for measuring: a full storm at full throttle. Only the console command 'ke * Bench' of test builds reaches it
 (event `Bench`

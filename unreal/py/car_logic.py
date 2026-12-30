@@ -2,11 +2,13 @@
 from bp import *
 b = Bp('BP_Niva')
 b.var('Boolean', 'Inside', 'HandOn', 'Braking', 'Flash', 'Hazard', 'WantLeft', 'WantRight', 'MarksReady')
+b.var('Boolean', 'SideLamps', 'ManualGears')
+b.var('Float', 'WarmTail', 'WarmStop', 'WarmLeft', 'WarmRight', 'WarmBack', 'Armed', 'ManualTime')
 b.var('Float', 'SteerNow', 'WinLeft', 'WinRight', 'Pull', 'LeverRoll', 'LeverPitch', 'WipePhase', 'BlinkTime', 'Storm')
 b.var('Integer', 'Beam', 'Signal', 'CamIndex', 'TileX', 'TileY')
 b.var('Array of Vector Structure', 'LastMark')
-b.var('MaterialInstanceDynamic Object Reference', 'GlowHead', 'GlowTailL', 'GlowTailR', 'GlowAmberL', 'GlowAmberR', 'BrushPress', 'BrushBerm', 'BrushClear')
-b.fn('PlaceWheel', 'MoveParts', 'MoveDriver', 'MoveLamps', 'PressSnow', 'MarkWheel', 'ApplyCamera', 'MakeGlow')
+b.var('MaterialInstanceDynamic Object Reference', 'GlowHead', 'GlowTailL', 'GlowTailR', 'GlowAmberL', 'GlowAmberR', *[f'Halo{n}{s}Mid' for n in ('Rear', 'Stop', 'Front', 'Head') for s in 'LR'], 'BrushPress', 'BrushBerm', 'BrushClear')
+b.fn('MoveGears', 'PlaceWheel', 'MoveParts', 'MoveDriver', 'MoveLamps', 'PressSnow', 'MarkWheel', 'ApplyCamera', 'MakeGlow')
 M = f'{ROOT}/Materials'; MPC = f'"{M}/MPC_SnowCar.MPC_SnowCar"'; RT = f'"{M}/RT_Tracks.RT_Tracks"'
 mv = '(`self.Chaos Wheeled Vehicle Movement Component`)'
 rot = lambda r, p, y: f'(`KismetMathLibrary.MakeRotator` {r} {p} {y})'
@@ -58,10 +60,12 @@ A, N = [-1.5, -1.1, -0.7, -0.35, 0.35, 0.7, 1.1, 1.5], [0, 1, 2, 3, 5, 6, 7, 8];
 rows = ''.join(f'\n  (`SkeletalMeshComponent.SetMorphTarget` (`self.Driver`) "Steer{n}" (`KismetMathLibrary.FClamp` (- 1.0 (`KismetMathLibrary.FMax` (/ (- {a} _s) {l}) (/ (- _s {a}) {g}))) 0.0 1.0) false)' for a, n, l, g in zip(A, N, L, G))
 b.write(f'(fn `MoveDriver`\n  (bind _s (`self.SteerNow`)){rows})')
 glow = lambda n, slot: f'(set `self.{n}` (`PrimitiveComponent.CreateDynamicMaterialInstance` (`self.Body`) (`MeshComponent.GetMaterialIndex` (`self.Body`) "{slot}") null "None"))'
+HALO = dict(Rear=((1, 0.27, 0.02), 34, -1), Stop=((1, 0.03, 0.012), 42, -1), Front=((1, 0.27, 0.02), 32, 1), Head=((1, 0.80, 0.52), 62, 1))
+HALOS = ''.join(f'  (set `self.Halo{n}{s}Mid` (`PrimitiveComponent.CreateDynamicMaterialInstance` (`self.Halo{n}{s}`) 0 null "None")) (`MaterialInstanceDynamic.SetVectorParameterValue` (`self.Halo{n}{s}Mid`) "Color" (struct :`R` {c[0]} :`G` {c[1]} :`B` {c[2]} :`A` 1)) (`MaterialInstanceDynamic.SetScalarParameterValue` (`self.Halo{n}{s}Mid`) "Size" {float(size)}) (`MaterialInstanceDynamic.SetScalarParameterValue` (`self.Halo{n}{s}Mid`) "Side" {float(side)})\n' for n, (c, size, side) in HALO.items() for s in 'LR')
 b.write(f'''
 (fn `MakeGlow`
   {glow('GlowHead', 'car_bulb')} {glow('GlowTailL', 'ext_0')} {glow('GlowTailR', 'ext_1')} {glow('GlowAmberL', 'car_amber')} {glow('GlowAmberR', 'ext_4')}
-  (`MaterialInstanceDynamic.SetVectorParameterValue` (links (`self.GlowTailL`) (`self.GlowTailR`)) "Emissive" (struct :`R` 1 :`G` 0.6 :`B` 0.5 :`A` 1))
+{HALOS}
   (`MaterialInstanceDynamic.SetVectorParameterValue` (links (`self.GlowAmberL`) (`self.GlowAmberR`)) "Emissive" (struct :`R` 1 :`G` 0.24 :`B` 0.01 :`A` 1))
   (set `self.BrushPress` (`KismetMaterialLibrary.CreateDynamicMaterialInstance` "{M}/M_BrushPress.M_BrushPress"))
   (set `self.BrushBerm` (`KismetMaterialLibrary.CreateDynamicMaterialInstance` "{M}/M_BrushBerm.M_BrushBerm"))
@@ -69,27 +73,57 @@ b.write(f'''
   (`KismetRenderingLibrary.ClearRenderTarget2D` {RT} (struct :`R` 0 :`G` 0 :`B` 0 :`A` 0)))
 ''')
 sf = lambda a, c, k: f'(`KismetMathLibrary.SelectFloat` {a} {c} {k})'; par = '`MaterialInstanceDynamic.SetScalarParameterValue`'
+# filaments light up faster than they cool down
+warm = lambda name, on: f'(set `self.{name}` (`KismetMathLibrary.FInterpTo` (`self.{name}`) {on} Dt {sf("24.0", "11.0", f"(> {on} (`self.{name}`))")}))'
+glowing = lambda halo, v: f'(`SceneComponent.SetVisibility` (`self.{halo}`) (> {v} 0.01) false) ({par} (`self.{halo}Mid`) "Glow" {v})'
+RED, WHITE, AMBER = (0.026, 0.010), (0.888, 0.716), (0.20, 0.006)
+def rear(s, blink):
+    """One light per side carries every rear lamp. All lamp colours have full red, so the sum of the parts is the red channel."""
+    P = [('(* 2.6 (`self.WarmStop`))', RED), ('(* 0.30 (`self.WarmTail`))', RED), ('(* 3.4 (`self.WarmBack`))', WHITE), (f'(* 2.6 {blink})', AMBER)]; add = lambda i: '(+ ' + ' '.join(v if i < 0 else f'(* {c[i]} {v})' for v, c in P) + ')'
+    return f'''(bind _sum{s} {add(-1)})
+  (`SceneComponent.SetVisibility` (`self.Rear{s}`) (> _sum{s} 0.02) false)
+  (`LightComponent.SetLightColor` (`self.Rear{s}`) (`KismetMathLibrary.MakeColor` 1.0 (/ {add(0)} (`KismetMathLibrary.FMax` _sum{s} 0.02)) (/ {add(1)} (`KismetMathLibrary.FMax` _sum{s} 0.02)) 1.0) true)
+  (`LightComponent.SetIntensity` (`self.Rear{s}`) (* {REAR} _sum{s} (- 1.0 (* 0.4 (`KismetMaterialLibrary.GetScalarParameterValue` {MPC} "Night")))))'''
+REAR, SIDE = 150.0, 220.0
+lens = lambda s, blink: f'(`MaterialInstanceDynamic.SetVectorParameterValue` (`self.GlowTail{s}`) "Lamp" (`KismetMathLibrary.MakeColor` (`self.WarmTail`) (`self.WarmStop`) {blink} 1.0)) ({par} (`self.GlowTail{s}`) "Back" (`self.WarmBack`))'
+gear, brake, gas = (f'(`ChaosVehicleMovementComponent.{n}` {mv})' for n in ('GetCurrentGear', 'GetBrakeInput', 'GetThrottleInput'))
 b.write(f'''
 (fn `MoveLamps`
   (params (Dt :type Float))
-  (set `self.Braking` (or (`self.HandOn`) (`PlayerController.IsInputKeyDown` (`GameplayStatics.GetPlayerController` 0) (struct :`KeyName` "S")) (`PlayerController.IsInputKeyDown` (`GameplayStatics.GetPlayerController` 0) (struct :`KeyName` "Down")) (`PlayerController.IsInputKeyDown` (`GameplayStatics.GetPlayerController` 0) (struct :`KeyName` "Gamepad_LeftTrigger"))))
+  ; rolling backwards the gas pedal brakes, and S from a standstill means reverse, not brakes
+  (bind _back (< (`ChaosVehicleMovementComponent.GetForwardSpeed` {mv}) -40.0))
+  (set `self.Braking` (or (`self.HandOn`) (> {sf(gas, sf(brake, '0.0', f'(>= {gear} 0)'), '_back')} 0.05)))
+  ; the indicator switches itself off when the wheel comes back after a turn
+  (bind _turn (* (`ChaosVehicleMovementComponent.GetSteeringInput` {mv}) (`KismetMathLibrary.Conv_IntToDouble` (`self.Signal`))))
+  (if (> _turn 0.45) (set `self.Armed` (+ (`self.Armed`) Dt))
+    (else (if (and (> (`self.Armed`) 0.3) (< (`KismetMathLibrary.Abs` _turn) 0.12)) (set `self.Signal` 0) (set `self.Armed` 0.0))))
   (bind _any (or (`self.Hazard`) (!= (`self.Signal`) 0)))
   (set `self.BlinkTime` {sf('(+ (`self.BlinkTime`) Dt)', '0.0', '_any')})
-  (bind _lit (and _any (< (`KismetMathLibrary.Fraction` (/ (`self.BlinkTime`) 0.7)) 0.5)))
-  (set `self.Lit` _lit)
+  (set `self.Lit` (and _any (< (`KismetMathLibrary.Fraction` (/ (`self.BlinkTime`) 0.7)) 0.5)))
   (bind _high (or (`self.Flash`) (== (`self.Beam`) 2)))
   (bind _power {sf('90000.0', sf('26000.0', '0.0', '(== (`self.Beam`) 1)'), '_high')})
+  ; the headlights do not touch the rear lamps. The dim red side lights are a choice in the settings
+  {warm('WarmTail', sf('1.0', '0.0', '(and (`self.SideLamps`) (!= (`self.Beam`) 0))'))}
+  {warm('WarmStop', sf('1.0', '0.0', '(`self.Braking`)'))}
+  {warm('WarmBack', sf('1.0', '0.0', f'(< {gear} 0)'))}
+  {warm('WarmLeft', sf('1.0', '0.0', '(and (`self.Lit`) (or (`self.Hazard`) (== (`self.Signal`) -1)))'))}
+  {warm('WarmRight', sf('1.0', '0.0', '(and (`self.Lit`) (or (`self.Hazard`) (== (`self.Signal`) 1)))'))}
   ; a light with no power still costs its shadow map, so it is switched off
   (`SceneComponent.SetVisibility` (links (`self.HeadL`) (`self.HeadR`)) (> _power 0.0) false)
   (`LightComponent.SetIntensity` (links (`self.HeadL`) (`self.HeadR`)) (* 1.4 _power))
   (`SceneComponent.K2_SetRelativeRotation` (links (`self.HeadL`) (`self.HeadR`)) {rot('0.0', sf('-1.0', '-4.5', '_high'), '0.0')} false false)
   ({par} (`self.GlowHead`) "Glow" {sf('6.0', sf('2.0', '0.01', '(== (`self.Beam`) 1)'), '_high')})
-  (bind _tail {sf('9.0', sf('1.4', '0.05', '(!= (`self.Beam`) 0)'), '(`self.Braking`)')})
-  ({par} (links (`self.GlowTailL`) (`self.GlowTailR`)) "Glow" _tail)
-  (`LightComponent.SetIntensity` (links (`self.RearL`) (`self.RearR`)) (* 14.0 _tail))
-  (`LightComponent.SetIntensity` (`self.DashGlow`) (* {sf('3.0', '0.0', '(!= (`self.Beam`) 0)')} (`KismetMaterialLibrary.GetScalarParameterValue` {MPC} "Night")))
-  ({par} (`self.GlowAmberL`) "Glow" {sf('30.0', '0.05', '(and _lit (or (`self.Hazard`) (== (`self.Signal`) -1)))')})
-  ({par} (`self.GlowAmberR`) "Glow" {sf('30.0', '0.05', '(and _lit (or (`self.Hazard`) (== (`self.Signal`) 1)))')}))
+  {lens('L', '(`self.WarmLeft`)')} {lens('R', '(`self.WarmRight`)')}
+  {rear('L', '(`self.WarmLeft`)')}
+  {rear('R', '(`self.WarmRight`)')}
+  ({par} (`self.GlowAmberL`) "Glow" (+ 0.05 (* 30.0 (`self.WarmLeft`)))) ({par} (`self.GlowAmberR`) "Glow" (+ 0.05 (* 30.0 (`self.WarmRight`))))
+  (`SceneComponent.SetVisibility` (`self.SideL`) (> (`self.WarmLeft`) 0.02) false) (`LightComponent.SetIntensity` (`self.SideL`) (* {SIDE} (`self.WarmLeft`)))
+  (`SceneComponent.SetVisibility` (`self.SideR`) (> (`self.WarmRight`) 0.02) false) (`LightComponent.SetIntensity` (`self.SideR`) (* {SIDE} (`self.WarmRight`)))
+  {glowing('HaloRearL', '(`self.WarmLeft`)')} {glowing('HaloFrontL', '(`self.WarmLeft`)')}
+  {glowing('HaloRearR', '(`self.WarmRight`)')} {glowing('HaloFrontR', '(`self.WarmRight`)')}
+  (bind _red (+ (`self.WarmStop`) (* 0.12 (`self.WarmTail`)))) {glowing('HaloStopL', '_red')} {glowing('HaloStopR', '_red')}
+  (bind _white {sf('1.6', sf('0.8', '0.0', '(== (`self.Beam`) 1)'), '_high')}) {glowing('HaloHeadL', '_white')} {glowing('HaloHeadR', '_white')}
+  (`LightComponent.SetIntensity` (`self.DashGlow`) (* {sf('3.0', '0.0', '(!= (`self.Beam`) 0)')} (`KismetMaterialLibrary.GetScalarParameterValue` {MPC} "Night"))))
 
 (fn `ApplyCamera`
   (set `self.Inside` (== (`self.CamIndex`) 2))
@@ -135,6 +169,16 @@ b.write(f'''
   (`self.MarkWheel` 0 (`self.WheelFL`) _canvas) (`self.MarkWheel` 1 (`self.WheelFR`) _canvas) (`self.MarkWheel` 2 (`self.WheelRL`) _canvas) (`self.MarkWheel` 3 (`self.WheelRR`) _canvas)
   (`KismetRenderingLibrary.EndDrawCanvasToRenderTarget` _context))
 ''')
+# automatic by default. Shift and F change up and down by hand for a while; G keeps the box manual until it is pressed again
+b.write(f'''
+(fn `MoveGears`
+  (params (Dt :type Float))
+  (if (`self.ManualGears`)
+    (if (`ChaosVehicleMovementComponent.GetUseAutoGears` {mv}) (`ChaosVehicleMovementComponent.SetUseAutomaticGears` {mv} false))
+    (else (if (not (`ChaosVehicleMovementComponent.GetUseAutoGears` {mv}))
+      (set `self.ManualTime` (+ (`self.ManualTime`) Dt))
+      (if (> (`self.ManualTime`) 6.0) (`ChaosVehicleMovementComponent.SetUseAutomaticGears` {mv} true))))))
+''')
 key = lambda k, on, off='': f'(event `Key|{k}` :consume false (:`Pressed` {on}) {f"(:`Released` {off})" if off else ""})\n'
 GAIN = {k: v['gain'] for k, v in json.load(open(f'{IMPORT}/snd/sounds.json')).items()}
 click = lambda n: f' (`GameplayStatics.PlaySound2D` "{ROOT}/Sounds/{n}.{n}" (* (`self.Level`) {1 / GAIN[n]:.5f}))'
@@ -149,13 +193,13 @@ b.write(f'''
 (event `self.ReceiveTick`
   (params (DeltaSeconds))
   (`parent.ReceiveTick` DeltaSeconds)
-  (if (`self.MarksReady`) (`self.FeelGround`) (`self.Handling` DeltaSeconds) (`self.MoveParts` DeltaSeconds) (`self.MoveLamps` DeltaSeconds) (`self.MoveSound` DeltaSeconds) (if (or (> (`KismetMathLibrary.VSize` (`self.GetVelocity`)) 5.0) (< (`GameplayStatics.GetTimeSeconds`) 2.0)) (`self.PressSnow`)) (`self.Spray` DeltaSeconds)))
+  (if (`self.MarksReady`) (`self.FeelGround`) (`self.Handling` DeltaSeconds) (`self.MoveParts` DeltaSeconds) (`self.MoveLamps` DeltaSeconds) (`self.MoveGears` DeltaSeconds) (`self.MoveSound` DeltaSeconds) (if (or (> (`KismetMathLibrary.VSize` (`self.GetVelocity`)) 5.0) (< (`GameplayStatics.GetTimeSeconds`) 2.0)) (`self.PressSnow`)) (`self.Spray` DeltaSeconds)))
 ''' + key('C', '(set `self.CamIndex` (mod (+ 1 (`self.CamIndex`)) 3)) (`self.ApplyCamera`)') + key('V', '(set `self.CamIndex` (select `bool` (`self.Inside`) :`false` 2 :`true` 0)) (`self.ApplyCamera`)')
  + key('L', '(set `self.Beam` (select `int` (`self.Beam`) :`0` 1 :`1` 2 :`2` 0))' + click('S_Switch')) + key('Q', '(set `self.Flash` true)', '(set `self.Flash` false)') + key('X', flip('Hazard') + click('S_Hazard')) + key('N', flip('Muted'))
- + key('Z', '(set `self.BlinkTime` 0.0) (set `self.Signal` (select `int` (+ 1 (`self.Signal`)) :`0` 1 :`1` -1 :`2` 0))' + click('S_Switch')) + key('J', flip('WantLeft') + click('S_WindowKey')) + key('K', flip('WantRight') + click('S_WindowKey'))
+ + key('Z', '(set `self.BlinkTime` 0.0) (set `self.Armed` 0.0) (set `self.Signal` (select `int` (+ 1 (`self.Signal`)) :`0` 1 :`1` -1 :`2` 0))' + click('S_Switch')) + key('J', flip('WantLeft') + click('S_WindowKey')) + key('K', flip('WantRight') + click('S_WindowKey'))
  + key('SpaceBar', '(set `self.HandOn` true)', '(set `self.HandOn` false)')
- + key('G', f'(`ChaosVehicleMovementComponent.SetUseAutomaticGears` {mv} (not (`ChaosVehicleMovementComponent.GetUseAutoGears` {mv})))')
- + key('LeftShift', f'(if (>= (`ChaosVehicleMovementComponent.GetTargetGear` {mv}) 5) {click("S_NoShift")}) (`ChaosVehicleMovementComponent.SetUseAutomaticGears` {mv} false) (`ChaosVehicleMovementComponent.SetTargetGear` {mv} (`KismetMathLibrary.Clamp` (+ 1 (`ChaosVehicleMovementComponent.GetTargetGear` {mv})) 0 5) false)')
- + key('F', f'(`ChaosVehicleMovementComponent.SetUseAutomaticGears` {mv} false) (`ChaosVehicleMovementComponent.SetTargetGear` {mv} (`KismetMathLibrary.Clamp` (- (`ChaosVehicleMovementComponent.GetTargetGear` {mv}) 1) -1 5) false)'))
+ + key('G', flip('ManualGears') + '(set `self.ManualTime` 99.0)')
+ + key('LeftShift', f'(if (>= (`ChaosVehicleMovementComponent.GetTargetGear` {mv}) 5) {click("S_NoShift")}) (set `self.ManualTime` 0.0) (`ChaosVehicleMovementComponent.SetUseAutomaticGears` {mv} false) (`ChaosVehicleMovementComponent.SetTargetGear` {mv} (`KismetMathLibrary.Clamp` (+ 1 (`ChaosVehicleMovementComponent.GetTargetGear` {mv})) 0 5) false)')
+ + key('F', f'(set `self.ManualTime` 0.0) (`ChaosVehicleMovementComponent.SetUseAutomaticGears` {mv} false) (`ChaosVehicleMovementComponent.SetTargetGear` {mv} (`KismetMathLibrary.Clamp` (- (`ChaosVehicleMovementComponent.GetTargetGear` {mv}) 1) -1 5) false)'))
 b.finish(Beam=1)
 rt = EAL.load_asset(f'{M}/RT_Tracks'); rt.set_editor_property('render_target_format', unreal.TextureRenderTargetFormat.RTF_RGBA16F); EAL.save_loaded_asset(rt, False); print('rt', rt.size_x)

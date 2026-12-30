@@ -1,8 +1,12 @@
 """Snowfall, piling snow, and evening or night. E: snowstorm, T: night."""
 from bp import *
 b = Bp('BP_Weather'); MPC = f'"{ROOT}/Materials/MPC_SnowCar.MPC_SnowCar"'; RT = f'"{ROOT}/Materials/RT_Tracks.RT_Tracks"'
-b.var('Boolean', 'WantStorm', 'WantNight'); b.var('Float', 'SkyWait', 'SkyAge', 'StormNow', 'NightNow', 'Depth', 'FillWait', 'FillAmount'); b.var('MaterialInstanceDynamic Object Reference', 'Fill')
+b.var('Boolean', 'WantStorm', 'WantNight', 'Following'); b.var('Float', 'SkyAge', 'StormNow', 'NightNow', 'Depth', 'FillWait', 'FillAmount'); b.var('MaterialInstanceDynamic Object Reference', 'Fill')
 b.fn('Snowfall', 'Light')
+ss, F = unreal.get_engine_subsystem(unreal.SubobjectDataSubsystem), unreal.SubobjectDataBlueprintFunctionLibrary; bp = EAL.load_asset(f'{ROOT}/Blueprints/BP_Weather')
+for h in ss.k2_gather_subobject_data_for_blueprint(bp):
+    d = F.get_data(h)
+    if str(F.get_variable_name(d)) == 'SkyFill': F.get_associated_object(d).set_editor_property('real_time_capture', True)
 WANT = lambda n: f'(`KismetMathLibrary.SelectFloat` 1.0 0.0 (`self.{n}`))'
 CHANGING = f'(or (> (`KismetMathLibrary.Abs` (- (`self.NightNow`) {WANT("WantNight")})) 0.001) (> (`KismetMathLibrary.Abs` (- (`self.StormNow`) {WANT("WantStorm")})) 0.01))'
 mix = lambda a, c, k: f'(`KismetMathLibrary.Lerp` {a} {c} {k})'; sf = lambda a, c, k: f'(`KismetMathLibrary.SelectFloat` {a} {c} {k})'
@@ -32,15 +36,17 @@ b.write(f'''
   (set `self.NightNow` (`KismetMathLibrary.FInterpTo_Constant` (`self.NightNow`) {sf('1.0', '0.0', '(`self.WantNight`)')} Dt 0.35))
   (bind _n (* (`self.NightNow`) (`self.NightNow`) (- 3.0 (* 2.0 (`self.NightNow`))))) (bind _s (`self.StormNow`))
   {put('Night', '_n')}
-  (`SceneComponent.SetVisibility` (`self.Sun`) (< _n 0.995) false) (`SceneComponent.SetVisibility` (`self.Moon`) (> _n 0.005) false)
-  ; the sky light is refreshed only while the sky changes, not every frame
-  (set `self.SkyWait` (+ Dt (`self.SkyWait`)))
+  ; first the sun goes out, then the moon comes up: two lights with shadows at once cost twice
+  (bind _sun (`KismetMathLibrary.FMax` 0.0 (- 1.0 (* 2.0 _n)))) (bind _moon (`KismetMathLibrary.FMax` 0.0 (- (* 2.0 _n) 1.0)))
+  (`SceneComponent.SetVisibility` (`self.Sun`) (> _sun 0.0) false) (`SceneComponent.SetVisibility` (`self.Moon`) (> _moon 0.0) false)
+  ; the sky light follows the sky in small steps spread over many frames, and only while the sky changes. A full recapture stopped the game for 50-90 ms
   (set `self.SkyAge` {sf('0.0', '(+ Dt (`self.SkyAge`))', CHANGING)})
-  (if (and (> (`self.SkyWait`) 0.4) (< (`self.SkyAge`) 1.6))
-    (set `self.SkyWait` 0.0)
-    (`SkyLightComponent.RecaptureSky` (`self.SkyFill`)))
-  (`LightComponent.SetIntensity` (`self.Sun`) (* 9.0 (* (- 1.0 _n) (- 1.0 (* 0.88 _s)))))
-  (`LightComponent.SetIntensity` (`self.Moon`) (* 0.055 (* _n (- 1.0 (* 0.8 _s)))))
+  (bind _follow (< (`self.SkyAge`) 1.5))
+  (if (!= _follow (`self.Following`))
+    (set `self.Following` _follow)
+    (`KismetSystemLibrary.ExecuteConsoleCommand` (select `bool` _follow :`true` "r.SkyLight.RealTimeReflectionCapture.FreezeAfterCycles 0" :`false` "r.SkyLight.RealTimeReflectionCapture.FreezeAfterCycles 3") null))
+  (`LightComponent.SetIntensity` (`self.Sun`) (* 9.0 (* _sun (- 1.0 (* 0.88 _s)))))
+  (`LightComponent.SetIntensity` (`self.Moon`) (* 0.055 (* _moon (- 1.0 (* 0.8 _s)))))
   (`SkyLightComponent.SetIntensity` (`self.SkyFill`) {mix('1.0', '1.6', '_n')})
   (`ExponentialHeightFogComponent.SetFogDensity` (`self.Fog`) {mix('0.010', '0.075', '_s')})
   (`ExponentialHeightFogComponent.SetFogHeightFalloff` (`self.Fog`) {mix('0.06', '0.012', '_s')}))
@@ -51,6 +57,9 @@ b.write(f'''
   (params (DeltaSeconds))
   (`self.Snowfall` DeltaSeconds)
   (`self.Light` DeltaSeconds))
+(event `BenchNight`
+  ; for measuring: only the console command 'ke * BenchNight' of test builds reaches it
+  (`KismetSystemLibrary.Delay` 7.0) (set `self.WantNight` true) (`KismetSystemLibrary.Delay` 6.0) (set `self.WantNight` false))
 (event `Key|E` :consume false (:`Pressed` (set `self.WantStorm` (not (`self.WantStorm`)))))
 (event `Key|T` :consume false (:`Pressed` (set `self.WantNight` (not (`self.WantNight`)))))
 ''')

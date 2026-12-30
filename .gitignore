@@ -29,3 +29,14 @@ venv/
 Thumbs.db
 .idea/
 .vscode/
+
+# The illustrated plan is made by docs/plan/make; only the pictures that PLAN.md shows are kept
+docs/SnowCar-plan.pdf
+docs/plan/img/*
+!docs/plan/img/glove_new.jpg
+!docs/plan/img/grip_eye.jpg
+!docs/plan/img/grip_front.jpg
+!docs/plan/img/menu_5.jpg
+!docs/plan/img/menu_6.jpg
+!docs/plan/img/menu_7.jpg
+!docs/plan/img/ue_glove.jpg

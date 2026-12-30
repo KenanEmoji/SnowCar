@@ -2,8 +2,8 @@ import unreal, json
 A = json.load(open('D:/SnowCarUE/Import/cam.json'))
 w = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).get_game_world(); p = unreal.GameplayStatics.get_player_pawn(w, 0); m = p.get_editor_property('vehicle_movement_component')
 wx = unreal.GameplayStatics.get_actor_of_class(w, unreal.load_object(None, '/Game/SnowCar/Blueprints/BP_Weather.BP_Weather_C'))
-for k, v in A.get('car', {}).items(): p.set_editor_property(k, v)
-for k, v in A.get('weather', {}).items(): wx.set_editor_property(k, v)
+for k, v in A.get('car', {}).items(): p.set_editor_property(k, v, unreal.PropertyAccessChangeNotifyMode.NEVER)
+for k, v in A.get('weather', {}).items(): wx.set_editor_property(k, v, unreal.PropertyAccessChangeNotifyMode.NEVER)
 if 'at' in A:
     x, y, yaw = A['at']; h = unreal.SystemLibrary.line_trace_single(w, unreal.Vector(x * 100, y * 100, 20000), unreal.Vector(x * 100, y * 100, -2000), unreal.TraceTypeQuery.TRACE_TYPE_QUERY1, True, [p], unreal.DrawDebugTrace.NONE, True)
     z = h.to_tuple()[4].z; p.set_actor_location_and_rotation(unreal.Vector(x * 100, y * 100, z + 25), unreal.Rotator(0, 0, yaw), False, True); m.reset_vehicle() if hasattr(m, 'reset_vehicle') else None
