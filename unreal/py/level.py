@@ -55,7 +55,7 @@ for n in sorted(names):
         if n == 'SM_FarHills': c.set_collision_enabled(unreal.CollisionEnabled.NO_COLLISION); c.set_editor_property('cast_shadow', False)
 lk = W['lake']; a = put('Lake', 'Ground', (lk['x'] * 100, -5700, lk['y'] * 100), 0, (520, 570, 1), '/Engine/BasicShapes/Plane', 'Lake'); a.static_mesh_component.set_material(0, EAL.load_asset(f'{ROOT}/Materials/M_Ice'))
 for i, h in enumerate(W['houses']): put(f'SM_House_{i}', 'Houses', pos(h['p']).to_tuple(), -math.degrees(h['angle']), label=f"House {i} {h['type']}")
-put('SM_Settlement', 'Houses'); put('SM_RallyProps', 'Rally'); put('SM_Smoke', 'Houses').static_mesh_component.set_collision_enabled(unreal.CollisionEnabled.NO_COLLISION)
+put('SM_Settlement', 'Houses'); put('SM_RallyProps', 'Rally'); sm = put('SM_Smoke', 'Houses').static_mesh_component; sm.set_collision_enabled(unreal.CollisionEnabled.NO_COLLISION); sm.set_editor_property('cast_shadow', False)
 world = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).get_editor_world()
 def scatter(name, items, collide, cull=0):
     ft = asset(f'FT_{name[3:]}', 'Meshes', unreal.FoliageType_InstancedStaticMesh, unreal.FoliageType_InstancedStaticMeshFactory()); ft.set_editor_property('mesh', EAL.load_asset(f'{ROOT}/Meshes/{name}'))

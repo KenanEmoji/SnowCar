@@ -121,7 +121,7 @@ Hər mərhələnin sonunda yeni `OYNA.bat` hazır olur, sən yoxlayırsan, sonra
 - **Lampalar:** S basanda stoplar parlaq qırmızı olur. Geri gedəndə ağ lampa yanır. X və Z yanıb-sönəndə rele tıqqıltısı işıqla eyni anda gəlir. Dönmədən sonra Z özü sönür (GitHub-dakı kimi).
 - **Sürətlər:** oyun avtomatda başlayır. Shift 1 artırır, F 1 azaldır, 6 saniyədən sonra avtomat özü davam edir. G tam mexanikaya keçirir. Ekranda **A** və ya **M** yazılır, seçim ayarlarda da var.
 
-**Hazırdır:** hər lampanın yanmış və sönmüş şəkli fərqlidir, həm gündüz, həm gecə. Gecəyə keçiddə heç bir kadr 25 ms-dən uzun deyil. Aşağı qrafikada evin divarında işıq sızması yoxdur.
+**Yoxlanıb:** hər lampanın yanmış və sönmüş şəkli fərqlidir, həm gündüz, həm gecə. Gecəyə keçiddə ən uzun kadr 13 ms-dir (əvvəl 86). Aşağı qrafikada divardan işıq sızmır, kölgə FPS-in təxminən 10 %-ni aparır.
 
 ### Mərhələ 2. M: kamera göyə qalxır
 

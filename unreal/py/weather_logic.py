@@ -7,6 +7,7 @@ ss, F = unreal.get_engine_subsystem(unreal.SubobjectDataSubsystem), unreal.Subob
 for h in ss.k2_gather_subobject_data_for_blueprint(bp):
     d = F.get_data(h)
     if str(F.get_variable_name(d)) == 'SkyFill': F.get_associated_object(d).set_editor_property('real_time_capture', True)
+WARM = '(< (`GameplayStatics.GetTimeSeconds`) 0.6)'
 WANT = lambda n: f'(`KismetMathLibrary.SelectFloat` 1.0 0.0 (`self.{n}`))'
 CHANGING = f'(or (> (`KismetMathLibrary.Abs` (- (`self.NightNow`) {WANT("WantNight")})) 0.001) (> (`KismetMathLibrary.Abs` (- (`self.StormNow`) {WANT("WantStorm")})) 0.01))'
 mix = lambda a, c, k: f'(`KismetMathLibrary.Lerp` {a} {c} {k})'; sf = lambda a, c, k: f'(`KismetMathLibrary.SelectFloat` {a} {c} {k})'
@@ -20,7 +21,7 @@ b.write(f'''
   (set `self.Depth` (`KismetMathLibrary.FClamp` (+ (`self.Depth`) _fall) 0.0 0.24))
   {put('Storm', '(`self.StormNow`)')} {put('SnowDepth', '(`self.Depth`)')}
   (`SceneComponent.K2_SetWorldLocation` (`self.Flakes`) (`PlayerCameraManager.GetCameraLocation` (`GameplayStatics.GetPlayerCameraManager` 0)) false false)
-  (`SceneComponent.SetVisibility` (`self.Flakes`) (> (`self.StormNow`) 0.01) false)
+  (`SceneComponent.SetVisibility` (`self.Flakes`) (or {WARM} (> (`self.StormNow`) 0.01)) false)
   ; new snow slowly fills the old wheel marks
   (set `self.FillWait` (+ Dt (`self.FillWait`)))
   (set `self.FillAmount` (+ (`self.FillAmount`) (`KismetMathLibrary.FMax` 0.0 (/ _fall (+ 0.1 (`self.Depth`))))))
@@ -38,7 +39,9 @@ b.write(f'''
   {put('Night', '_n')}
   ; first the sun goes out, then the moon comes up: two lights with shadows at once cost twice
   (bind _sun (`KismetMathLibrary.FMax` 0.0 (- 1.0 (* 2.0 _n)))) (bind _moon (`KismetMathLibrary.FMax` 0.0 (- (* 2.0 _n) 1.0)))
-  (`SceneComponent.SetVisibility` (`self.Sun`) (> _sun 0.0) false) (`SceneComponent.SetVisibility` (`self.Moon`) (> _moon 0.0) false)
+  ; while the picture is still black everything is lit once: the graphics card prepares a light the first time it sees it, and that took 64 ms in the middle of the game
+  (bind _only (and {WARM} (> (`GameplayStatics.GetTimeSeconds`) 0.3)))
+  (`SceneComponent.SetVisibility` (`self.Sun`) (and (> _sun 0.0) (not _only)) false) (`SceneComponent.SetVisibility` (`self.Moon`) (or {WARM} (> _moon 0.0)) false)
   ; the sky light follows the sky in small steps spread over many frames, and only while the sky changes. A full recapture stopped the game for 50-90 ms
   (set `self.SkyAge` {sf('0.0', '(+ Dt (`self.SkyAge`))', CHANGING)})
   (bind _follow (< (`self.SkyAge`) 1.5))
@@ -46,7 +49,7 @@ b.write(f'''
     (set `self.Following` _follow)
     (`KismetSystemLibrary.ExecuteConsoleCommand` (select `bool` _follow :`true` "r.SkyLight.RealTimeReflectionCapture.FreezeAfterCycles 0" :`false` "r.SkyLight.RealTimeReflectionCapture.FreezeAfterCycles 3") null))
   (`LightComponent.SetIntensity` (`self.Sun`) (* 9.0 (* _sun (- 1.0 (* 0.88 _s)))))
-  (`LightComponent.SetIntensity` (`self.Moon`) (* 0.055 (* _moon (- 1.0 (* 0.8 _s)))))
+  (`LightComponent.SetIntensity` (`self.Moon`) (`KismetMathLibrary.FMax` {sf('0.05', '0.0', WARM)} (* 0.055 (* _moon (- 1.0 (* 0.8 _s))))))
   (`SkyLightComponent.SetIntensity` (`self.SkyFill`) {mix('1.0', '1.6', '_n')})
   (`ExponentialHeightFogComponent.SetFogDensity` (`self.Fog`) {mix('0.010', '0.075', '_s')})
   (`ExponentialHeightFogComponent.SetFogHeightFalloff` (`self.Fog`) {mix('0.06', '0.012', '_s')}))

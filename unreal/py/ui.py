@@ -213,6 +213,8 @@ c.write(f'''
       (`GameplayStatics.SetGamePaused` true))))
 (event `self.ReceiveBeginPlay`
   (`parent.ReceiveBeginPlay`)
+  ; the first moments are black: lights and lamps are prepared behind it
+  (`PlayerCameraManager.StartCameraFade` (`GameplayStatics.GetPlayerCameraManager` 0) 1.0 0.0 1.8 (struct :`R` 0 :`G` 0 :`B` 0 :`A` 1) false false)
   (set `self.Hud` (cast `{HUD_M}` (`|CreateWidget` "{HUD}" self)))
   (`UserWidget.AddToPlayerScreen` (`self.Hud`) 5)
   (set `self.Menu` (cast `{MENU_M}` (`|CreateWidget` "{MENU}" self)))

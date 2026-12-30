@@ -1,0 +1,5 @@
+// usage: node unreal/cmp.mjs [n]. Costs of the n newest CSV profiles side by side, newest last.
+import fs from 'node:fs'; const D = 'D:/SnowCarUE/Build/Test/Windows/SnowCar/Saved/Profiling/CSV', n = +(process.argv[2] ?? 2);
+const F = fs.readdirSync(D).filter((f) => f.endsWith('.csv')).sort().slice(-n), rd = (f) => { const L = fs.readFileSync(`${D}/${f}`, 'utf8').trim().split(/\r?\n/).map((l) => l.split(',')), h = L[0], v = L.slice(1).filter((r) => +r[h.indexOf('FrameTime')] > 0), q = v.slice(v.length >> 1); return Object.fromEntries(h.map((k, i) => [k, q.reduce((s, r) => s + (+r[i] || 0), 0) / q.length])); };
+const R = F.map(rd), K = [...new Set(R.flatMap(Object.keys))].filter((k) => /^GPU\/|^Exclusive\/(Render|Game)Thread|Time$/.test(k) && !/Loading/.test(k) && Math.max(...R.map((r) => r[k] || 0)) > 0.12);
+K.sort((a, b) => Math.max(...R.map((r) => r[b] || 0)) - Math.max(...R.map((r) => r[a] || 0))); console.log(K.map((k) => `${k.padEnd(52)}${R.map((r) => (r[k] || 0).toFixed(2).padStart(8)).join('')}`).join('\n'));

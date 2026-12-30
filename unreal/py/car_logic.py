@@ -2,7 +2,7 @@
 from bp import *
 b = Bp('BP_Niva')
 b.var('Boolean', 'Inside', 'HandOn', 'Braking', 'Flash', 'Hazard', 'WantLeft', 'WantRight', 'MarksReady')
-b.var('Boolean', 'SideLamps', 'ManualGears')
+b.var('Boolean', 'SideLamps', 'ManualGears', 'HeadShadow')
 b.var('Float', 'WarmTail', 'WarmStop', 'WarmLeft', 'WarmRight', 'WarmBack', 'Armed', 'ManualTime')
 b.var('Float', 'SteerNow', 'WinLeft', 'WinRight', 'Pull', 'LeverRoll', 'LeverPitch', 'WipePhase', 'BlinkTime', 'Storm')
 b.var('Integer', 'Beam', 'Signal', 'CamIndex', 'TileX', 'TileY')
@@ -75,13 +75,15 @@ b.write(f'''
 sf = lambda a, c, k: f'(`KismetMathLibrary.SelectFloat` {a} {c} {k})'; par = '`MaterialInstanceDynamic.SetScalarParameterValue`'
 # filaments light up faster than they cool down
 warm = lambda name, on: f'(set `self.{name}` (`KismetMathLibrary.FInterpTo` (`self.{name}`) {on} Dt {sf("24.0", "11.0", f"(> {on} (`self.{name}`))")}))'
-glowing = lambda halo, v: f'(`SceneComponent.SetVisibility` (`self.{halo}`) (> {v} 0.01) false) ({par} (`self.{halo}Mid`) "Glow" {v})'
+# every lamp is lit once while the picture is still black, so its first use does not stop the game (see weather_logic.py)
+WARM = '(< (`GameplayStatics.GetTimeSeconds`) 0.6)'
+glowing = lambda halo, v: f'(`SceneComponent.SetVisibility` (`self.{halo}`) (or {WARM} (> {v} 0.01)) false) ({par} (`self.{halo}Mid`) "Glow" (`KismetMathLibrary.FMax` {v} {sf("0.02", "0.0", WARM)}))'
 RED, WHITE, AMBER = (0.026, 0.010), (0.888, 0.716), (0.20, 0.006)
 def rear(s, blink):
     """One light per side carries every rear lamp. All lamp colours have full red, so the sum of the parts is the red channel."""
     P = [('(* 2.6 (`self.WarmStop`))', RED), ('(* 0.30 (`self.WarmTail`))', RED), ('(* 3.4 (`self.WarmBack`))', WHITE), (f'(* 2.6 {blink})', AMBER)]; add = lambda i: '(+ ' + ' '.join(v if i < 0 else f'(* {c[i]} {v})' for v, c in P) + ')'
     return f'''(bind _sum{s} {add(-1)})
-  (`SceneComponent.SetVisibility` (`self.Rear{s}`) (> _sum{s} 0.02) false)
+  (`SceneComponent.SetVisibility` (`self.Rear{s}`) (or {WARM} (> _sum{s} 0.02)) false)
   (`LightComponent.SetLightColor` (`self.Rear{s}`) (`KismetMathLibrary.MakeColor` 1.0 (/ {add(0)} (`KismetMathLibrary.FMax` _sum{s} 0.02)) (/ {add(1)} (`KismetMathLibrary.FMax` _sum{s} 0.02)) 1.0) true)
   (`LightComponent.SetIntensity` (`self.Rear{s}`) (* {REAR} _sum{s} (- 1.0 (* 0.4 (`KismetMaterialLibrary.GetScalarParameterValue` {MPC} "Night")))))'''
 REAR, SIDE = 150.0, 220.0
@@ -111,14 +113,17 @@ b.write(f'''
   ; a light with no power still costs its shadow map, so it is switched off
   (`SceneComponent.SetVisibility` (links (`self.HeadL`) (`self.HeadR`)) (> _power 0.0) false)
   (`LightComponent.SetIntensity` (links (`self.HeadL`) (`self.HeadR`)) (* 1.4 _power))
+  ; headlight shadows move with the car and are drawn anew every frame. Nobody sees them in daylight, and the lowest quality goes without
+  (bind _shade (or {WARM} (and (> _power 0.0) (> (`KismetMaterialLibrary.GetScalarParameterValue` {MPC} "Night") 0.3) (> (`GameUserSettings.GetShadowQuality` (`GameUserSettings.GetGameUserSettings`)) 0))))
+  (if (!= _shade (`self.HeadShadow`)) (set `self.HeadShadow` _shade) (`LightComponent.SetCastShadows` (`self.HeadL`) _shade))
   (`SceneComponent.K2_SetRelativeRotation` (links (`self.HeadL`) (`self.HeadR`)) {rot('0.0', sf('-1.0', '-4.5', '_high'), '0.0')} false false)
   ({par} (`self.GlowHead`) "Glow" {sf('6.0', sf('2.0', '0.01', '(== (`self.Beam`) 1)'), '_high')})
   {lens('L', '(`self.WarmLeft`)')} {lens('R', '(`self.WarmRight`)')}
   {rear('L', '(`self.WarmLeft`)')}
   {rear('R', '(`self.WarmRight`)')}
   ({par} (`self.GlowAmberL`) "Glow" (+ 0.05 (* 30.0 (`self.WarmLeft`)))) ({par} (`self.GlowAmberR`) "Glow" (+ 0.05 (* 30.0 (`self.WarmRight`))))
-  (`SceneComponent.SetVisibility` (`self.SideL`) (> (`self.WarmLeft`) 0.02) false) (`LightComponent.SetIntensity` (`self.SideL`) (* {SIDE} (`self.WarmLeft`)))
-  (`SceneComponent.SetVisibility` (`self.SideR`) (> (`self.WarmRight`) 0.02) false) (`LightComponent.SetIntensity` (`self.SideR`) (* {SIDE} (`self.WarmRight`)))
+  (`SceneComponent.SetVisibility` (`self.SideL`) (or {WARM} (> (`self.WarmLeft`) 0.02)) false) (`LightComponent.SetIntensity` (`self.SideL`) (* {SIDE} (`self.WarmLeft`)))
+  (`SceneComponent.SetVisibility` (`self.SideR`) (or {WARM} (> (`self.WarmRight`) 0.02)) false) (`LightComponent.SetIntensity` (`self.SideR`) (* {SIDE} (`self.WarmRight`)))
   {glowing('HaloRearL', '(`self.WarmLeft`)')} {glowing('HaloFrontL', '(`self.WarmLeft`)')}
   {glowing('HaloRearR', '(`self.WarmRight`)')} {glowing('HaloFrontR', '(`self.WarmRight`)')}
   (bind _red (+ (`self.WarmStop`) (* 0.12 (`self.WarmTail`)))) {glowing('HaloStopL', '_red')} {glowing('HaloStopR', '_red')}
@@ -194,6 +199,9 @@ b.write(f'''
   (params (DeltaSeconds))
   (`parent.ReceiveTick` DeltaSeconds)
   (if (`self.MarksReady`) (`self.FeelGround`) (`self.Handling` DeltaSeconds) (`self.MoveParts` DeltaSeconds) (`self.MoveLamps` DeltaSeconds) (`self.MoveGears` DeltaSeconds) (`self.MoveSound` DeltaSeconds) (if (or (> (`KismetMathLibrary.VSize` (`self.GetVelocity`)) 5.0) (< (`GameplayStatics.GetTimeSeconds`) 2.0)) (`self.PressSnow`)) (`self.Spray` DeltaSeconds)))
+(event `BenchLamps`
+  ; for measuring the first use of the lamps: only the console command 'ke * BenchLamps' of test builds reaches it
+  (`KismetSystemLibrary.Delay` 6.0) (set `self.Hazard` true) (`KismetSystemLibrary.Delay` 3.0) (set `self.HandOn` true) (`KismetSystemLibrary.Delay` 2.0) (set `self.Beam` 2))
 ''' + key('C', '(set `self.CamIndex` (mod (+ 1 (`self.CamIndex`)) 3)) (`self.ApplyCamera`)') + key('V', '(set `self.CamIndex` (select `bool` (`self.Inside`) :`false` 2 :`true` 0)) (`self.ApplyCamera`)')
  + key('L', '(set `self.Beam` (select `int` (`self.Beam`) :`0` 1 :`1` 2 :`2` 0))' + click('S_Switch')) + key('Q', '(set `self.Flash` true)', '(set `self.Flash` false)') + key('X', flip('Hazard') + click('S_Hazard')) + key('N', flip('Muted'))
  + key('Z', '(set `self.BlinkTime` 0.0) (set `self.Armed` 0.0) (set `self.Signal` (select `int` (+ 1 (`self.Signal`)) :`0` 1 :`1` -1 :`2` 0))' + click('S_Switch')) + key('J', flip('WantLeft') + click('S_WindowKey')) + key('K', flip('WantRight') + click('S_WindowKey'))

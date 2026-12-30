@@ -29,7 +29,8 @@ Layihənin öz ayarları: `Config/DefaultScalability.ini` (aşağı keyfiyyətd�
 | `py/lamps.py` | arxa lampanın dörd hissəsi (gabarit, stop, dönmə, geri), lampaların parıltısı, qarın üstünə düşən işıq |
 | `py/level.py`, `py/weather_logic.py` | vadi, səma, boran, gecə |
 | `cam.sh`, `pic.sh`, `sheet.ps1`, `lamps.sh`, `sky.sh`, `py/play.py`, `py/free.py` | gizli redaktorda oyunu açmaq, lampaları və səmanı şəkildə yoxlamaq |
+| `later.sh` | redaktor və oyun bağlanandan sonra oyunu yığmaq |
 | `package.ps1` | redaktorsuz işləyən `SnowCar.exe` (avtomobil fizikası üçün Microsoft C++ kompilyatoru lazımdır) |
-| `game.ps1`, `gpu.mjs`, `hitch.mjs`, `vary.sh`, `trial.sh` | FPS-i, uzun kadrları və sürüşü ölçmək |
+| `game.ps1`, `gpu.mjs`, `cmp.mjs`, `hitch.mjs`, `vary.sh`, `trial.sh` | FPS-i, uzun kadrları və sürüşü ölçmək |
 | `turn.ps1` | başqa Unreal prosesləri ilə növbə |
 | `mute.ps1`, `py/record.py` | oyunu redaktorsuz yoxlamaq, səsi kolonkaya buraxmadan yazmaq |
