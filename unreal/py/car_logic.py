@@ -76,6 +76,7 @@ b.write(f'''
   (bind _any (or (`self.Hazard`) (!= (`self.Signal`) 0)))
   (set `self.BlinkTime` {sf('(+ (`self.BlinkTime`) Dt)', '0.0', '_any')})
   (bind _lit (and _any (< (`KismetMathLibrary.Fraction` (/ (`self.BlinkTime`) 0.7)) 0.5)))
+  (set `self.Lit` _lit)
   (bind _high (or (`self.Flash`) (== (`self.Beam`) 2)))
   (bind _power {sf('90000.0', sf('26000.0', '0.0', '(== (`self.Beam`) 1)'), '_high')})
   (`LightComponent.SetIntensity` (links (`self.HeadL`) (`self.HeadR`)) _power)
@@ -132,6 +133,8 @@ b.write(f'''
   (`KismetRenderingLibrary.EndDrawCanvasToRenderTarget` _context))
 ''')
 key = lambda k, on, off='': f'(event `Key|{k}` :consume false (:`Pressed` {on}) {f"(:`Released` {off})" if off else ""})\n'
+GAIN = {k: v['gain'] for k, v in json.load(open(f'{IMPORT}/snd/sounds.json')).items()}
+click = lambda n: f' (`GameplayStatics.PlaySound2D` "{ROOT}/Sounds/{n}.{n}" (* (`self.Level`) {1 / GAIN[n]:.5f}))'
 flip = lambda n: f'(set `self.{n}` (not (`self.{n}`)))'
 b.write(f'''
 (event `self.ReceiveBeginPlay`
@@ -143,13 +146,13 @@ b.write(f'''
 (event `self.ReceiveTick`
   (params (DeltaSeconds))
   (`parent.ReceiveTick` DeltaSeconds)
-  (if (`self.MarksReady`) (`self.MoveParts` DeltaSeconds) (`self.MoveLamps` DeltaSeconds) (`self.PressSnow`)))
+  (if (`self.MarksReady`) (`self.MoveParts` DeltaSeconds) (`self.MoveLamps` DeltaSeconds) (`self.MoveSound` DeltaSeconds) (`self.PressSnow`)))
 ''' + key('C', '(set `self.CamIndex` (mod (+ 1 (`self.CamIndex`)) 3)) (`self.ApplyCamera`)') + key('V', '(set `self.CamIndex` (select `bool` (`self.Inside`) :`false` 2 :`true` 0)) (`self.ApplyCamera`)')
- + key('L', '(set `self.Beam` (select `int` (`self.Beam`) :`0` 1 :`1` 2 :`2` 0))') + key('Q', '(set `self.Flash` true)', '(set `self.Flash` false)') + key('X', flip('Hazard'))
- + key('Z', '(set `self.BlinkTime` 0.0) (set `self.Signal` (select `int` (+ 1 (`self.Signal`)) :`0` 1 :`1` -1 :`2` 0))') + key('J', flip('WantLeft')) + key('K', flip('WantRight'))
+ + key('L', '(set `self.Beam` (select `int` (`self.Beam`) :`0` 1 :`1` 2 :`2` 0))' + click('S_Switch')) + key('Q', '(set `self.Flash` true)', '(set `self.Flash` false)') + key('X', flip('Hazard') + click('S_Hazard')) + key('N', flip('Muted'))
+ + key('Z', '(set `self.BlinkTime` 0.0) (set `self.Signal` (select `int` (+ 1 (`self.Signal`)) :`0` 1 :`1` -1 :`2` 0))' + click('S_Switch')) + key('J', flip('WantLeft') + click('S_WindowKey')) + key('K', flip('WantRight') + click('S_WindowKey'))
  + key('SpaceBar', '(set `self.HandOn` true)', '(set `self.HandOn` false)')
  + key('G', f'(`ChaosVehicleMovementComponent.SetUseAutomaticGears` {mv} (not (`ChaosVehicleMovementComponent.GetUseAutoGears` {mv})))')
- + key('LeftShift', f'(`ChaosVehicleMovementComponent.SetUseAutomaticGears` {mv} false) (`ChaosVehicleMovementComponent.SetTargetGear` {mv} (`KismetMathLibrary.Clamp` (+ 1 (`ChaosVehicleMovementComponent.GetTargetGear` {mv})) 0 5) false)')
+ + key('LeftShift', f'(if (>= (`ChaosVehicleMovementComponent.GetTargetGear` {mv}) 5) {click("S_NoShift")}) (`ChaosVehicleMovementComponent.SetUseAutomaticGears` {mv} false) (`ChaosVehicleMovementComponent.SetTargetGear` {mv} (`KismetMathLibrary.Clamp` (+ 1 (`ChaosVehicleMovementComponent.GetTargetGear` {mv})) 0 5) false)')
  + key('F', f'(`ChaosVehicleMovementComponent.SetUseAutomaticGears` {mv} false) (`ChaosVehicleMovementComponent.SetTargetGear` {mv} (`KismetMathLibrary.Clamp` (- (`ChaosVehicleMovementComponent.GetTargetGear` {mv}) 1) -1 5) false)'))
 b.finish(Beam=1)
 rt = EAL.load_asset(f'{M}/RT_Tracks'); rt.set_editor_property('render_target_format', unreal.TextureRenderTargetFormat.RTF_RGBA16F); EAL.save_loaded_asset(rt, False); print('rt', rt.size_x)
