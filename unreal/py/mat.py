@@ -1,0 +1,51 @@
+"""Small layer over MaterialEditingLibrary: build a material from text and a few nodes."""
+from common import *
+ML, MP = unreal.MaterialEditingLibrary, unreal.MaterialProperty
+OUT = unreal.CustomMaterialOutputType
+F = {1: OUT.CMOT_FLOAT1, 2: OUT.CMOT_FLOAT2, 3: OUT.CMOT_FLOAT3, 4: OUT.CMOT_FLOAT4}
+NOISE = '''struct SCN {
+ float hash(float2 p){ p = frac(p * float2(123.34, 456.21)); p += dot(p, p + 45.32); return frac(p.x * p.y); }
+ float noise(float2 p){ float2 i = floor(p), f = frac(p); f = f*f*(3.0-2.0*f); return lerp(lerp(hash(i), hash(i+float2(1,0)), f.x), lerp(hash(i+float2(0,1)), hash(i+float2(1,1)), f.x), f.y); }
+ float fbm(float2 p){ float s = 0.0, a = 0.5; for (int i = 0; i < 4; i++) { s += a*noise(p); p = p*2.03 + 17.1; a *= 0.5; } return s; }
+ float2 tracks(Texture2D t, SamplerState q, float2 p, float2 car){ float2 d = abs(p - car); float w = 1.0 - smoothstep(38.0, 43.0, max(d.x, d.y)); if (w <= 0.0) return 0; float o = 0.034; float2 s = t.SampleLevel(q, (p + float2(o, o)) / 96.0, 0).rg + t.SampleLevel(q, (p + float2(-o, o)) / 96.0, 0).rg + t.SampleLevel(q, (p + float2(o, -o)) / 96.0, 0).rg + t.SampleLevel(q, (p - float2(o, o)) / 96.0, 0).rg; return saturate(s * 0.25) * w; }
+ float loose(float2 p, float road, float trail, float y, float depth){ float dry = smoothstep(0.02, 0.2, y); float off = (1.0 - smoothstep(0.36, 0.47, road)) * (1.0 - smoothstep(0.1, 0.5, trail)) * dry; float drift = 0.72 + 0.56*noise(p*0.21) + 0.1*(noise(p*1.7) - 0.5); return (0.1*off + depth*lerp(0.62, 1.0, dry)) * drift; }
+ float height(float l, float2 t){ return (l + t.y * min(l*0.55, 0.085)) * (1.0 - t.x); }
+}; SCN S;
+'''
+
+class Mat:
+    def __init__(self, name, **props):
+        path = f'{ROOT}/Materials/{name}'
+        if EAL.does_asset_exist(path): self.m = EAL.load_asset(path); ML.delete_all_material_expressions(self.m)
+        else: self.m = unreal.AssetToolsHelpers.get_asset_tools().create_asset(name, f'{ROOT}/Materials', unreal.Material, unreal.MaterialFactoryNew())
+        for k, v in props.items(): self.m.set_editor_property(k, v)
+        self.y = 0; self.path = path
+    def node(self, cls, **props):
+        self.y += 140; n = ML.create_material_expression(self.m, getattr(unreal, f'MaterialExpression{cls}'), -900, self.y)
+        for k, v in props.items(): n.set_editor_property(k, v)
+        return n
+    def link(self, a, b, pin, out=''):
+        if not ML.connect_material_expressions(a, out, b, pin): raise RuntimeError(f'{self.path}: cannot link {out} -> {pin}; inputs {ML.get_material_expression_input_names(b)}')
+    def set(self, prop, a, out=''):
+        if not ML.connect_material_property(a, out, prop): raise RuntimeError(f'{self.path}: cannot set {prop}')
+    def scalar(self, name, v): return self.node('ScalarParameter', parameter_name=name, default_value=v)
+    def vector(self, name, c): return self.node('VectorParameter', parameter_name=name, default_value=unreal.LinearColor(*c))
+    def uv(self, i): return self.node('TextureCoordinate', coordinate_index=i)
+    def world(self, name): return self.node('CollectionParameter', collection=EAL.load_asset(f'{ROOT}/Materials/MPC_SnowCar'), parameter_name=name)
+    def tex(self, name): return self.node('TextureObject', texture=EAL.load_asset(name if name.startswith('/') else f'{ROOT}/Textures/{name}'))
+    def metres(self):
+        """World position in game metres: x, y (game z), height."""
+        w = self.node('WorldPosition'); t = self.node('TruncateLWC'); self.link(w, t, ''); return self.scaled(t)
+    def scaled(self, n):
+        k = self.node('Multiply', const_b=0.01); self.link(n, k, 'A'); return k
+    def code(self, text, size, inputs, extra=None):
+        c = self.node('Custom', code=text, output_type=F[size]); arr = []
+        for k in inputs: i = unreal.CustomInput(); i.set_editor_property('input_name', k); arr.append(i)
+        c.set_editor_property('inputs', arr); ex = []
+        for k, s in (extra or {}).items(): o = unreal.CustomOutput(); o.set_editor_property('output_name', k); o.set_editor_property('output_type', F[s]); ex.append(o)
+        if ex: c.set_editor_property('additional_outputs', ex)
+        for k, v in inputs.items(): self.link(v[0] if isinstance(v, tuple) else v, c, k, v[1] if isinstance(v, tuple) else '')
+        return c
+    def done(self, usage=()):
+        for u in usage: ML.set_base_material_usage(self.m, u, True)
+        e = ML.recompile_material(self.m); EAL.save_loaded_asset(self.m, False); print(self.path.split('/')[-1], 'ERRORS ' + ' | '.join(str(x) for x in e)[:900] if e else 'ok'); return self.m

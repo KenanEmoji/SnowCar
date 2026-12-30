@@ -91,6 +91,12 @@ Gamepad və telefon da işləyir.
 | `src/main.js`, `src/audio.js` | oyun dövrəsi, HUD, səs |
 | `car.html` | maşına ayrıca baxmaq üçün (yalnız `npm run dev` ilə) |
 
+## Unreal Engine versiyası
+
+![Niva Unreal Engine 5.9-da](docs/screens/unreal.jpg)
+
+Oyun Unreal Engine 5.9-a da köçürülüb: Lumen işığı, Nanite modellər, təkər altında əzilən həndəsi qar. Köçürmə alətləri və qayda: [`unreal/README.md`](unreal/README.md).
+
 ## Təhlükəsizlik
 
 Oyunun serveri, hesabı və API key-i yoxdur. Rekord, səs və fırtına seçimləri yalnız brauzerdə saxlanır. Gizli açarları brauzer koduna və ya repoya əlavə etmə.
