@@ -7,6 +7,13 @@ ss, F = unreal.get_engine_subsystem(unreal.SubobjectDataSubsystem), unreal.Subob
 for h in ss.k2_gather_subobject_data_for_blueprint(bp):
     d = F.get_data(h)
     if str(F.get_variable_name(d)) == 'SkyFill': F.get_associated_object(d).set_editor_property('real_time_capture', True)
+# looks that a setting blends in: no or strong motion blur, no or strong glow, a brighter or a darker picture. Their weight is set by the menu
+P = Parts(bp, next(n for n in ('DefaultSceneRoot', 'Scene') if n in {str(F.get_variable_name(F.get_data(h))) for h in ss.k2_gather_subobject_data_for_blueprint(bp)}))
+for n, look in dict(PostStill=dict(motion_blur_amount=0.0), PostSwift=dict(motion_blur_amount=0.8), PostDull=dict(bloom_intensity=0.0), PostGlow=dict(bloom_intensity=1.3), PostLight=dict(color_gamma=unreal.Vector4(1.35, 1.35, 1.35, 1.0)), PostDark=dict(color_gamma=unreal.Vector4(0.72, 0.72, 0.72, 1.0))).items():
+    o = P.add(n, unreal.PostProcessComponent, still=False, unbound=True, priority=5.0, blend_weight=0.0); st = o.get_editor_property('settings')
+    for k, v in look.items(): st.set_editor_property('override_' + k, True); st.set_editor_property(k, v)
+    o.set_editor_property('settings', st)
+P.save()
 WARM = '(< (`GameplayStatics.GetTimeSeconds`) 0.6)'
 WANT = lambda n: f'(`KismetMathLibrary.SelectFloat` 1.0 0.0 (`self.{n}`))'
 CHANGING = f'(or (> (`KismetMathLibrary.Abs` (- (`self.NightNow`) {WANT("WantNight")})) 0.001) (> (`KismetMathLibrary.Abs` (- (`self.StormNow`) {WANT("WantStorm")})) 0.01))'
@@ -69,7 +76,7 @@ b.write(f'''
 (event `BenchNight`
   ; for measuring: only the console command 'ke * BenchNight' of test builds reaches it
   (`KismetSystemLibrary.Delay` 7.0) (set `self.WantNight` true) (`KismetSystemLibrary.Delay` 6.0) (set `self.WantNight` false))
-(event `Key|E` :consume false (:`Pressed` (set `self.WantStorm` (not (`self.WantStorm`)))))
-(event `Key|T` :consume false (:`Pressed` (set `self.WantNight` (not (`self.WantNight`)))))
+(event `Key|E` :consume false (:`Pressed` _)) ; the controller reads the keys now
+(event `Key|T` :consume false (:`Pressed` _))
 ''')
 b.finish(auto_receive_input=unreal.AutoReceiveInput.PLAYER0)

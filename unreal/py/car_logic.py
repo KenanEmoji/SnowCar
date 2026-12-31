@@ -4,7 +4,7 @@ DRIVER = f'{ROOT}/Blueprints/BP_Driver'; b = Bp('BP_Niva')
 b.var('Boolean', 'Inside', 'HandOn', 'Braking', 'Flash', 'Hazard', 'WantLeft', 'WantRight', 'MarksReady')
 b.var('Boolean', 'SideLamps', 'ManualGears', 'HeadShadow', 'MapOn', 'Rest', 'Warmed')
 b.var('Float', 'WarmTail', 'WarmStop', 'WarmLeft', 'WarmRight', 'WarmBack', 'Armed', 'ManualTime')
-b.var('Integer', 'WipeMode'); b.var('Boolean', 'HandKey', 'HandLatch', 'KeysJK'); b.var('Float', 'CarSnow', 'GoalL', 'GoalR', 'WipeDry', 'WinLeft', 'WinRight', 'Pull', 'WipePhase', 'BlinkTime', 'Storm')
+b.var('Integer', 'WipeMode'); b.var('Boolean', 'HandKey', 'HandLatch', 'KeysJK'); b.var('Boolean', 'AutoLamps', 'AutoDark'); b.var('Float', 'LampScale', 'CarSnow', 'GoalL', 'GoalR', 'WipeDry', 'WinLeft', 'WinRight', 'Pull', 'WipePhase', 'BlinkTime', 'Storm')
 b.var('Integer', 'Beam', 'Signal', 'CamIndex', 'TileX', 'TileY')
 b.var('Array of Vector Structure', 'LastMark')
 b.var('MaterialInstanceDynamic Object Reference', 'GlowHead', 'GlowTailL', 'GlowTailR', 'GlowAmberL', 'GlowAmberR', *[f'Halo{n}{s}Mid' for n in ('Rear', 'Stop', 'Front', 'Head') for s in 'LR'], 'BrushBerm', 'BrushSave', 'BrushRecall')
@@ -101,6 +101,9 @@ b.write(f'''
   (bind _any (or (`self.Hazard`) (!= (`self.Signal`) 0)))
   (set `self.BlinkTime` {sf('(+ (`self.BlinkTime`) Dt)', '0.0', '_any')})
   (set `self.Lit` (and _any (< (`KismetMathLibrary.Fraction` (/ (`self.BlinkTime`) 0.7)) 0.5)))
+  ; headlamps that follow the light outside. A press on the switch still counts until it changes again
+  (bind _dark (or (> (`KismetMaterialLibrary.GetScalarParameterValue` {MPC} "Night") 0.35) (> (`self.Storm`) 0.45)))
+  (if (and (`self.AutoLamps`) (!= _dark (`self.AutoDark`))) (set `self.AutoDark` _dark) (set `self.Beam` (select `bool` _dark :`true` 1 :`false` 0)))
   (bind _high (or (`self.Flash`) (== (`self.Beam`) 2)))
   (bind _power {sf('90000.0', sf('26000.0', '0.0', '(== (`self.Beam`) 1)'), '_high')})
   ; the headlights do not touch the rear lamps. The dim red side lights are a choice in the settings
@@ -111,7 +114,7 @@ b.write(f'''
   {warm('WarmRight', sf('1.0', '0.0', '(and (`self.Lit`) (or (`self.Hazard`) (== (`self.Signal`) 1)))'))}
   ; a light with no power still costs its shadow map, so it is switched off
   (`SceneComponent.SetVisibility` (links (`self.HeadL`) (`self.HeadR`)) (> _power 0.0) false)
-  (`LightComponent.SetIntensity` (links (`self.HeadL`) (`self.HeadR`)) (* 1.4 _power (- 1.0 (* 0.6 (`self.CarSnow`)))))
+  (`LightComponent.SetIntensity` (links (`self.HeadL`) (`self.HeadR`)) (* 1.4 (`self.LampScale`) _power (- 1.0 (* 0.6 (`self.CarSnow`)))))
   ; headlight shadows move with the car and are drawn anew every frame. Nobody sees them in daylight, and the lowest quality goes without
   (bind _shade (or {WARM} (and (> _power 0.0) (> (`KismetMaterialLibrary.GetScalarParameterValue` {MPC} "Night") 0.3) (> (`GameUserSettings.GetShadowQuality` (`GameUserSettings.GetGameUserSettings`)) 0))))
   (if (!= _shade (`self.HeadShadow`)) (set `self.HeadShadow` _shade) (`LightComponent.SetCastShadows` (`self.HeadL`) _shade))
@@ -214,7 +217,8 @@ b.write(f'''
       (set `self.ManualTime` (+ (`self.ManualTime`) Dt))
       (if (> (`self.ManualTime`) 6.0) (`ChaosVehicleMovementComponent.SetUseAutomaticGears` {mv} true))))))
 ''')
-key = lambda k, on, off='': f'(event `Key|{k}` :consume false (:`Pressed` {on}) {f"(:`Released` {off})" if off else ""})\n'
+import optlist
+OLD = ''.join(f'(event `Key|{k}` :consume false (:`Pressed` _))\n' for k in 'C V L Q X N B Z J K SpaceBar LeftMouseButton G LeftShift F'.split()) # the keys of the first versions: they must do nothing now
 GAIN = {k: v['gain'] for k, v in json.load(open(f'{IMPORT}/snd/sounds.json')).items()}
 click = lambda n: f' (`GameplayStatics.PlaySound2D` "{ROOT}/Sounds/{n}.{n}" (* (`self.Level`) {1 / GAIN[n]:.5f}))'
 flip = lambda n: f'(set `self.{n}` (not (`self.{n}`)))'
@@ -236,12 +240,17 @@ b.write(f'''
 (event `BenchLamps`
   ; for measuring the first use of the lamps: only the console command 'ke * BenchLamps' of test builds reaches it
   (`KismetSystemLibrary.Delay` 6.0) (set `self.Hazard` true) (`KismetSystemLibrary.Delay` 3.0) (set `self.HandKey` true) (`KismetSystemLibrary.Delay` 2.0) (set `self.Beam` 2))
-''' + key('C', '(set `self.CamIndex` (mod (+ 1 (`self.CamIndex`)) 3)) (`self.ApplyCamera`)') + key('V', '(set `self.CamIndex` (select `bool` (`self.Inside`) :`false` 2 :`true` 0)) (`self.ApplyCamera`)')
- + key('L', '(`self.AskPress` 3)') + key('Q', '(set `self.Flash` true)', '(set `self.Flash` false)') + key('X', '(`self.AskPress` 0)') + key('N', flip('Muted')) + key('B', '(`' + DRIVER + '.AskBelt` (`self.Driver`))')
- + key('Z', '(set `self.BlinkTime` 0.0) (set `self.Armed` 0.0) (set `self.Signal` (select `int` (+ 1 (`self.Signal`)) :`0` 1 :`1` -1 :`2` 0))' + click('S_Switch')) + key('J', '(if (`self.KeysJK`) (`self.AskPress` 1))') + key('K', '(if (`self.KeysJK`) (`self.AskPress` 2))')
- + key('SpaceBar', '(set `self.HandKey` true)', '(set `self.HandKey` false) (set `self.HandLatch` false)')
- + key('LeftMouseButton', '(`' + DRIVER + '.Click` (`self.Driver`))', '(`' + DRIVER + '.Unclick` (`self.Driver`))')
- + key('G', flip('ManualGears') + '(set `self.ManualTime` 99.0)')
- + key('LeftShift', f'(set `self.ManualTime` 0.0) (`ChaosVehicleMovementComponent.SetUseAutomaticGears` {mv} false) (`{DRIVER}.AskGear` (`self.Driver`) 1)') + key('F', f'(set `self.ManualTime` 0.0) (`ChaosVehicleMovementComponent.SetUseAutomaticGears` {mv} false) (`{DRIVER}.AskGear` (`self.Driver`) -1)'))
-b.finish(Beam=1)
+''' + OLD)
+shift = lambda d: f'(set `self.ManualTime` 0.0) (`ChaosVehicleMovementComponent.SetUseAutomaticGears` {mv} false) (`{DRIVER}.AskGear` (`self.Driver`) {d})'
+DOES = dict(Hand=('(set `self.HandKey` true)', '(set `self.HandKey` false) (set `self.HandLatch` false)'), Up=(shift(1), ''), Down=(shift(-1), ''), Auto=(flip('ManualGears') + '(set `self.ManualTime` 99.0)', ''), Camera=('(set `self.CamIndex` (mod (+ 1 (`self.CamIndex`)) 3)) (`self.ApplyCamera`)', ''),
+  Cabin=('(set `self.CamIndex` (select `bool` (`self.Inside`) :`false` 2 :`true` 0)) (`self.ApplyCamera`)', ''), Press=(f'(`{DRIVER}.Click` (`self.Driver`))', f'(`{DRIVER}.Unclick` (`self.Driver`))'), Lamps=('(`self.AskPress` 3)', ''), Flash=('(set `self.Flash` true)', '(set `self.Flash` false)'),
+  Blink=('(set `self.BlinkTime` 0.0) (set `self.Armed` 0.0) (set `self.Signal` (select `int` (+ 1 (`self.Signal`)) :`0` 1 :`1` -1 :`2` 0))' + click('S_Switch').replace('`self.Level`', '`self.LevelS`'), ''), Hazard=('(`self.AskPress` 0)', ''), WinL=('(`self.AskPress` 1)', ''), WinR=('(`self.AskPress` 2)', ''), Belt=(f'(`{DRIVER}.AskBelt` (`self.Driver`))', ''), Mute=(flip('Muted'), ''))
+b.fn('Act', 'ToneLamps')
+b.write('(fn `Act`\n  (params (Which :type Integer) (On :type Boolean))\n  ; what a key or a gamepad button does to the car, by the numbers of options.json. On: pressed, otherwise let go\n  (switch `int` Which ' + ' '.join(f'(:`{i}` (if On {DOES[a["id"]][0]} (else {DOES[a["id"]][1] or "_"})))' if a['id'] in DOES else f'(:`{i}` _)' for i, a in enumerate(optlist.A)) + ' (:`Default` _)))')
+b.write('''(fn `ToneLamps`
+  (params (White :type Boolean))
+  ; an ordinary bulb or a white LED
+  (`LightComponent.SetLightColor` (links (`self.HeadL`) (`self.HeadR`)) (`KismetMathLibrary.SelectColor` (struct :`R` 0.82 :`G` 0.92 :`B` 1.0 :`A` 1.0) (struct :`R` 1.0 :`G` 0.759 :`B` 0.479 :`A` 1.0) White) false)
+  (`MaterialInstanceDynamic.SetVectorParameterValue` (links (`self.HaloHeadLMid`) (`self.HaloHeadRMid`)) "Color" (`KismetMathLibrary.SelectColor` (struct :`R` 0.80 :`G` 0.92 :`B` 1.0 :`A` 1.0) (struct :`R` 1.0 :`G` 0.80 :`B` 0.52 :`A` 1.0) White)))''')
+b.finish(Beam=1, LampScale=1.0)
 

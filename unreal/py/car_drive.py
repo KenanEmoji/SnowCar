@@ -2,7 +2,7 @@
 Run after car_sound.py (it needs FeelGround) and before car_logic.py, which calls Handling every frame. The numbers are editable on BP_Niva."""
 from bp import *
 b = Bp('BP_Niva'); mv = '(`self.Chaos Wheeled Vehicle Movement Component`)'
-b.var('Boolean', 'Grounded', 'Held', 'Rest', 'Honest'); b.var('Float', 'GroundDamping', 'AirDamping', 'TurnForce', 'TurnGrip', 'SnowDrag', 'StopTime', 'RearSlide', 'DriftSlide', 'FrontGrip'); b.fn('Handling', 'FeelSnow', 'Motor', 'Digging')
+b.var('Boolean', 'Grounded', 'Held', 'Rest', 'Honest', 'NoHole'); b.var('Float', 'GroundDamping', 'AirDamping', 'TurnForce', 'TurnGrip', 'SnowDrag', 'StopTime', 'RearSlide', 'DriftSlide', 'FrontGrip'); b.fn('Handling', 'FeelSnow', 'Motor', 'Digging')
 b.var('Float', 'Deep', 'Packed', 'Glazed', 'Spin', 'SpinTurn', 'Dig', 'DigWas', 'DigMost', 'DigWay', 'SpinTime', 'StandTime', 'WheelNow', 'EnginePower', 'Fallen', 'StuckTime'); b.var('Vector Structure', 'DigAt'); b.var('Array of Float', 'WheelPack')
 air = ' '.join(f'(`ChaosVehicleWheel.IsInAir` (`KismetArrayLibrary.Array_Get` (`ChaosWheeledVehicleMovementComponent.Wheels` {mv}) {i}))' for i in range(4))
 clamp = lambda v, lo, hi: f'(`KismetMathLibrary.FClamp` {v} {lo} {hi})'; sf = lambda a, c, k: f'(`KismetMathLibrary.SelectFloat` {a} {c} {k})'; ab = lambda v: f'(`KismetMathLibrary.Abs` {v})'
@@ -48,7 +48,7 @@ b.write(f'''
   ; spinning on the spot in loose snow digs a hole of up to 13 cm under the wheels, and it pulls the car back to its middle. Every change between forward and back packs its walls and makes it flatter, so after some turns the car drives out
   (bind _along (* 0.01 (`KismetMathLibrary.Dot_VectorVector` (- (`self.K2_GetActorLocation`) (`self.DigAt`)) (`self.GetActorForwardVector`)))) (bind _away {ab('_along')})
   (bind _v (* 0.01 (`KismetMathLibrary.VSize` (`self.GetVelocity`))))
-  (if (and (`self.Grounded`) (> (`self.Deep`) 0.04) (> (`self.Spin`) 0.08) (< _v 0.5)) (set `self.SpinTime` (+ (`self.SpinTime`) Dt)) (else (set `self.SpinTime` 0.0)))
+  (if (and (`self.Grounded`) (not (`self.NoHole`)) (> (`self.Deep`) 0.04) (> (`self.Spin`) 0.08) (< _v 0.5)) (set `self.SpinTime` (+ (`self.SpinTime`) Dt)) (else (set `self.SpinTime` 0.0)))
   ; a car that is only slow to start does not dig: it takes more than half a second on the spot
   (if (or (> (`self.SpinTime`) 0.6) (and (> (`self.SpinTime`) 0.0) (> (`self.Dig`) 0.03)))
     ; while it gets deeper the hole stays under the car, even if the car creeps
@@ -124,3 +124,7 @@ b.write(f'''
   (`ChaosVehicleMovementComponent.SetParked` {mv} (`self.Held`)))
 ''')
 b.finish(GroundDamping=0.4, AirDamping=1.6, EnginePower=150.0, DigMost=1.0, WheelNow=38.5, TurnForce=6.0, TurnGrip=11.5, SnowDrag=0.05, RearSlide=3.3, DriftSlide=2.0, FrontGrip=3.25)
+# the controller moves the pedals and the wheel at the speeds of the settings, so the engine's own delays are switched off
+niva = EAL.load_asset(f'{ROOT}/Blueprints/BP_Niva'); m = unreal.get_default_object(unreal.load_object(None, f'{ROOT}/Blueprints/BP_Niva.BP_Niva_C')).get_component_by_class(unreal.ChaosWheeledVehicleMovementComponent)
+for n in ('throttle_input_rate', 'brake_input_rate', 'steering_input_rate'): r = m.get_editor_property(n); r.import_text('(RiseRate=1000.0,FallRate=1000.0,InputCurveFunction=LinearFunction)'); m.set_editor_property(n, r)
+EAL.save_loaded_asset(niva, False); print('steering', m.get_editor_property('steering_input_rate').export_text()[:80])

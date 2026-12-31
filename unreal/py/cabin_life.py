@@ -23,13 +23,28 @@ P.add('RoofLens', unreal.StaticMeshComponent, static_mesh=EAL.load_asset('/Engin
 P.save()
 # ---- what they do
 b = Bp('BP_Niva'); b.var(f'{DRIVER} Object Reference', 'Driver'); b.var(f'{CARD} Object Reference', 'Card')
-b.var('Boolean', 'MapOn', 'Inside', 'HandOn', 'WantLeft', 'WantRight', 'Hazard', 'SeatWas', 'HandKey', 'HandLatch', 'AirUp', 'RoofOn', 'AskMap', 'KeysJK'); b.var('Integer', 'WipeMode', 'Station', 'LastStation', 'Heard', 'Fan'); b.var('Integer', 'MirrorMode', 'CamIndex', 'MirrorTurn', 'Signal', 'Beam'); b.var('Vector Structure', 'SpeedWas', 'Accel')
+b.var('Boolean', 'MapOn', 'Inside', 'HandOn', 'WantLeft', 'WantRight', 'Hazard', 'SeatWas', 'HandKey', 'HandLatch', 'AirUp', 'RoofOn', 'AskMap', 'BeltBell', 'English'); b.var('Integer', 'WipeMode', 'Station', 'LastStation', 'Heard', 'Fan'); b.var('Integer', 'MirrorMode', 'CamIndex', 'MirrorTurn', 'Signal', 'Beam'); b.var('Vector Structure', 'SpeedWas', 'Accel')
 b.var('Float', 'Km', 'Volume', 'Level', 'SwingX', 'SwingY', 'SwingVX', 'SwingVY', 'SlideX', 'SlideY', 'SlideVX', 'SlideVY', 'WipePhase', 'WinLeft', 'FrostNow', 'CarSnow', 'ChimeAge', 'ChimeWait', 'GoalL', 'GoalR', 'LatchTime', 'WipeDry', 'TurnFan', 'TurnAir', 'TurnRadio', 'TurnLight', 'Music')
 b.var('String', 'Name'); b.fn('StartDriver', 'AskPress', 'Pressed', 'Released', 'NameOf', 'MoveKnobs', 'MoveItems', 'MoveFaces', 'MoveMirrors', 'MoveDriver')
 D_ = '(`self.Driver`)'; tell = lambda n, v: f'(set `{DRIVER}.{n}` {D_} {v})'
+own = lambda n: snd(n).replace('`self.Level`', '`self.LevelS`') # buttons and signals have their own slider
 hidden = lambda i: [f'(`self.{n}`)' for n in ('Glass', 'Film', 'MirrorPods', 'MirrorStalk', 'Mirror0', 'Mirror1', 'Mirror2', 'ItemPhone', 'Charm', 'Wiper0', 'Wiper1') + (('DoorGlassL', 'DoorGlassR') if i else ())] + [f'(`{DRIVER}.{n}` {D_})' for n in ('HandL', 'HandR', 'ArmL', 'ArmR', 'DriverBody', 'DriverLeg', 'Belt', 'Tongue', 'Strap', 'Strap2')]
 chain = ' '.join(f'(`SceneCaptureComponent.HideComponent` (`self.MirrorCam{i}`) {n})' for i in range(3) for n in hidden(i))
 d = C['nodes']['ItemPapers']; sheet = pos(d['p']).to_tuple(); sheetr = rot(d['q']).rotator(); ph = C['nodes']['ItemPhone']; phr = rot(ph['q']).rotator()
+NAMES = '''(switch `int` (+ 4 Do) (:`4` (set `self.Name` (select `bool` (`self.Hazard`) :`true` "Qəza işığını söndür" :`false` "Qəza işığı")))
+    (:`5` (set `self.Name` (select `bool` (`self.WantLeft`) :`true` "Sol şüşəni bağla" :`false` "Sol şüşəni aç"))) (:`6` (set `self.Name` (select `bool` (`self.WantRight`) :`true` "Sağ şüşəni bağla" :`false` "Sağ şüşəni aç")))
+    (:`7` (set `self.Name` (select `int` (`self.Beam`) :`0` "Faraları yandır" :`1` "Uzaq işıq" :`2` "Faraları söndür"))) (:`8` (set `self.Name` (select `int` (+ 1 (`self.Signal`)) :`0` "Sağa dönmə işığı" :`1` "Sola dönmə işığı" :`2` "Dönmə işığını söndür")))
+    (:`9` (set `self.Name` (select `int` (`self.WipeMode`) :`0` "Silənlər: avtomat" :`1` "Silənlər: işləyir" :`2` "Silənlər: sönülü"))) (:`10` (set `self.Name` (select `bool` (> (`self.Station`) 0) :`true` "Radionu söndür" :`false` "Radionu aç")))
+    (:`11` (set `self.Name` (select `bool` (> (`self.Station`) 0) :`true` "Başqa kanal" :`false` "Radio sönülüdür"))) (:`12` (set `self.Name` (select `int` (`self.Fan`) :`0` "Qızdırıcı: sönülü" :`1` "Qızdırıcı: 1" :`2` "Qızdırıcı: 2" :`3` "Qızdırıcı: 3" :`4` "Qızdırıcı: 4")))
+    (:`13` (set `self.Name` (select `bool` (`self.AirUp`) :`true` "İsti hava: şüşəyə" :`false` "İsti hava: ayağa"))) (:`14` (set `self.Name` (select `bool` (`self.RoofOn`) :`true` "Salon işığını söndür" :`false` "Salon işığı"))) (:`15` (set `self.Name` "Xəritəni aç"))
+    (:`3` (set `self.Name` "")) (:`2` (set `self.Name` "Kəməri tax")) (:`1` (set `self.Name` "Kəməri aç")) (:`0` (set `self.Name` (select `bool` (`self.HandLatch`) :`true` "Dayanacaq əyləcini burax" :`false` "Dayanacaq əyləcini çək"))) (:`Default` (set `self.Name` "")))'''
+EN = {'Qəza işığını söndür': 'Hazard lights off', 'Qəza işığı': 'Hazard lights', 'Sol şüşəni bağla': 'Close the left window', 'Sol şüşəni aç': 'Open the left window', 'Sağ şüşəni bağla': 'Close the right window', 'Sağ şüşəni aç': 'Open the right window', 'Faraları yandır': 'Headlamps on', 'Uzaq işıq': 'High beam', 'Faraları söndür': 'Headlamps off', 'Sağa dönmə işığı': 'Indicate right', 'Sola dönmə işığı': 'Indicate left', 'Dönmə işığını söndür': 'Indicator off',
+  'Silənlər: avtomat': 'Wipers: automatic', 'Silənlər: işləyir': 'Wipers: on', 'Silənlər: sönülü': 'Wipers: off', 'Radionu söndür': 'Radio off', 'Radionu aç': 'Radio on', 'Başqa kanal': 'Next station', 'Radio sönülüdür': 'The radio is off', 'Qızdırıcı: sönülü': 'Heater: off', **{f'Qızdırıcı: {i}': f'Heater: {i}' for i in range(1, 5)}, 'İsti hava: şüşəyə': 'Warm air: to the glass', 'İsti hava: ayağa': 'Warm air: to the feet', 'Salon işığını söndür': 'Cabin lamp off', 'Salon işığı': 'Cabin lamp', 'Xəritəni aç': 'Open the map', 'Kəməri tax': 'Fasten the belt', 'Kəməri aç': 'Unfasten the belt', 'Dayanacaq əyləcini burax': 'Release the handbrake', 'Dayanacaq əyləcini çək': 'Pull the handbrake'}
+def english(t):
+    for az, en in EN.items(): t = t.replace(f'"{az}"', f'"{en}"')
+    left = [c for c in t if ord(c) > 127]
+    if left: raise RuntimeError(f'not translated: {"".join(left)[:60]}')
+    return t
 b.write(f'''
 (fn `StartDriver`
   (set `self.Km` 24680.4)
@@ -41,19 +56,19 @@ b.write(f'''
 (fn `Pressed`
   (params (Which :type Integer))
   ; what the buttons of the Niva's card do, in the card's order. 100: the handbrake was clicked and stays as it is now
-  (if (== Which 100) (set `self.HandLatch` (not (`self.HandLatch`))) (set `self.LatchTime` 0.0) {snd("S_Gear")}
-  (else (switch `int` Which (:`0` (set `self.Hazard` (not (`self.Hazard`))) {snd("S_Hazard")})
-    (:`1` (set `self.WantLeft` (not (`self.WantLeft`))) (set `self.GoalL` {sf('1.0', '0.0', '(`self.WantLeft`)')}) {snd("S_WindowKey")})
-    (:`2` (set `self.WantRight` (not (`self.WantRight`))) (set `self.GoalR` {sf('1.0', '0.0', '(`self.WantRight`)')}) {snd("S_WindowKey")})
-    (:`3` (set `self.Beam` (select `int` (`self.Beam`) :`0` 1 :`1` 2 :`2` 0)) {snd("S_Switch")})
-    (:`4` (set `self.BlinkTime` 0.0) (set `self.Armed` 0.0) (set `self.Signal` (select `int` (+ 1 (`self.Signal`)) :`0` 1 :`1` -1 :`2` 0)) {snd("S_Switch")})
-    (:`5` (set `self.WipeMode` (mod (+ 1 (`self.WipeMode`)) 3)) {snd("S_Switch")})
-    (:`6` (if (> (`self.Station`) 0) (set `self.LastStation` (`self.Station`)) (set `self.Station` 0) (else (set `self.Station` (`KismetMathLibrary.Max` 1 (`self.LastStation`))))) {snd("S_RelayOn")})
-    (:`7` (if (> (`self.Station`) 0) (set `self.Station` (+ 1 (mod (`self.Station`) 3)))) {snd("S_RelayOff")})
-    (:`8` (set `self.Fan` (mod (+ 1 (`self.Fan`)) 5)) {snd("S_Switch")})
-    (:`9` (set `self.AirUp` (not (`self.AirUp`))) {snd("S_Switch")})
-    (:`10` (set `self.RoofOn` (not (`self.RoofOn`))) (`SceneComponent.SetVisibility` (links (`self.RoofLight`) (`self.RoofLens`)) (`self.RoofOn`) false) {snd("S_Switch")})
-    (:`11` (set `self.AskMap` true) {snd("S_RelayOff")})))))
+  (if (== Which 100) (set `self.HandLatch` (not (`self.HandLatch`))) (set `self.LatchTime` 0.0) {own("S_Gear")}
+  (else (switch `int` Which (:`0` (set `self.Hazard` (not (`self.Hazard`))) {own("S_Hazard")})
+    (:`1` (set `self.WantLeft` (not (`self.WantLeft`))) (set `self.GoalL` {sf('1.0', '0.0', '(`self.WantLeft`)')}) {own("S_WindowKey")})
+    (:`2` (set `self.WantRight` (not (`self.WantRight`))) (set `self.GoalR` {sf('1.0', '0.0', '(`self.WantRight`)')}) {own("S_WindowKey")})
+    (:`3` (set `self.Beam` (select `int` (`self.Beam`) :`0` 1 :`1` 2 :`2` 0)) {own("S_Switch")})
+    (:`4` (set `self.BlinkTime` 0.0) (set `self.Armed` 0.0) (set `self.Signal` (select `int` (+ 1 (`self.Signal`)) :`0` 1 :`1` -1 :`2` 0)) {own("S_Switch")})
+    (:`5` (set `self.WipeMode` (mod (+ 1 (`self.WipeMode`)) 3)) {own("S_Switch")})
+    (:`6` (if (> (`self.Station`) 0) (set `self.LastStation` (`self.Station`)) (set `self.Station` 0) (else (set `self.Station` (`KismetMathLibrary.Max` 1 (`self.LastStation`))))) {own("S_RelayOn")})
+    (:`7` (if (> (`self.Station`) 0) (set `self.Station` (+ 1 (mod (`self.Station`) 3)))) {own("S_RelayOff")})
+    (:`8` (set `self.Fan` (mod (+ 1 (`self.Fan`)) 5)) {own("S_Switch")})
+    (:`9` (set `self.AirUp` (not (`self.AirUp`))) {own("S_Switch")})
+    (:`10` (set `self.RoofOn` (not (`self.RoofOn`))) (`SceneComponent.SetVisibility` (links (`self.RoofLight`) (`self.RoofLens`)) (`self.RoofOn`) false) {own("S_Switch")})
+    (:`11` (set `self.AskMap` true) {own("S_RelayOff")})))))
 (fn `Released`
   (params (Which :type Integer))
   ; a window button that was held down: the glass stops where it is
@@ -61,14 +76,8 @@ b.write(f'''
 (fn `NameOf`
   (params (Do :type Integer))
   (returns (Out :type String))
-  ; the words beside the dot. The font has no capital of the letter that opens the word for hand, so no line starts with it
-  (switch `int` (+ 4 Do) (:`4` (set `self.Name` (select `bool` (`self.Hazard`) :`true` "Qəza işığını söndür" :`false` "Qəza işığı")))
-    (:`5` (set `self.Name` (select `bool` (`self.WantLeft`) :`true` "Sol şüşəni bağla" :`false` "Sol şüşəni aç"))) (:`6` (set `self.Name` (select `bool` (`self.WantRight`) :`true` "Sağ şüşəni bağla" :`false` "Sağ şüşəni aç")))
-    (:`7` (set `self.Name` (select `int` (`self.Beam`) :`0` "Faraları yandır" :`1` "Uzaq işıq" :`2` "Faraları söndür"))) (:`8` (set `self.Name` (select `int` (+ 1 (`self.Signal`)) :`0` "Sağa dönmə işığı" :`1` "Sola dönmə işığı" :`2` "Dönmə işığını söndür")))
-    (:`9` (set `self.Name` (select `int` (`self.WipeMode`) :`0` "Silənlər: avtomat" :`1` "Silənlər: işləyir" :`2` "Silənlər: sönülü"))) (:`10` (set `self.Name` (select `bool` (> (`self.Station`) 0) :`true` "Radionu söndür" :`false` "Radionu aç")))
-    (:`11` (set `self.Name` (select `bool` (> (`self.Station`) 0) :`true` "Başqa kanal" :`false` "Radio sönülüdür"))) (:`12` (set `self.Name` (select `int` (`self.Fan`) :`0` "Qızdırıcı: sönülü" :`1` "Qızdırıcı: 1" :`2` "Qızdırıcı: 2" :`3` "Qızdırıcı: 3" :`4` "Qızdırıcı: 4")))
-    (:`13` (set `self.Name` (select `bool` (`self.AirUp`) :`true` "İsti hava: şüşəyə" :`false` "İsti hava: ayağa"))) (:`14` (set `self.Name` (select `bool` (`self.RoofOn`) :`true` "Salon işığını söndür" :`false` "Salon işığı"))) (:`15` (set `self.Name` "Xəritəni aç"))
-    (:`3` (set `self.Name` "")) (:`2` (set `self.Name` "Kəməri tax")) (:`1` (set `self.Name` "Kəməri aç")) (:`0` (set `self.Name` (select `bool` (`self.HandLatch`) :`true` "Dayanacaq əyləcini burax" :`false` "Dayanacaq əyləcini çək"))) (:`Default` (set `self.Name` "")))
+  ; the words beside the dot
+  (if (`self.English`) {english(NAMES)} (else {NAMES}))
   (return (`self.Name`)))
 (fn `MoveKnobs`
   (params (Dt :type Float))
@@ -76,8 +85,8 @@ b.write(f'''
   {' '.join(f'(set `self.Turn{n}` (`KismetMathLibrary.FInterpTo` (`self.Turn{n}`) {v} Dt 13.0)) (`SceneComponent.K2_SetRelativeRotation` (`self.Knob{n}`) {rotm(f"(`self.Turn{n}`)", "0.0", "0.0")} false false)' for n, v in (('Fan', '(* 38.96 (- ' + I('(`self.Fan`)') + ' 2.0))'), ('Air', sf('60.5', '-52.9', '(`self.AirUp`)')), ('Radio', sf('25.0', '-55.0', '(> (`self.Station`) 0)')), ('Light', '(* 35.0 ' + I('(`self.Beam`)') + ')')))}
   ; the fan, and the radio: from outside only what comes through the glass
   (bind _open (`KismetMathLibrary.FMax` (`self.WinLeft`) (`self.WinRight`))) (bind _near {sf('1.0', '(+ 0.10 (* 0.45 _open))', '(`self.Inside`)')})
-  (`AudioComponent.SetVolumeMultiplier` (`self.FanSound`) (* 0.16 (`self.Level`) _near {I('(`self.Fan`)')})) (`AudioComponent.SetPitchMultiplier` (`self.FanSound`) (+ 0.70 (* 0.13 {I('(`self.Fan`)')})))
-  (set `self.Music` (`KismetMathLibrary.FInterpTo` (`self.Music`) (* _near {sf('0.55', '0.0', '(> (`self.Station`) 0)')}) Dt 9.0)) (`AudioComponent.SetVolumeMultiplier` (`self.RadioSound`) (* (`self.Level`) (`self.Music`))) (`AudioComponent.SetLowPassFilterFrequency` (`self.RadioSound`) {sf('18000.0', '(+ 700.0 (* 5000.0 _open))', '(`self.Inside`)')})
+  (`AudioComponent.SetVolumeMultiplier` (`self.FanSound`) (* 0.16 (`self.Level`) (`self.VolW`) _near {I('(`self.Fan`)')})) (`AudioComponent.SetPitchMultiplier` (`self.FanSound`) (+ 0.70 (* 0.13 {I('(`self.Fan`)')})))
+  (set `self.Music` (`KismetMathLibrary.FInterpTo` (`self.Music`) (* _near {sf('0.55', '0.0', '(> (`self.Station`) 0)')}) Dt 9.0)) (`AudioComponent.SetVolumeMultiplier` (`self.RadioSound`) (* (`self.Level`) (`self.VolR`) (`self.Music`))) (`AudioComponent.SetLowPassFilterFrequency` (`self.RadioSound`) {sf('18000.0', '(+ 700.0 (* 5000.0 _open))', '(`self.Inside`)')})
   (if (and (> (`self.Station`) 0) (!= (`self.Station`) (`self.Heard`))) (set `self.Heard` (`self.Station`)) (`AudioComponent.SetSound` (`self.RadioSound`) (select `int` (- (`self.Station`) 1) :`0` "{ROOT}/Sounds/S_Radio0.S_Radio0" :`1` "{ROOT}/Sounds/S_Radio1.S_Radio1" :`2` "{ROOT}/Sounds/S_Radio2.S_Radio2" :!type `SoundBase Object Reference`)) (`AudioComponent.Play` (`self.RadioSound`) (* 7.0 {I('(`self.Station`)')}))))
 (fn `AskPress`
   (params (Which :type Integer))
@@ -114,24 +123,24 @@ b.write(f'''
   (set `self.FrostNow` (`KismetMathLibrary.FInterpTo` (`self.FrostNow`) _ice Dt {sf("0.10", "(+ 0.03 (* 0.12 _warm))", "(> _ice (`self.FrostNow`))")})) (bind _speed (* 0.01 (`KismetMathLibrary.VSize` (`self.GetVelocity`))))
   ; a storm covers the car in half a minute. It stays there while the car stands and flies off from 30 km/h on
   (set `self.CarSnow` {clamp('(+ (`self.CarSnow`) (* Dt (- (* 0.034 _storm) (* (`self.CarSnow`) (+ 0.0015 (* 0.011 (`KismetMathLibrary.FMax` 0.0 (- _speed 8.0))))))))', '0.0', '1.0')})
-  (`KismetMaterialLibrary.SetVectorParameterValue` {MPC} "Frost" (`KismetMathLibrary.MakeColor` (`self.FrostNow`) (`self.CarSnow`) {sf('0.0', sf('1.0', '0.0', '(or (>= (`self.ChimeAge`) 14.0) (<= (`self.ChimeAge`) 0.0) (> (`self.ChimeWait`) 0.45))'), f'(`{DRIVER}.Belted` {D_})')} {I('(`self.Station`)')}))
+  (`KismetMaterialLibrary.SetVectorParameterValue` {MPC} "Frost" (`KismetMathLibrary.MakeColor` (`self.FrostNow`) (`self.CarSnow`) {sf('0.0', sf('1.0', '0.0', '(or (>= (`self.ChimeAge`) 14.0) (<= (`self.ChimeAge`) 0.0) (> (`self.ChimeWait`) 0.45))'), f'(or (`{DRIVER}.Belted` {D_}) (not (`self.BeltBell`)))')} {I('(`self.Station`)')}))
   ; driving without the belt: a red lamp, and for fourteen seconds a bell with it
-  (if (`{DRIVER}.Belted` {D_}) (set `self.ChimeAge` 0.0) (set `self.ChimeWait` 0.0)
+  (if (or (`{DRIVER}.Belted` {D_}) (not (`self.BeltBell`))) (set `self.ChimeAge` 0.0) (set `self.ChimeWait` 0.0)
     (elif (and (> _speed 2.5) (< (`self.ChimeAge`) 14.0)) (set `self.ChimeAge` (+ (`self.ChimeAge`) Dt)) (set `self.ChimeWait` (- (`self.ChimeWait`) Dt))
-      (if (<= (`self.ChimeWait`) 0.0) (set `self.ChimeWait` 0.95) (if (`self.Inside`) {snd("S_Chime")})))))
+      (if (<= (`self.ChimeWait`) 0.0) (set `self.ChimeWait` 0.95) (if (`self.Inside`) {own("S_Chime")})))))
 (fn `MoveMirrors`
   ; a picture every other frame: the inside mirror and the door mirror take turns, and only what the driver can see is drawn
   (set `self.MirrorTurn` (mod (+ 1 (`self.MirrorTurn`)) 4)) (bind _see (`SceneComponent.GetForwardVector` (`self.CabinCamera`))) (bind _eye (`SceneComponent.K2_GetComponentLocation` (`self.CabinCamera`))) (bind _on (and (`self.Inside`) (not (`self.MapOn`)) (< (`self.MirrorMode`) 2)))
-''' + ''.join(f'''  (set `SceneCaptureComponent.bCaptureEveryFrame` (`self.MirrorCam{i}`) (and _on (== (`self.MirrorTurn`) {0 if i == 0 else 2}) (> (`KismetMathLibrary.Dot_VectorVector` _see (`KismetMathLibrary.Normal` (- (`SceneComponent.K2_GetComponentLocation` (`self.Mirror{i}`)) _eye) 0.0001)) 0.60)))\n''' for i in range(3)) + f'''  ; from the seat the snow at the wheels is out of sight: it can be cut into larger pieces
+''' + ''.join(f'''  (set `SceneCaptureComponent.bCaptureEveryFrame` (`self.MirrorCam{i}`) (and _on {'(== (`self.MirrorMode`) 0)' if i else ''} (== (`self.MirrorTurn`) {0 if i == 0 else 2}) (> (`KismetMathLibrary.Dot_VectorVector` _see (`KismetMathLibrary.Normal` (- (`SceneComponent.K2_GetComponentLocation` (`self.Mirror{i}`)) _eye) 0.0001)) 0.60)))\n''' for i in range(3)) + f'''  ; from the seat the snow at the wheels is out of sight: it can be cut into larger pieces
   (if (!= _on (`self.SeatWas`)) (set `self.SeatWas` _on) (`KismetSystemLibrary.ExecuteConsoleCommand` (select `bool` _on :`true` "r.Nanite.DicingRate 4" :`false` "r.Nanite.DicingRate 2") null)))
 (fn `MoveDriver`
   (params (Dt :type Float))
   (bind _here (or (`self.Inside`) (and (`self.MapOn`) (== (`self.CamIndex`) 2))))
   (set `self.LatchTime` (+ (`self.LatchTime`) Dt)) (set `self.HandOn` (or (`self.HandKey`) (`self.HandLatch`)))
   (`self.MoveFaces` Dt) (`self.MoveMirrors`)
-  {tell('Here', '_here')} {tell('Inside', '(`self.Inside`)')} {tell('MapOn', '(`self.MapOn`)')} {tell('HandOn', '(or (`self.HandKey`) (< (`self.LatchTime`) 0.65))')} {tell('Level', '(`self.Level`)')} {tell('Snowing', f'(* (`KismetMaterialLibrary.GetScalarParameterValue` {MPC} "Storm") (`self.WinLeft`))')} (`{DRIVER}.Move` {D_} Dt)
+  {tell('Here', '_here')} {tell('Inside', '(`self.Inside`)')} {tell('MapOn', '(`self.MapOn`)')} {tell('HandOn', '(or (`self.HandKey`) (< (`self.LatchTime`) 0.65))')} {tell('Level', '(`self.LevelS`)')} {tell('Snowing', f'(* (`KismetMaterialLibrary.GetScalarParameterValue` {MPC} "Storm") (`self.WinLeft`))')} (`{DRIVER}.Move` {D_} Dt)
   (if (>= (`{DRIVER}.Done` {D_}) 0) (`self.Pressed` (`{DRIVER}.Done` {D_})) {tell('Done', '-1')})
   (if (>= (`{DRIVER}.Let` {D_}) 0) (`self.Released` (`{DRIVER}.Let` {D_})) {tell('Let', '-1')})
   (if _here (`self.MoveItems` Dt) (`self.MoveKnobs` Dt) (else (if (or (> (`self.Fan`) 0) (> (`self.Music`) 0.001) (> (`self.Station`) 0)) (`self.MoveKnobs` Dt)))))
 ''')
-b.finish(Card=EAL.load_asset(f'{ROOT}/Cards/DA_Niva'), KeysJK=True, LatchTime=9.0, LastStation=1)
+b.finish(Card=EAL.load_asset(f'{ROOT}/Cards/DA_Niva'), BeltBell=True, LatchTime=9.0, LastStation=1)

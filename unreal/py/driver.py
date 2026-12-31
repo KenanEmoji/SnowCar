@@ -66,7 +66,7 @@ if 'logic' in STEPS:
     b.var('Boolean', 'HasLever', 'HasBrake', 'Shifted'); b.var('Array of Boolean', 'AskedR', 'AskedL', 'ButtonKnob'); b.var('Array of Transform Structure', 'Moves'); b.var('Array of Float', 'ButtonSide', 'SpotSize'); b.var('Array of Integer', 'SpotDo'); b.var('Array of Vector Structure', 'SpotAt', 'SpotHalf')
     # Spot: what the eyes rest on, -1 nothing. Let: the button that was held down and has just been let go, the car sets it back to -1
     b.var('Integer', 'Spot', 'Seen', 'Let', 'HoldJob', 'PressJobR', 'PressJobL', 'LookTurn'); b.var('Boolean', 'Holding', 'FiredR', 'FiredL'); b.var('Float', 'PressTimeR', 'PressTimeL', 'HeldTime', 'Near'); b.var('Array of Name', 'BoneNames'); b.var('Integer', 'LeverGear', 'LeverFrom', 'WantGear'); b.var('Transform Structure', 'Aim', 'Finger'); b.var('MaterialInstanceDynamic Object Reference', 'GloveL', 'GloveR')
-    b.var('Float', 'SteerNow', 'SteerSoft', 'WheelTurn', 'Steady', 'Linger', 'LastShift', 'SinceShift', 'Home', 'LeverP', 'LeverWait', 'LegSide', 'LegPush', 'GloveSnow', 'GloveWet', 'LookYaw', 'LookPitch', 'LookIdle', 'Glance')
+    b.var('Float', 'SteerNow', 'SteerSoft', 'WheelTurn', 'Steady', 'Linger', 'LastShift', 'SinceShift', 'Home', 'LeverP', 'LeverWait', 'LegSide', 'LegPush', 'GloveSnow', 'GloveWet', 'LookYaw', 'LookPitch', 'LookIdle', 'Glance', 'MouseSpeed', 'MouseWay', 'StickX', 'StickY', 'SeatUp')
     # belt: 0 nothing, 1 the hand goes to the tongue or the buckle, 2 it pulls the strap across, 3 a moment of rest. Head: how strongly it moves up and down, sideways, leans and feels a hit
     b.var('Boolean', 'HasBelt', 'Belted', 'BeltAsked', 'TongueHeld', 'HeadOn'); b.var('Integer', 'BeltStep', 'BeltAt'); b.var('Float', 'BeltTime', 'BeltFly', 'HeadUp', 'HeadSide', 'HeadLean', 'HeadHit', 'Gaze', 'BeltYaw', 'BeltPitch'); b.var('Vector Structure', 'Ring', 'Hang', 'Buckle', 'Floor', 'TongueAt', 'HeadAt', 'HeadSpeed', 'Felt', 'SeatSpeed'); b.var('Array of Transform Structure', 'BeltHands')
     for s in 'LR': b.var('Float', f'Th{s}', f'Go{s}', f'Time{s}', f'Loose{s}', f'Flex{s}', f'Place{s}'); b.var('Integer', f'Job{s}'); b.var('Transform Structure', f'From{s}', f'Now{s}')
@@ -358,8 +358,8 @@ if 'logic' in STEPS:
   (params (Dt :type Float))
   ; the mouse turns the head. While driving it comes back to the road by itself
   (bind _pc (`GameplayStatics.GetPlayerController` 0)) (bind (_mx _my) (`PlayerController.GetInputMouseDelta` _pc))
-  (if (or (> (+ {ab("_mx")} {ab("_my")}) 0.02) (and (>= (`self.Spot`) 0) (< (`self.LookIdle`) 1.2) (`self.Holding`))) (set `self.LookIdle` 0.0) (else (set `self.LookIdle` (+ Dt (`self.LookIdle`)))))
-  (set `self.LookYaw` {clamp("(+ (`self.LookYaw`) (* 2.0 _mx))", "-128.0", "128.0")}) (set `self.LookPitch` {clamp("(+ (`self.LookPitch`) (* 1.8 _my))", "-62.0", "38.0")})
+  (if (or (> (+ {ab("_mx")} {ab("_my")} {ab("(`self.StickX`)")} {ab("(`self.StickY`)")}) 0.02) (and (>= (`self.Spot`) 0) (< (`self.LookIdle`) 1.2) (`self.Holding`))) (set `self.LookIdle` 0.0) (else (set `self.LookIdle` (+ Dt (`self.LookIdle`)))))
+  (set `self.LookYaw` {clamp("(+ (`self.LookYaw`) (* 2.0 (`self.MouseSpeed`) _mx) (* 130.0 Dt (`self.StickX`)))", "-128.0", "128.0")}) (set `self.LookPitch` {clamp("(+ (`self.LookPitch`) (* 1.8 (`self.MouseSpeed`) (`self.MouseWay`) _my) (* 90.0 Dt (`self.StickY`)))", "-62.0", "38.0")})
   (if (and (> (`self.LookIdle`) {sf('3.0', '1.3', '(>= (`self.Spot`) 0)')}) (> (`KismetMathLibrary.VSize` (`Actor.GetVelocity` (`self.Car`))) 250.0)) (set `self.LookYaw` (`KismetMathLibrary.FInterpTo` (`self.LookYaw`) 0.0 Dt 3.2)) (set `self.LookPitch` (`KismetMathLibrary.FInterpTo` (`self.LookPitch`) 0.0 Dt 3.2)))
   ; the eyes follow the hand down to the lever for a moment
   (set `self.Glance` (`KismetMathLibrary.FInterpTo` (`self.Glance`) {sf("1.0", "0.0", "(== (`self.JobR`) 1)")} Dt 5.0))
@@ -370,7 +370,7 @@ if 'logic' in STEPS:
   (bind (_hx _hy _hz) (`KismetMathLibrary.BreakVector` (`self.HeadAt`))) (bind _time (`GameplayStatics.GetTimeSeconds`))
   ; the engine is felt too: a fraction of a millimetre
   (bind _hum (* (`self.HeadUp`) {sf('0.012', '0.006', '(< (`KismetMathLibrary.VSize` (`self.SeatSpeed`)) 1.0)')}))
-  (`SceneComponent.K2_SetRelativeLocationAndRotation` (`self.Eye`) (+ (`self.EyeAt`) (`self.HeadAt`) {vec('(* 5.0 _far)', '(+ (* 9.0 _turn) (* _hum (`KismetMathLibrary.Sin` (* 71.0 _time))))', '(* _hum (`KismetMathLibrary.Sin` (* 88.0 _time)))')})
+  (`SceneComponent.K2_SetRelativeLocationAndRotation` (`self.Eye`) (+ (`self.EyeAt`) (`self.HeadAt`) {vec('(* 5.0 _far)', '(+ (* 9.0 _turn) (* _hum (`KismetMathLibrary.Sin` (* 71.0 _time))))', '(+ (`self.SeatUp`) (* _hum (`KismetMathLibrary.Sin` (* 88.0 _time))))')})
     {rotm('(* 0.55 (`self.HeadLean`) _hy)', '(- (`self.LookPitch`) (+ (`self.Look`) (`self.BeltPitch`) (* 3.5 (`self.Glance`)) (* 0.42 (`self.HeadLean`) _hx)))', '(+ (`self.LookYaw`) (`self.BeltYaw`) (`self.Gaze`) (* 3.0 (`self.Flip`) (`self.Glance`)))')} false false))
 (fn `Sit`
   ; the driver takes a seat: everything about this car comes from its card. The car has already given its parts
@@ -398,4 +398,4 @@ if 'logic' in STEPS:
       (if (!= (`self.BeltStep`) 0) (if (< (`self.BeltStep`) 3) (set `self.Belted` (not (`self.Belted`)))) (set `self.BeltStep` 0) (set `self.TongueHeld` false) (set `self.BeltFly` 1.0) (set `self.JobL` 0) (set `self.GoL` 1.0))
       (`SceneComponent.SetVisibility` (links (`self.Belt`) (`self.Tongue`) (`self.Strap`) (`self.Strap2`)) false false) (set `self.LookYaw` 0.0) (set `self.LookPitch` 0.0) (set `self.Shifted` false) (set `self.Linger` 0.0))))
 ''')
-    b.finish(Done=-1, Let=-1, Spot=-1, BoneNames=T['bones'], HeadUp=1.0, HeadSide=1.0, HeadLean=1.0, HeadHit=1.0)
+    b.finish(Done=-1, Let=-1, Spot=-1, BoneNames=T['bones'], HeadUp=1.0, HeadSide=1.0, HeadLean=1.0, HeadHit=1.0, MouseSpeed=1.0, MouseWay=1.0)

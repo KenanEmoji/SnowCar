@@ -111,7 +111,7 @@ if 'meter' in STEPS:
   (params (AtX :type Float) (AtY :type Float) (AtZ :type Float) (Up :type Float))
   (`self.PutCar` (`KismetMathLibrary.MakeVector` (* 100.0 AtX) (* 100.0 AtY) (* 100.0 AtZ)) 0.0 0.0)
   (if (`KismetSystemLibrary.IsValid` (`self.Niva`)) (`Actor.K2_SetActorRotation` (`self.Niva`) {rotm('0.0', 'Up', '0.0')} true)))
-(event `Key|R` (:`Pressed` (`self.Home`)))
+(event `Key|R` (:`Pressed` _)) ; the controller calls Home
 ''')
     b.finish(auto_receive_input=unreal.AutoReceiveInput.PLAYER0)
 

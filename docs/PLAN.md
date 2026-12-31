@@ -4,7 +4,7 @@
 
 30 dekabr 2026. Unreal versiyası üçün.
 
-**Vəziyyət:** 1-ci və 2-ci mərhələ hazırdır. Qalanları plandır.
+**Vəziyyət:** 1–8-ci mərhələlər hazırdır, 9-cu (səslər) gedir.
 
 **Oyunu haradan açmalı:** `D:\SnowCarUE\OYNA.bat`. Son testi Unreal redaktorunun içində etmisən. Orada oyun ağır işləyir və Esc oyunu bağlayır.
 
@@ -351,27 +351,31 @@ FPS dəyişməyib: vadidə salon 95, boran 104, qarda sürüş 124, aşağı key
 
 Kapot kamerası (C) da düzəldi: əvvəl maşının içindən baxırdı.
 
-### Mərhələ 8. Tam ayarlar
+### Mərhələ 8. Tam ayarlar (hazırdır)
 
-**Görünüş (seçildi): 4 və 1-in birləşməsi.** Solda siyahı, sağda canlı Niva. Maşının hissəsinə basanda onun bölməsi açılır, qrafikada ağ xətt iki ayarı eyni yerdə müqayisə edir.
+![Birinci səhifə, keyfiyyət, düymələr, qrafika, lampalar, salon](plan/ayarlar.jpg)
 
-![İlk səhifə](plan/img/menu_5.jpg)
-![Qrafika](plan/img/menu_6.jpg)
-![İdarəetmə](plan/img/menu_7.jpg)
-
-Hər bölmədə "ilkin hala qaytar" olacaq.
+Seçilmiş dizayn (4 və 1-in birləşməsi) oyunun özündədir. Solda siyahı, sağda **canlı Niva**: şəkil deyil, həmin an oyundakı maşındır. Hissəsinə basanda onun bölməsi açılır, kamera ora gedir. İdarəetmədə sükan və əllər, kamerada sürücünün gözü görünür.
 
 | Bölmə | İçində |
 |---|---|
-| **Oyun** | sürət qutusu, km/s və ya mil/s, göstəricilər (tam, az, sönülü), mini xəritə, ipucu, dil |
-| **İdarəetmə** | **bütün düymələri dəyişmək**, eyni düymə iki yerdədirsə xəbərdarlıq, geympad, sükanın həssaslığı və qayıtma sürəti, siçanın həssaslığı, əyləc və qaz yumşaqlığı |
-| **Kamera** | baxış bucağı (salon və xarici ayrı), baş yellənməsi (4 hazır səviyyə və ayrı sürgülər), oturacağın hündürlüyü, kamera məsafəsi |
-| **Qrafika** | ümumi keyfiyyət, render dəqiqliyi, kölgə, işıq, güzgülər, qar, izlər, duman, ağaclar, tekstura, bulanıqlıq, parıltı, kənar hamarlığı. Hər sətirdə "FPS-ə təsiri" yazılır |
-| **Ekran** | ekran ölçüsü, tam ekran, FPS həddi, V-Sync, parlaqlıq, FPS göstəricisi |
-| **Səs** | ümumi, mühərrik, təkər, külək, siqnallar, radio, interfeys ayrı-ayrı |
-| **Maşın** | gabarit işığı, avtomatik fara, avtomatik silən, kəmər xəbərdarlığı |
+| **Oyun** | dil (Azərbaycan, ingilis), km/saat və ya mil/saat, göstəricilər (tam, az, sönülü), mini xəritə, ipucları |
+| **İdarəetmə** | 24 işin hər biri üçün klaviatura **və** geympad düyməsi, sükanın sürəti və qayıtması, pedalların sürəti, siçan, geympadın ölü zonası |
+| **Kamera** | salon və xarici baxış bucağı, kamera məsafəsi, oturacağın hündürlüyü, baş hərəkəti (4 səviyyə və 4 ayrı hissə) |
+| **Qrafika** | ümumi keyfiyyət, render dəqiqliyi, kölgə, işıq, əkslər, güzgülər, qar və izlər, ağaclar, effektlər, tekstura, kənarlar, son emal, bulanıqlıq, parıltı. Hər sətirdə neçə FPS apardığı yazılır |
+| **Sürüş və qar** | sürət qutusu, mühərrik, qarda ilişmək, sükanı tutmaq, əlcək, silənlər, kəmər xəbərdarlığı |
+| **Lampalar** | gabarit, qaranlıqda özü yanan faralar, rəngi (sarı, ağ), gücü |
+| **Ekran** | rejim, ölçü, FPS həddi, V-Sync, parlaqlıq, FPS göstəricisi |
+| **Səs** | ümumi, mühərrik, təkər və qar, külək, düymələr və siqnallar, radio, menyu |
 
-Esc menyunu açır, içəridə Esc bir addım geri qaytarır. Dəyişiklik dərhal görünür və yadda qalır.
+- **Düymə dəyişmək:** sətrə klik, yeni düymə. Eyni düymə iki işdədirsə, qırmızı olur və hansı işdə olduğu yazılır. Delete boş qoyur.
+- **Ağ xətt:** qrafikada nəyisə dəyişəndə solda əvvəlki, sağda indiki şəkil qalır, xətti siçanla sürüşdürürsən.
+- Menyu bütünlüklə siçan, klaviatura və ya geympadla işləyir. Esc bir addım geri qaytarır, R bölməni ilkin hala salır. Dəyişiklik dərhal görünür və yadda qalır.
+- Yeni ayar əlavə etmək `unreal/options.json` faylında bir sətirdir.
+
+**Yoxlanıb:** 17 addımlıq düymə testi (klaviatura və geympad) və 34 dəyişikliyin öz yerinə çatması oyunun içində ölçülür: hamısı düzgündür. Yüksək keyfiyyətdə, sürərkən: xarici kamera 109 FPS, salon 93, boran 107. Aşağı keyfiyyət sürərkən 161.
+
+"Ümumi keyfiyyət" render dəqiqliyini də dəyişir: aşağı 50 %, orta 60 %, yüksək 70 %, ultra 80 %.
 
 ### Mərhələ 9. Səslər
 

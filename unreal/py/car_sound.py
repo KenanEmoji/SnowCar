@@ -1,12 +1,13 @@
 """How the car sounds, with the numbers of src/audio.js. Run before car_logic.py, which calls it every frame."""
 from bp import *
 b = Bp('BP_Niva'); G = {k: v['gain'] for k, v in json.load(open(f'{IMPORT}/snd/sounds.json')).items()}
-b.var('Boolean', 'Grounded', 'Muted', 'Lit', 'WasLit'); b.var('Integer', 'SoundGear'); b.var('Float', 'LoadNow', 'SnowNow', 'Level', 'Ground', 'Volume', 'Slope', 'Bite', 'Hold', 'Loose', 'BrakeMost', 'Push'); b.var('Boolean', 'Icy'); b.var('Vector Structure', 'Normal'); b.fn('MoveSound', 'FeelGround')
+b.var('Boolean', 'Grounded', 'Muted', 'Lit', 'WasLit'); b.var('Integer', 'SoundGear'); b.var('Float', 'LoadNow', 'SnowNow', 'Level', 'Ground', 'Volume', 'Slope', 'Bite', 'Hold', 'Loose', 'BrakeMost', 'Push'); b.var('Boolean', 'Icy'); b.var('Float', 'VolE', 'VolT', 'VolW', 'VolS', 'VolR', 'LevelS'); b.var('Vector Structure', 'Normal'); b.fn('MoveSound', 'FeelGround')
 M = f'{ROOT}/Materials'; mv = '(`self.Chaos Wheeled Vehicle Movement Component`)'; path = lambda n: f'"{ROOT}/Sounds/{n}.{n}"'
 clamp = lambda v, lo, hi: f'(`KismetMathLibrary.FClamp` {v} {lo} {hi})'; sf = lambda a, c, k: f'(`KismetMathLibrary.SelectFloat` {a} {c} {k})'
-vol = lambda part, v, name: f'(`AudioComponent.SetVolumeMultiplier` (`self.{part}`) (* (`self.Level`) (/ {v} {G[name]:.4f})))'
+CHANNEL = dict(EngineIdle='VolE', EngineLoad='VolE', WindSound='VolW', SnowSound='VolT', SkidSound='VolT', WindowSound='VolS') # the sliders of the settings
+vol = lambda part, v, name: f'(`AudioComponent.SetVolumeMultiplier` (`self.{part}`) (* (`self.Level`) (`self.{CHANNEL[part]}`) (/ {v} {G[name]:.4f})))'
 pitch = lambda part, v: f'(`AudioComponent.SetPitchMultiplier` (`self.{part}`) {v})'
-click = lambda name, v='1.0': f'(`GameplayStatics.PlaySound2D` {path(name)} (* (`self.Level`) (/ {v} {G[name]:.4f})))'
+click = lambda name, v='1.0': f'(`GameplayStatics.PlaySound2D` {path(name)} (* (`self.LevelS`) (/ {v} {G[name]:.4f})))'
 opened = '(`KismetMathLibrary.FMax` (`self.WinLeft`) (`self.WinRight`))'
 rpm = f'(`ChaosWheeledVehicleMovementComponent.GetEngineRotationSpeed` {mv})'; gear = f'(`ChaosVehicleMovementComponent.GetCurrentGear` {mv})'
 speed = '(* 0.01 (`KismetMathLibrary.VSize` (`self.GetVelocity`)))'; mix = clamp(f'(/ (- {rpm} 1050.0) 1550.0)', '0.0', '1.0')
@@ -36,6 +37,7 @@ b.write(f'''
   (params (Dt :type Float))
   ; far up over the map the car is quiet. 0.5 as in the browser, times 2.84: a recording showed that Unreal's headroom and mono panning take 9 dB
   (set `self.Level` (* (`self.Volume`) {sf('0.0', '1.42', '(`self.Muted`)')} (- 1.0 (* 0.8 (`KismetMaterialLibrary.GetScalarParameterValue` "{M}/MPC_SnowCar.MPC_SnowCar" "Flight")))))
+  (set `self.LevelS` (* (`self.Level`) (`self.VolS`)))
   (bind _gas (`ChaosVehicleMovementComponent.GetThrottleInput` {mv}))
   (set `self.LoadNow` (`KismetMathLibrary.FInterpTo` (`self.LoadNow`) {sf('0.1', clamp('_gas', '0.0', '1.0'), f'(== {gear} 0)')} Dt 14.0))
   ; engine: the idle loop hands over to the pulling loop between 1050 and 2600 rpm
@@ -61,4 +63,4 @@ b.write(f'''
     (if (`self.Lit`) {click('S_RelayOn', sf('1.0', '0.35', '(`self.Inside`)'))} (else {click('S_RelayOff', sf('1.0', '0.35', '(`self.Inside`)'))}))
     (set `self.WasLit` (`self.Lit`))))
 ''')
-b.finish(Volume=1.0)
+b.finish(Volume=1.0, VolE=1.0, VolT=1.0, VolW=1.0, VolS=1.0, VolR=1.0)

@@ -53,11 +53,11 @@ w.place(w.add('Image', 'Dot', root, True, brush=brush_of('M_Dot', (18, 18)), vis
 x = w.place(chip('Far', '0 m', 16), (0, 0), (0, 0), pivot=(0.5, 0.5), auto=True); x.set_editor_property('visibility', COLLAPSED)
 w.place(w.add('Image', 'Arrow', root, True, brush=brush_of('M_Arrow', (84, 84)), visibility=SHOWN), (0, 0), (0, 0), (84, 84), pivot=(0.5, 0.5))
 soft = dict(visibility=SHOWN, shadow_offset=unreal.Vector2D(0, 2), shadow_color_and_opacity=col((0, 0, 0, 0.5)))
-w.place(w.text('Title', root, 'QAR VADİSİ', 44, var=True, **soft), (0, 0), (40, 44), auto=True); w.place(w.text('Sub', root, 'Hədəf qoymaq üçün xəritəyə kliklə', 18, (0.86, 0.91, 0.96, 1), 'Regular', **soft), (0, 0), (43, 102), auto=True)
+w.place(w.text('Title', root, 'QAR VADİSİ', 44, var=True, **soft), (0, 0), (40, 44), auto=True); w.place(w.text('Sub', root, '', 18, (0.86, 0.91, 0.96, 1), 'Regular', var=True, **soft), (0, 0), (43, 116), auto=True)
 def button(name, s, size, anchor, at_, box=None, pad=(18, 9, 18, 10)):
     b = w.button(name, root, s, size, (0.006, 0.016, 0.028, 0.84), align='CENTER', pad=pad); b.set_editor_property('is_focusable', False); b.slot.set_editor_property('size_to_content' if hasattr(b.slot, 'size_to_content') else 'auto_size', box is None); return w.place(b, anchor, at_, box, auto=box is None)
 button('Return', 'M   Geri qayıt', 18, (1, 0), (-40, 34)); button('Plus', '+', 26, (1, 0.5), (-40, -29), (52, 52), (0, 0, 0, 4)); button('Minus', '−', 26, (1, 0.5), (-40, 29), (52, 52), (0, 0, 0, 4)); button('Remove', 'Hədəfi sil  ×', 18, (1, 0), (-40, 92))
-w.place(w.text('Help', root, '▲ Şimal        Təkər: yaxınlaşdır        Sürüklə: xəritəni tərpət        Sol klik: hədəf        Sağ klik: hədəfi sil', 16, (0.88, 0.92, 0.97, 1), 'Regular', **soft), (0, 1), (40, -32), auto=True)
+w.place(w.text('Help', root, '', 16, (0.88, 0.92, 0.97, 1), 'Regular', var=True, **soft), (0, 1), (40, -32), auto=True)
 bar = w.place(w.add('SizeBox', 'Ruler', root, True, visibility=SHOWN), (1, 1), (-40, -32), auto=True); bar.set_width_override(100); bar.set_height_override(4); x = unreal.SlateBrush(); x.set_editor_property('draw_as', unreal.SlateBrushDrawType.IMAGE); w.add('Border', 'RulerLine', bar, background=x)
 w.place(w.text('RulerText', root, '200 m', 16, var=True, **soft), (1, 1), (-40, -40), auto=True)
 for n in ('Eye', 'CarAt', 'GoalAt'): bpcall(w, 'AddVariable', variableName=n, typeName='Vector Structure')
@@ -99,13 +99,18 @@ w.write(f'''
 # ---- the flight
 f = unreal.BlueprintFactory(); f.set_editor_property('parent_class', unreal.Actor); tools.create_asset('BP_Atlas', BLUE, unreal.Blueprint, f)
 b = Bp('BP_Atlas'); b.var('Boolean', 'Open', 'Dragging', 'Moved', 'HasGoal', 'Linked', 'Plain'); b.var('Float', 'T', 'Zoom', 'ZoomWant', 'CX', 'CY', 'AX', 'AY', 'MX0', 'MY0', 'CX0', 'CY0', 'Ground', 'High', 'Wide', 'Tall', 'Scale', 'S', 'Steep', 'Best', 'Fov'); b.var('Integer', 'Hits', 'Least'); b.var('Rotator Structure', 'Turn'); b.var('Vector Structure', 'Goal', 'From', 'Focus', 'At', 'Last')
-b.var(f'{NIVA} Object Reference', 'Niva'); b.var(f'{MAPW} Object Reference', 'Sheet'); b.fn('Soft', 'Toggle', 'Measure', 'FeelGround', 'Constrain', 'Steer', 'Path', 'Choose', 'Fly', 'Start', 'Show', 'Wheel', 'Press', 'Drag', 'Release', 'Clear', 'Pin')
+b.var(f'{NIVA} Object Reference', 'Niva'); b.var(f'{MAPW} Object Reference', 'Sheet'); b.fn('Soft', 'Toggle', 'Measure', 'FeelGround', 'Constrain', 'Steer', 'Path', 'Choose', 'Fly', 'Start', 'Show', 'Wheel', 'Press', 'Drag', 'Release', 'Clear', 'Pin', 'Speak')
 PC = '(`GameplayStatics.GetPlayerController` 0)'; vec = lambda *a: f'(`KismetMathLibrary.MakeVector` {" ".join(str(x) for x in a)})'; N = lambda n: f'(`{NIVA}.{n}` (`self.Niva`))'; setn = lambda n, v: f'(set `{NIVA}.{n}` (`self.Niva`) {v})'; ab = lambda v: f'(`KismetMathLibrary.Abs` {v})'
 mpc = lambda n, v: f'(`KismetMaterialLibrary.SetScalarParameterValue` {MPC} "{n}" {v})'; soft_ = lambda name, lo, hi, x: f'(bind {name} (`self.Soft` {lo} {hi} {x}))'
 # the way out of the car, from the camera's place in the car's own directions (cm): through the windscreen, or up from the bonnet
 BEND = {2: ((75, 0, -10), (135, 0, -5), (145, 15, 150)), 1: ((20, 0, 10), (35, 0, 50), (45, 0, 150))}
 way = lambda i: f'(select `int` {N("CamIndex")} :`0` (0.0 0.0 0.0) ' + ' '.join(f':`{c}` ({" ".join(f"{float(v)}" for v in BEND[c][i])})' for c in (1, 2)) + ' :!type `Vector Structure`)'
+SAYS = lambda w, v: f'(`TextBlock.SetText` (`{MAPW}.{w}` (`self.Sheet`)) (`KismetTextLibrary.Conv_StringToText` {v}))'
 b.write(f'''
+(fn `Speak`
+  (params (Test :type String) (Valley :type String) (Tip :type String) (BackLine :type String) (ClearLine :type String) (HelpLine :type String))
+  ; the words of the sheet, from the controller
+  {SAYS('Title', '(select `bool` (`self.Plain`) :`true` Test :`false` Valley)')} {SAYS('Sub', 'Tip')} {SAYS('ReturnText', 'BackLine')} {SAYS('RemoveText', 'ClearLine')} {SAYS('Help', 'HelpLine')})
 (fn `Soft`
   (params (Lo :type Float) (Hi :type Float) (X :type Float))
   (returns (Out :type Float))
@@ -282,7 +287,7 @@ b.write(f'''
   ; the test ground has no roads and no villages: only the camera, the car and the goal
   (set `self.Plain` (`KismetStringLibrary.EqualEqual_StrStr` (`GameplayStatics.GetCurrentLevelName` true) "TestGround"))
   (if (`self.Plain`)
-    (`TextBlock.SetText` (`{MAPW}.Title` (`self.Sheet`)) (`KismetTextLibrary.Conv_StringToText` "TEST MEYDANI")) {' '.join(f'(`Widget.SetVisibility` (`{MAPW}.Spot{i}` (`self.Sheet`)) "Collapsed")' for i in range(len(SPOTS)))}
+    {' '.join(f'(`Widget.SetVisibility` (`{MAPW}.Spot{i}` (`self.Sheet`)) "Collapsed")' for i in range(len(SPOTS)))}
     (else {' '.join(spot(x, z) for _, x, z in SPOTS)})))
 (event `self.ReceiveTick`
   (params (DeltaSeconds))

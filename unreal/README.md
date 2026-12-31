@@ -9,7 +9,7 @@ Layihənin özü `D:\SnowCarUE` qovluğundadır və bu repoda deyil: içində Ep
 2. Modelləri çıxar: `node unreal/export.mjs D:\SnowCarUE\Import car`, sonra eyni əmri `driver`, `world`, `clouds`, `map`, `test` və `snow` ilə. Niva-nın salon kartı: `node unreal/driver/card.mjs niva`. Səslər: `node unreal/sounds.mjs D:\SnowCarUE\Import\snd`.
 3. İdxal: `powershell -File unreal/run.ps1 import_assets.py`
 4. Gizli redaktoru aç (ayrıca pəncərədə): `powershell -File unreal/server.ps1 -Rhi`
-5. Git Bash-də ardıcıl: `unreal/ue.sh materials.py 300`, `clouds.py`, `fixes_mat.py`, `meshes.py`, `car.py`, `cabin.py`, `sounds.py`, `lamps.py`, `car_spray.py`, `car_sound.py`, `car_drive.py`, `car_snow.py`, `driver.py`, `cabin_life.py`, `car_logic.py`, `shots.py`, `level.py`, `weather_logic.py`, `testground.py`, `atlas.py`, `ui.py`. `ui.py` həmişə `atlas.py`-dən sonra: atlas oyunun idarəedicisini silir, ui onu yenidən yaradır
+5. Git Bash-də ardıcıl: `unreal/ue.sh materials.py 300`, `clouds.py`, `fixes_mat.py`, `meshes.py`, `car.py`, `cabin.py`, `sounds.py`, `lamps.py`, `car_spray.py`, `car_sound.py`, `car_drive.py`, `car_snow.py`, `driver.py`, `cabin_life.py`, `car_logic.py`, `shots.py`, `level.py`, `weather_logic.py`, `testground.py`, `options.py` (əvvəl `node unreal/font.mjs`), `atlas.py`, `ui.py`, `menu.py`, `controller.py`. Son dördü həmişə bu sıra ilə: atlas oyunun idarəedicisini silir, controller onu yenidən yaradır
 
 Ağır addımlar (`cabin.py`, `driver.py`) üçün `unreal/fresh.sh cabin.py:import,surfaces driver.py:logic` hər dəfə redaktoru təmiz yaddaşla açır; iki nöqtədən sonra yalnız lazım olan hissələr yazılır.
 
@@ -53,7 +53,13 @@ Heç nəyi dəyişməməli olan işdən əvvəl və sonra: `drive.sh qovluq`, so
 | `press.mjs` | test oyununda hər düyməyə baxır, klikləyir, işin görüldüyünü yoxlayır |
 | `sounds.mjs`, `py/sounds.py`, `py/car_sound.py` | mühərrik, külək, qar, sürüşmə, düymə və rele səsləri |
 | `py/car_drive.py`, `py/car_spray.py` | brauzerdəki sürüş hissi: əyləc, sürüşmə, drift, dayanma; təkər altından qar tozu |
-| `py/ui.py`, `py/wbp.py` | menyu, qrafika ayarları, sürət göstəricisi və mini xəritə; widget-ləri mətndən quran köməkçi |
+| `options.json`, `py/options.py`, `py/optlist.py` | bütün ayarlar, düymələr və sözlər (az, en) bir yerdə; Unreal-da `DA_Options`. Yeni ayar siyahının sonuna bir sətirdir, işi isə `py/menu_logic.py`-də `DO`-ya yazılır |
+| `py/menu.py`, `py/menu_logic.py` | menyunun görünüşü və işi: səhifələr, canlı Nivanın kamerası, müqayisə xətti, düymə tutmaq |
+| `py/controller.py` | klaviatura və geympad, sükan və pedalların sürəti, ayarların yadda saxlanması |
+| `py/ui.py`, `py/wbp.py` | sürət göstəricisi və mini xəritə; widget-ləri mətndən quran köməkçi |
+| `font.mjs` | Barlow Condensed (OFL) şriftini woff2-dən ttf-ə açır |
+| `fps.mjs` | planın cədvəlindəki halların FPS-i bir sürüşdə (başqa oyun açıq olmamalıdır) |
+| `menu.mjs`, `settings.mjs`, `cost.mjs` | test oyununda menyunun şəkilləri və düymələri; hər ayarın yerinə çatması; qrafika ayarlarının neçə millisaniyə apardığı (`costs.json`) |
 | `py/atlas.py` | M: kameranın göyə uçuşu, zum, sürükləmə, hədəf, yolun və cığırların xətləri |
 | `py/keys.py`, `py/mouse.py`, `py/way.py`, `py/flight.py` | uçuşu gizli redaktorda yoxlamaq: vaxtlı düymələr və kameranın izi, əsl siçan hadisələri, 24 yerdə yolun təmizliyi, uçuşun seçilmiş anlarının şəkli |
 | `py/lamps.py` | arxa lampanın dörd hissəsi (gabarit, stop, dönmə, geri), lampaların parıltısı, qarın üstünə düşən işıq |
