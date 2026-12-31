@@ -195,7 +195,7 @@ b.write(f'''
   ; for measuring the first use of the lamps: only the console command 'ke * BenchLamps' of test builds reaches it
   (`KismetSystemLibrary.Delay` 6.0) (set `self.Hazard` true) (`KismetSystemLibrary.Delay` 3.0) (set `self.HandOn` true) (`KismetSystemLibrary.Delay` 2.0) (set `self.Beam` 2))
 ''' + key('C', '(set `self.CamIndex` (mod (+ 1 (`self.CamIndex`)) 3)) (`self.ApplyCamera`)') + key('V', '(set `self.CamIndex` (select `bool` (`self.Inside`) :`false` 2 :`true` 0)) (`self.ApplyCamera`)')
- + key('L', '(set `self.Beam` (select `int` (`self.Beam`) :`0` 1 :`1` 2 :`2` 0))' + click('S_Switch')) + key('Q', '(set `self.Flash` true)', '(set `self.Flash` false)') + key('X', '(`self.AskPress` 0)') + key('N', flip('Muted'))
+ + key('L', '(set `self.Beam` (select `int` (`self.Beam`) :`0` 1 :`1` 2 :`2` 0))' + click('S_Switch')) + key('Q', '(set `self.Flash` true)', '(set `self.Flash` false)') + key('X', '(`self.AskPress` 0)') + key('N', flip('Muted')) + key('B', '(`' + DRIVER + '.AskBelt` (`self.Driver`))')
  + key('Z', '(set `self.BlinkTime` 0.0) (set `self.Armed` 0.0) (set `self.Signal` (select `int` (+ 1 (`self.Signal`)) :`0` 1 :`1` -1 :`2` 0))' + click('S_Switch')) + key('J', '(`self.AskPress` 1)') + key('K', '(`self.AskPress` 2)')
  + key('SpaceBar', '(set `self.HandOn` true)', '(set `self.HandOn` false)')
  + key('G', flip('ManualGears') + '(set `self.ManualTime` 99.0)')

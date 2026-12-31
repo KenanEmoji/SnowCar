@@ -7,6 +7,8 @@ export default {
   name: 'Niva',
   // middle, radius and thickness of the rim, how far it leans; how far it turns to each side, and how much it turns for one degree of the front wheels
   wheel: { at: [WHEEL.x, WHEEL.y, WHEEL.z], r: WHEEL.r, tube: WHEEL.tube, tilt: WHEEL.tilt * DEG, turn: 3.4 * DEG, ratio: 0.117 * DEG },
+  // where spokes or a plate meet the rim: arcs clockwise from the top when the wheel is straight, and how far their back lies behind the middle of the rim. Fingers go behind them
+  spokes: { arcs: [[78, 282]], back: 0.0225 },
   // the point between the shoulders (x, y), the eyes, how far they look down, how much they see across
   seat: { shoulders: [-0.5, 1.15], eye: [-0.35, 1.402, DRIVER_Z], look: 13.5, view: 92 },
   // knees (x, y), feet at rest (x, y, sideways from the driver's middle), how far the right leg turns from the throttle to the brake
@@ -16,6 +18,8 @@ export default {
     gears: 5, ready: 3950, lever: { at: [LEVER.x, LEVER.y, LEVER.z], lean: 0.13 * DEG, length: LEVER.length, knob: 0.0268 },
     gates: { R: [11.5, 17.2], N: [0, 7.4], forward: [[-11.5, -2.3], [-11.5, 17.2], [0, -2.3], [0, 17.2], [11.5, -2.3]] },
   },
+  // the belt on the driver's side: the ring on the pillar, where the tongue hangs, the buckle beside the seat, the lower end on the floor. null: no belt
+  belt: { ring: [-0.536, 1.452, -0.655], hang: [-0.540, 1.130, -0.704], buckle: [-0.497, 0.868, -0.07], floor: [-0.52, 0.735, -0.615] },
   // foot and lean of the handbrake, the ends of its grip along the lever, where the palm lies, thickness. null: the car has no lever for it
   handbrake: { at: [-0.6, 0.695, 0.03], lean: 0.1 * DEG, grip: [[0.12, 0.010], [0.26, 0.012]], hold: [0.2, 0.012], thick: 0.0157 },
   // what the free hand presses: the place, where the fingers point, where the palm looks. The first one in the list goes first. The car's keys use the same numbers

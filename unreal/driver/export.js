@@ -4,6 +4,7 @@ import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { buildArm, CLOTH } from './arm.js';
 import { buildBody, knee } from './body.js';
+import { buildBelt } from './belt.js';
 import { bakeSheets } from './glove-bake.js';
 import { L1, L2, sitIn } from './grip.js';
 import { BONES, buildGlove, joints, REST } from './hand.js';
@@ -29,9 +30,13 @@ async function sitting(save, out, tail) {
   for (const k of ['shinR', 'bootR']) for (let i = 0; i < body[k].position.length; i += 3) knee().forEach((v, q) => { body[k].position[i + q] -= v; });
   await glb(save, out, `SM_Driver_Leg${tail}`, [['drv_jeans', body.shinR], ['drv_boot', body.bootR]]);
 }
+async function belt(save, out, tail) {
+  const b = buildBelt(); await glb(save, out, `SM_Driver_Belt${tail}`, [['drv_belt', b.strap], ['drv_buckle', b.metal], ['drv_plastic', b.black]]); if (tail) return;
+  await glb(save, out, 'SM_Belt_Tongue', [['drv_buckle', b.tongue.metal], ['drv_plastic', b.tongue.black]]); await glb(save, out, 'SM_Belt_Strap', [['drv_belt', b.piece]]);
+}
 /** Without a name: gloves, sleeves and the Niva's body. With the name of a card (part driver_<car>): only the body in that car. */
 export async function driver(save, out, other = '', size = 4096) {
-  if (other) { const card = (await import(`../cars/${other}.js`)).default; sitIn(card); return sitting(save, out, `_${card.name}`); }
+  if (other) { const card = (await import(`../cars/${other}.js`)).default; sitIn(card); await sitting(save, out, `_${card.name}`); return card.belt && belt(save, out, `_${card.name}`); }
   const renderer = new T.WebGLRenderer(), glove = buildGlove(0.00165), arm = buildArm();
   await document.fonts.ready;
   const sheet = async (name, data, srgb) => { const c = document.createElement('canvas'), s = Math.sqrt(data.length / 4); c.width = c.height = s; c.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(data.buffer), s, s), 0, 0); await save(`tex/${name}.png`, await new Promise((r) => c.toBlob(r, 'image/png'))); out.textures[name] = { srgb, w: s, h: s }; };
@@ -40,6 +45,6 @@ export async function driver(save, out, other = '', size = 4096) {
   const rest = joints(REST);
   await glb(save, out, 'SK_Glove', [['drv_glove', glove], ['drv_buckle', buckle()]], [['Palm', [0, 0, 0]], ...BONES.map((o) => [`F${o.c}${o.k}`, rest[o.c][o.k]])]);
   await glb(save, out, 'SK_Sleeve', [['drv_sleeve', { ...arm, bones: arm.bones.map((b, i) => (i % 4 < 2 ? b + 1 : 0)) }]], [['Base', [0, 0, 0]], ['Wrist', [0, -L2, 0]], ['Fore', [0, 0, 0]], ['Half', [0, 0, 0]], ['Upper', [0, L1, 0]]]);
-  await sitting(save, out, '');
+  await sitting(save, out, ''); await belt(save, out, '');
   renderer.dispose();
 }

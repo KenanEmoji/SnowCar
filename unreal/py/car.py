@@ -63,7 +63,7 @@ for k, v in dict(auto_exposure_speed_up=8.0, auto_exposure_speed_down=7.0).items
 mc.set_editor_property('post_process_settings', s)
 # in the seat the eye sees into the shade while the snow outside is bright
 cc = P['CabinCamera'][1]; s = cc.get_editor_property('post_process_settings')
-for k, v in dict(local_exposure_shadow_contrast_scale=0.62, local_exposure_highlight_contrast_scale=0.80, auto_exposure_bias=1.05).items(): s.set_editor_property('override_' + k, True); s.set_editor_property(k, v)
+for k, v in dict(local_exposure_shadow_contrast_scale=0.62, local_exposure_highlight_contrast_scale=0.55, auto_exposure_bias=0.75).items(): s.set_editor_property('override_' + k, True); s.set_editor_property(k, v)
 cc.set_editor_property('post_process_settings', s)
 for s, p in zip('LR', C['car']['headlights']):
     x, y, z = pos(p).to_tuple(); add(f'Head{s}', unreal.SpotLightComponent, relative_location=unreal.Vector(x + 6, y, z), relative_rotation=unreal.Rotator(0, -3.5, 0), intensity=0.0, attenuation_radius=9000.0, outer_cone_angle=34.0, inner_cone_angle=12.0, light_color=unreal.Color(r=255, g=226, b=184, a=255), cast_shadows=s == 'L', volumetric_scattering_intensity=1.5)

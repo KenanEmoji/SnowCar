@@ -18,6 +18,7 @@ export function brake() {
 export const FREE = { // hands in the air
   open: { flex: [[0.20, 0.34, 0.20], [0.26, 0.38, 0.22], [0.30, 0.40, 0.23], [0.34, 0.40, 0.24]], thumb: [[0.72, 0.62, 0.32], [0.60, 0.76, 0.26], [0.52, 0.82, 0.24]], spread: 0.8 },
   point: { flex: [[0.22, 0.26, 0.14], [1.02, 1.22, 0.76], [1.12, 1.30, 0.80], [1.15, 1.30, 0.80]], thumb: [[0.58, 0.62, 0.52], [0.10, 0.80, 0.58], [-0.22, 0.86, 0.46]], spread: 0.35 },
+  pinch: { flex: [[0.78, 0.86, 0.40], [0.92, 0.98, 0.50], [1.02, 1.08, 0.60], [1.08, 1.12, 0.62]], thumb: [[0.62, 0.52, 0.58], [0.40, 0.74, 0.54], [0.16, 0.90, 0.40]], spread: 0.25 }, // thumb against the first finger: the tongue of the belt
 };
 /** Fingertip of the pressing finger in hand space: a press target minus this is the hand's place. */
 export function press(target, y, z) { return place(target, y, z, [0, 0]); }

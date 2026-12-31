@@ -210,7 +210,8 @@ GitHub-dakı sistemin eynisi, Unreal-ın öz dünyası ilə:
 - Sürücünün bədəni: aşağı baxanda kurtka və ayaqlar görünür, ayaq pedala basır.
 
 **Yoxlanıb:**
-- 8 sükan bucağında yaxın şəkil: heç birində barmaq sükanın içinə girmir.
+- Barmaqlar sükanın lövhəsindən keçmir: lövhə əlin altına gələndə onun arxasına uzanır və pəncərələrdən görünür, keçəndən sonra yenə çənbəri qucur. Əl yeni yerdən tutanda elə yer seçir ki, barmaqların yarısı lövhədə, yarısı boşda qalmasın. Bütün sınaq sürüşlərində əsl sükan forması ilə tutuşdurulur: əvvəl vaxtın 87–100 %-ində barmaq lövhənin içində idi, indi ən çoxu 2 %.
+- Bunun üçün "9 və 3" tutuşunda əl təxminən 3 sm yuxarı qalxdı.
 - Qollar: 34 bucaq, sürətli sol-sağ, təsadüfi sürüş və dönərkən sürət atmaq hesablanıb, iki qolun arasında ən azı 14,8 sm boşluq qalır (əvvəl 10 sm bir-birinə girirdi). Oyunun özündə tam sağdan tam sola sürətli dönmələrdə ölçü 23 sm-dir.
 - Sükan hər iki tərəfə eyni qədər dönür: 194°. Əvvəl sağa cəmi 136° dönürdü.
 - Siçanla baxış (arxa, yan, ayaqlar) və salondan M ilə qalxmaq: kamera ön şüşədən çıxır.
@@ -236,23 +237,34 @@ Sürücü (əllər, qollar, döndərmə, sürət atma, düymə basma, baş) art�
 - Sınaq üçün uydurma furqon kartı yazıldı: sağ sükan, daha iri və yatıq, avtomat qutu, əyləc qolu yoxdur. Sürücü sağda oturdu, sürəti sol əllə atdı, qolların arasında ən azı 17 sm qaldı. Bu furqon oyunda yoxdur.
 - Yeni maşının öz modeli, güzgüləri və ekranları yenə ayrıca işdir, kart yalnız sürücünü uyğunlaşdırır.
 
-### Mərhələ 4. Baş hərəkəti və kəmər
+### Mərhələ 4. Baş hərəkəti və kəmər (hazırdır)
 
-Gözün yeri və kəmərin bağlandığı yer də salon kartından oxunacaq.
+![Barmaqlar lövhənin arxasında, kəmər taxılır, taxılmış kəmər, yeni ayarlar](plan/bas-kemer.jpg)
 
-Baş maşına yapışmır, kürəkdəki yay kimi onun arxasınca gedir:
+Baş maşına yapışmır, yay üstündəki yük kimi onun arxasınca gedir. Oturacağın həqiqi sürətini hiss edir, ona görə çuxur, yoxuş və zərbə özü gəlir:
 
 - **Əyləc:** baş qabağa gedir, burun aşağı enir. **Qaz:** baş arxaya yaslanır.
-- **Dönmə:** bədən kənara əyilir, göz isə dönmənin içinə baxır.
-- **Çuxur:** qısa zərbə, 0,4 saniyəlik yellənmə. **Zərbə:** güclü silkələnmə.
-- **Boşda:** mühərrikin yüngül titrəməsi.
-- Siçanla ətrafa baxmaq: sol pəncərə, sağ pəncərə, arxa, aşağı.
+- **Dönmə:** bədən kənara əyilir, göz isə dönmənin içinə baxır (ən çoxu 8°).
+- **Çuxur və zərbə:** yellənib sakitləşir, güclü zərbənin ayrıca sürgüsü var.
+- **Boşda:** mühərrikin millimetrdən az titrəməsi.
 
-**Kəmər (B düyməsi və ya salonda kliklə):** əl kəməri çəkib bağlayır, çıqqıltı səsi gəlir. Kəmərlə bədən təxminən iki dəfə az yellənir. Kəmərsiz panelda qırmızı işıq yanır və xəbərdarlıq səslənir.
+**Kəmər (B düyməsi):** sol əl dili dirəkdən götürüb qucaqdan keçirir və kilidə salır, göz bir anlıq arxasınca baxır (sürətlə gedəndə yolu buraxmır). Lentin səsi və çıqqıltı var. Yenə B: əl düyməni basır, lent dirəyə qayıdır. Bu vaxt sağ əl sükanı tək saxlayır, sürət atmaq gözləyir. Kəmər sükan çox dönmüş olanda başlamır.
 
-**Ayarlarda:** Sönülü, Yüngül, Real (Video 2), Güclü (Video 1-in aşağı kamerası). Yuxarı-aşağı, sağa-sola, əyilmə və zərbə üçün ayrıca sürgülər.
+Kəmərsiz ekranda qırmızı işıq yanır, 9 km/s-dən sonra 14 saniyə zəng çalınır. Kəmərlə baş iki dəfə az yellənir.
 
-**Hazırdır:** "Real" ayarda ölçü Video 2-yə yaxındır: 2,3 % və 1,1 %.
+**Ayarlar** iki səhifə oldu: "Görüntü" və "Sürücü və oyun". Baş hərəkəti: Sönülü, Yüngül, Real, Güclü. Yuxarı-aşağı, sağa-sola, baş əyilməsi və zərbə üçün ayrıca 0–200 %.
+
+**Yoxlanıb:** eyni qarlı yolda 66 km/s-ə qədər sürüb ekrandakı yellənmə ölçülüb:
+
+| | Yuxarı-aşağı | Sağa-sola | Bir yellənmə |
+|---|---|---|---|
+| Video 2 (hədəf) | 2,3 % | 1,1 % | 0,40 s |
+| Bizdə, Real | 2,2 % | 1,2 % | 0,63 s |
+| Bizdə, Real, kəmərlə | 1,1 % | 0,6 % | 0,63 s |
+
+- Bir yellənmə videodakından uzundur: bizim yolun çuxurları daha yayğındır, Niva-nın yayları yumşaqdır.
+- Kəmər taxarkən iki qolun arasında ən azı 21 sm qalır. Salon 94 FPS-dir.
+- Kəməri salonda kliklə taxmaq 5-ci mərhələdədir, çünki nişangah orada gəlir.
 
 ### Mərhələ 5. Salonda klik etmək (nişangah)
 
@@ -345,7 +357,7 @@ Ayrıca oyunda (`OYNA.bat`), sənin ekranının ölçüsündə (2560 × 1440):
 |---|---|---|
 | Yüksək, xarici kamera | 113 FPS, pis anlarda 87 | ən azı 100, pis anlarda 80 |
 | Yüksək, boran | 101–104 | ən azı 95 |
-| Yüksək, salon və üç güzgü | 92–94, pis anlarda 79 | ən azı 90 |
+| Yüksək, salon və üç güzgü | 94, pis anlarda 75 | ən azı 90 |
 | Aşağı | 178–181, kölgə ilə birlikdə | ən azı 170 |
 | Ultra | 53 | ən azı 60 |
 | Gecəyə keçid (redaktorda) | ən uzun kadr 68 ms | 25 ms-dən qısa |

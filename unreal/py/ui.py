@@ -26,7 +26,7 @@ def blueprint(name, parent, folder='Blueprints'):
     p = f'{ROOT}/{folder}/{name}'
     if EAL.does_asset_exist(p): return EAL.load_asset(p)
     f = unreal.BlueprintFactory(); f.set_editor_property('parent_class', parent); return tools.create_asset(name, f'{ROOT}/{folder}', unreal.Blueprint, f)
-blueprint('BP_Save', unreal.SaveGame); b = Bp('BP_Save'); b.var('Float', 'Volume'); b.var('Boolean', 'ShowFps', 'Manual', 'SideLamps'); b.var('Integer', 'Glove', 'Grip'); b.finish(Volume=1.0, Glove=0, Grip=0, ShowFps=False, Manual=False, SideLamps=False)
+blueprint('BP_Save', unreal.SaveGame); b = Bp('BP_Save'); b.var('Float', 'Volume'); b.var('Boolean', 'ShowFps', 'Manual', 'SideLamps'); b.var('Integer', 'Glove', 'Grip', 'Head', 'HeadUp', 'HeadSide', 'HeadLean', 'HeadHit'); b.finish(Volume=1.0, Glove=0, Grip=0, Head=2, HeadUp=100, HeadSide=100, HeadLean=100, HeadHit=100, ShowFps=False, Manual=False, SideLamps=False)
 SAVE = f'{ROOT}/Blueprints/BP_Save.BP_Save_C'; NIVA = f'{ROOT}/Blueprints/BP_Niva.BP_Niva_C'; HUD = f'{UI}/WBP_Hud.WBP_Hud_C'; MENU = f'{UI}/WBP_Menu.WBP_Menu_C'
 
 WX = f'{ROOT}/Blueprints/BP_Weather.BP_Weather_C'; ATLAS_M = f'{ROOT}/Blueprints/BP_Atlas'
@@ -40,7 +40,7 @@ h.place(h.text('Unit', root, 'km/s', 17, DIM), (1, 1), (-52, -50), auto=True); h
 h.place(h.text('Mode', root, 'A', 19, (1, 1, 1, 0.92), var=True, shadow_offset=unreal.Vector2D(0, 2), shadow_color_and_opacity=col((0, 0, 0, 0.55))), (1, 1), (-34, -88), auto=True)
 h.place(h.text('Goal', root, '', 20, (0.35, 0.93, 1.0, 1), var=True, justification=unreal.TextJustify.CENTER, shadow_offset=unreal.Vector2D(0, 2), shadow_color_and_opacity=col((0, 0, 0, 0.7))), (0, 1), (152, -278), pivot=(0.5, 1), auto=True)
 h.place(h.text('Fps', top, '', 17, (0.55, 1.0, 0.6, 1), var=True), (0, 0), (20, 14), auto=True)
-h.place(h.text('Hint', root, 'Esc / P  menyu     M  xəritə     C  kamera     G  avtomat / mexanika     E  boran     T  gecə     H  göstəriciləri gizlət', 15, (0.85, 0.90, 0.96, 0.9), 'Regular', True, shadow_offset=unreal.Vector2D(0, 1), shadow_color_and_opacity=col((0, 0, 0, 0.7))), (0.5, 1), (0, -30), auto=True)
+h.place(h.text('Hint', root, 'Esc / P  menyu     M  xəritə     C  kamera     G  avtomat / mexanika     B  kəmər     E  boran     T  gecə     H  göstəriciləri gizlət', 15, (0.85, 0.90, 0.96, 0.9), 'Regular', True, shadow_offset=unreal.Vector2D(0, 1), shadow_color_and_opacity=col((0, 0, 0, 0.7))), (0.5, 1), (0, -30), auto=True)
 for g in ('Refresh', 'ShowGoal'): bpcall(h, 'AddFunctionGraph', graphName=g)
 bpcall(h, 'AddVariable', variableName='FpsNow', typeName='Float')
 vis = lambda c: f'(select `bool` {c} :`false` "Collapsed" :`true` "HitTestInvisible" :!type `ESlateVisibility Enum`)'; num = lambda v: f'(`KismetTextLibrary.Conv_IntToText` (`KismetMathLibrary.Round` {v}))'
@@ -65,6 +65,7 @@ h.write(f'''
 Q = ['Aşağı', 'Orta', 'Yüksək', 'Ultra']; S = '(`GameUserSettings.GetGameUserSettings`)'; pick = lambda v, names: f'(select `int` {v} ' + ' '.join(f':`{i}` "{n}"' for i, n in enumerate(names)) + ')'
 clampi = lambda v, lo, hi: f'(`KismetMathLibrary.Clamp` {v} {lo} {hi})'
 def quality(name, label, prop): return (name, label, pick(clampi(f'(`GameUserSettings.Get{prop}` {S})', 0, 3), Q), f'(`GameUserSettings.Set{prop}` {S} {clampi(f"(+ Dir (`GameUserSettings.Get{prop}` {S}))", 0, 3)})')
+def percent(name, label): return (name, label, f'(`KismetStringLibrary.Concat_StrStr` (`KismetStringLibrary.Conv_IntToString` (`self.{name}`)) " %")', f'(set `self.{name}` {clampi(f"(+ (`self.{name}`) (* 10 Dir))", 0, 200)})')
 scale = f'(`GameUserSettings.GetResolutionScaleNormalized` {S})'; LIMITS = [30, 60, 75, 90, 120, 144, 165, 240, 0]; limit = f'(`KismetMathLibrary.Round` (`GameUserSettings.GetFrameRateLimit` {S}))'
 ROWS = [('Preset', 'Ümumi keyfiyyət', f'(select `int` (+ 1 {clampi(f"(`GameUserSettings.GetOverallScalabilityLevel` {S})", -1, 3)}) :`0` "Özəl" ' + ' '.join(f':`{i + 1}` "{n}"' for i, n in enumerate(Q)) + ')', f'(`GameUserSettings.SetOverallScalabilityLevel` {S} {clampi(f"(+ Dir {clampi(f"(`GameUserSettings.GetOverallScalabilityLevel` {S})", 0, 3)})", 0, 3)})'),
   ('Scale', 'Render dəqiqliyi', f'(`KismetStringLibrary.Concat_StrStr` (`KismetStringLibrary.Conv_IntToString` (`self.ScaleNow`)) " %")', f'(`GameUserSettings.SetResolutionScaleValueEx` {S} (`KismetMathLibrary.Conv_IntToDouble` {clampi("(+ (`self.ScaleNow`) (* 10 Dir))", 40, 100)}))'),
@@ -76,37 +77,44 @@ ROWS = [('Preset', 'Ümumi keyfiyyət', f'(select `int` (+ 1 {clampi(f"(`GameUse
   ('Gearbox', 'Sürət qutusu', '(select `bool` (`self.Manual`) :`true` "Mexanika" :`false` "Avtomat")', '(set `self.Manual` (not (`self.Manual`))) (set `self.Fresh` true)'),
   ('SideLamps', 'Gabarit işıqları', '(select `bool` (`self.SideLamps`) :`true` "Açıq" :`false` "Bağlı")', '(set `self.SideLamps` (not (`self.SideLamps`)))'),
   ('Grip', 'Sükanı tutmaq', '(select `int` (`self.Grip`) :`0` "9 və 3" :`1` "10 və 2" :`2` "Bir əllə")', '(set `self.Grip` (mod (+ 3 Dir (`self.Grip`)) 3))'),
-  ('Glove', 'Əlcəyin rəngi', '(select `int` (`self.Glove`) :`0` "Qəhvəyi" :`1` "Qara" :`2` "Boz")', '(set `self.Glove` (mod (+ 3 Dir (`self.Glove`)) 3))'),
+  ('Glove', 'Sürücünün əlcəyi', '(select `int` (`self.Glove`) :`0` "Qəhvəyi" :`1` "Qara" :`2` "Boz")', '(set `self.Glove` (mod (+ 3 Dir (`self.Glove`)) 3))'),
+  ('Head', 'Baş hərəkəti', '(select `int` (`self.Head`) :`0` "Sönülü" :`1` "Yüngül" :`2` "Real" :`3` "Güclü")', '(set `self.Head` (mod (+ 4 Dir (`self.Head`)) 4))'),
+  percent('HeadUp', 'Yuxarı-aşağı'), percent('HeadSide', 'Sağa-sola'), percent('HeadLean', 'Baş əyilməsi'), percent('HeadHit', 'Zərbə'),
   ('Fps', 'FPS göstər', '(select `bool` (`self.ShowFps`) :`true` "Açıq" :`false` "Bağlı")', '(set `self.ShowFps` (not (`self.ShowFps`)))'),
   ('Volume', 'Səs', '(`KismetStringLibrary.Concat_StrStr` (`KismetStringLibrary.Conv_IntToString` (`KismetMathLibrary.Round` (* 100.0 (`self.Volume`)))) " %")', '(set `self.Volume` (`KismetMathLibrary.FClamp` (+ (`self.Volume`) (* 0.1 (`KismetMathLibrary.Conv_IntToDouble` Dir))) 0.0 1.5))')]
+GAME = ('Gearbox', 'SideLamps', 'Grip', 'Glove', 'Head', 'HeadUp', 'HeadSide', 'HeadLean', 'HeadHit', 'Volume') # the second page; the rest is about the picture
 m = Wbp('WBP_Menu'); root = m.add('CanvasPanel', 'Root')
 def border(name, parent, c, var=False): x = unreal.SlateBrush(); x.set_editor_property('draw_as', unreal.SlateBrushDrawType.IMAGE); x.set_editor_property('tint_color', slate((1, 1, 1, 1))); return m.add('Border', name, parent, var, background=x, brush_color=col(c))
 m.place(border('Shade', root, (0.004, 0.008, 0.016, 0.30)), (0, 0, 1, 1), (0, 0, 0, 0)); side = m.place(border('Side', root, INK), (0, 0, 0, 1), (0, 0, 470, 0), pivot=(0, 0)); side.set_editor_property('padding', unreal.Margin(56, 70, 40, 40))
 box = m.add('VerticalBox', 'Main', side); m.text('Title', box, 'SNOWCAR', 56, face='Bold'); t = m.text('Sub', box, 'Lada Niva Bronto  ·  4×4  ·  77-CU-234', 16, DIM, 'Regular'); t.slot.set_editor_property('padding', unreal.Margin(3, 0, 0, 46))
 for n, s in (('Drive', 'SÜR'), ('Settings', 'AYARLAR'), ('Restart', 'BAŞLANĞICA QAYIT'), ('Quit', 'ÇIXIŞ')): w = m.button(n, box, s, 25); w.slot.set_editor_property('padding', unreal.Margin(-22, 3, 0, 3))
-t = m.text('Keys', box, 'W A S D  sürmək     Boşluq  əl əyləci\nC  kamera     V  salon     M  xəritə\nE  boran     T  gecə     L  faralar\nZ  dönmə işığı     X  qəza işığı\nJ / K  pəncərələr     N  səs\nShift / F  sürət     G  avtomat', 15, DIM, 'Regular'); t.slot.set_editor_property('padding', unreal.Margin(2, 48, 0, 0))
+t = m.text('Keys', box, 'W A S D  sürmək     Boşluq  əl əyləci\nC  kamera     V  salon     M  xəritə\nE  boran     T  gecə     L  faralar\nZ  dönmə işığı     X  qəza işığı\nJ / K  pəncərələr     B  kəmər     N  səs\nShift / F  sürət     G  avtomat', 15, DIM, 'Regular'); t.slot.set_editor_property('padding', unreal.Margin(2, 48, 0, 0))
 panel = m.place(border('Panel', root, INK, True), (0, 0, 0, 1), (490, 0, 760, 0), pivot=(0, 0)); panel.set_editor_property('padding', unreal.Margin(44, 58, 44, 30)); panel.set_editor_property('visibility', COLLAPSED); rows = m.add('VerticalBox', 'Rows', panel)
-t = m.text('PanelTitle', rows, 'AYARLAR', 32); t.slot.set_editor_property('padding', unreal.Margin(0, 0, 0, 16)); FILL = unreal.SlateChildSize(value=1.0, size_rule=unreal.SlateSizeRule.FILL)
+t = m.text('PanelTitle', rows, 'AYARLAR', 32); t.slot.set_editor_property('padding', unreal.Margin(0, 0, 0, 10)); tabs = m.add('HorizontalBox', 'Tabs', rows); tabs.slot.set_editor_property('padding', unreal.Margin(0, 0, 0, 14))
+m.button('TabPicture', tabs, 'Görüntü', 20, (1, 1, 1, 0.16)); x = m.button('TabGame', tabs, 'Sürücü və oyun', 20, (1, 1, 1, 0.05)); x.slot.set_editor_property('padding', unreal.Margin(10, 0, 0, 0)); FILL = unreal.SlateChildSize(value=1.0, size_rule=unreal.SlateSizeRule.FILL)
 for key, label, _, _ in ROWS:
-    line = m.add('HorizontalBox', f'Row{key}', rows); line.slot.set_editor_property('padding', unreal.Margin(0, 2, 0, 2)); mid = unreal.VerticalAlignment.V_ALIGN_CENTER
+    line = m.add('HorizontalBox', f'Row{key}', rows, True); line.slot.set_editor_property('padding', unreal.Margin(0, 2, 0, 2)); mid = unreal.VerticalAlignment.V_ALIGN_CENTER
     a = m.text(f'Name{key}', line, label, 18, (0.86, 0.90, 0.95, 1), 'Regular'); a.slot.set_editor_property('size', FILL); a.slot.set_editor_property('vertical_alignment', mid)
     m.button(f'Less{key}', line, '‹', 21, (1, 1, 1, 0.06), align='CENTER', pad=(15, 1, 15, 3)).slot.set_editor_property('vertical_alignment', mid)
     sb = m.add('SizeBox', f'Box{key}', line); sb.set_width_override(186); sb.slot.set_editor_property('vertical_alignment', mid); m.text(f'Value{key}', sb, '', 18, var=True, justification=unreal.TextJustify.CENTER)
     m.button(f'More{key}', line, '›', 21, (1, 1, 1, 0.06), align='CENTER', pad=(15, 1, 15, 3)).slot.set_editor_property('vertical_alignment', mid)
 foot = m.add('HorizontalBox', 'Foot', rows); foot.slot.set_editor_property('padding', unreal.Margin(0, 18, 0, 0)); m.button('Auto', foot, 'Kompüterə görə seç', 18, (1, 1, 1, 0.10)); x = m.button('Back', foot, 'Bağla', 18, (1, 1, 1, 0.10)); x.slot.set_editor_property('padding', unreal.Margin(12, 0, 0, 0))
-for k, v in dict(ShowFps='Boolean', Manual='Boolean', SideLamps='Boolean', Fresh='Boolean', Volume='Float', ScaleNow='Integer', Glove='Integer', Grip='Integer', SizeX='Integer', SizeY='Integer', SizeIndex='Integer').items(): bpcall(m, 'AddVariable', variableName=k, typeName=v)
-for g in ('ShowAll', 'Step', 'StepWindow', 'StepSize', 'StepLimit', 'LoadMine', 'SaveMine', 'CloseMenu'): bpcall(m, 'AddFunctionGraph', graphName=g)
+for k, v in dict(ShowFps='Boolean', Manual='Boolean', SideLamps='Boolean', Fresh='Boolean', Volume='Float', ScaleNow='Integer', Glove='Integer', Grip='Integer', Head='Integer', HeadUp='Integer', HeadSide='Integer', HeadLean='Integer', HeadHit='Integer', SizeX='Integer', SizeY='Integer', SizeIndex='Integer').items(): bpcall(m, 'AddVariable', variableName=k, typeName=v)
+for g in ('ShowAll', 'ShowPage', 'OpenPage', 'Step', 'StepWindow', 'StepSize', 'StepLimit', 'LoadMine', 'SaveMine', 'CloseMenu'): bpcall(m, 'AddFunctionGraph', graphName=g)
+vis_ = lambda c: f'(select `bool` {c} :`false` "Collapsed" :`true` "SelfHitTestInvisible" :!type `ESlateVisibility Enum`)'; shade_ = lambda c: f'(`KismetMathLibrary.SelectColor` (struct :`R` 1.0 :`G` 1.0 :`B` 1.0 :`A` 1.0) (struct :`R` 1.0 :`G` 1.0 :`B` 1.0 :`A` 0.35) {c})'
 say_ = lambda v: f'(`KismetTextLibrary.Conv_StringToText` {v})'; PC = '(`GameplayStatics.GetPlayerController` 0)'
 m.write(f'''
 (fn `LoadMine`
   (if (`GameplayStatics.DoesSaveGameExist` "SnowCar" 0)
     (bind _save (cast `{SAVE_M}` (`GameplayStatics.LoadGameFromSlot` "SnowCar" 0)))
     (set `self.Volume` (`{SAVE_M}.Volume` _save)) (set `self.ShowFps` (`{SAVE_M}.ShowFps` _save)) (set `self.Manual` (`{SAVE_M}.Manual` _save)) (set `self.SideLamps` (`{SAVE_M}.SideLamps` _save)) (set `self.Glove` (`{SAVE_M}.Glove` _save)) (set `self.Grip` (`{SAVE_M}.Grip` _save))
-    (else (set `self.Glove` 0) (set `self.Grip` 0) (set `self.Volume` 1.0) (set `self.ShowFps` false) (set `self.Manual` false) (set `self.SideLamps` false)))
+    (set `self.Head` (`{SAVE_M}.Head` _save)) (set `self.HeadUp` (`{SAVE_M}.HeadUp` _save)) (set `self.HeadSide` (`{SAVE_M}.HeadSide` _save)) (set `self.HeadLean` (`{SAVE_M}.HeadLean` _save)) (set `self.HeadHit` (`{SAVE_M}.HeadHit` _save))
+    (else (set `self.Glove` 0) (set `self.Grip` 0) (set `self.Head` 2) (set `self.HeadUp` 100) (set `self.HeadSide` 100) (set `self.HeadLean` 100) (set `self.HeadHit` 100) (set `self.Volume` 1.0) (set `self.ShowFps` false) (set `self.Manual` false) (set `self.SideLamps` false)))
   (set `self.Fresh` true))
 (fn `SaveMine`
   (bind _new (cast `{SAVE_M}` (`GameplayStatics.CreateSaveGameObject` "{SAVE}")))
   (set `{SAVE_M}.Volume` _new (`self.Volume`)) (set `{SAVE_M}.ShowFps` _new (`self.ShowFps`)) (set `{SAVE_M}.Manual` _new (`self.Manual`)) (set `{SAVE_M}.SideLamps` _new (`self.SideLamps`)) (set `{SAVE_M}.Glove` _new (`self.Glove`)) (set `{SAVE_M}.Grip` _new (`self.Grip`))
+  (set `{SAVE_M}.Head` _new (`self.Head`)) (set `{SAVE_M}.HeadUp` _new (`self.HeadUp`)) (set `{SAVE_M}.HeadSide` _new (`self.HeadSide`)) (set `{SAVE_M}.HeadLean` _new (`self.HeadLean`)) (set `{SAVE_M}.HeadHit` _new (`self.HeadHit`))
   (`GameplayStatics.SaveGameToSlot` _new "SnowCar" 0))
 (fn `StepWindow`
   (params (Dir :type Integer))
@@ -134,6 +142,14 @@ m.write(f'''
   (bind (_norm _value _min _max) (`GameUserSettings.GetResolutionScaleInformationEx` {S}))
   (set `self.ScaleNow` (`KismetMathLibrary.Round` _value))
 ''' + '\n'.join(f'  (`TextBlock.SetText` (`self.Value{k}`) {say_(v)})' for k, _, v, _ in ROWS) + f''')
+(fn `ShowPage`
+  (params (Game :type Boolean))
+  ; two pages: the picture, and the driver with the game
+''' + '\n'.join(f'  (`Widget.SetVisibility` (`self.Row{k}`) {vis_("Game" if k in GAME else "(not Game)")})' for k, _, _, _ in ROWS) + f'''
+  (`Button.SetBackgroundColor` (`self.TabGame`) {shade_('Game')}) (`Button.SetBackgroundColor` (`self.TabPicture`) {shade_('(not Game)')}))
+(fn `OpenPage`
+  (params (Game :type Boolean))
+  (`self.ShowAll`) (`self.ShowPage` Game) (`Widget.SetVisibility` (`self.Panel`) "Visible"))
 (fn `Step`
   (params (Key :type Name) (Dir :type Integer))
   (switch `name` Key
@@ -149,9 +165,11 @@ m.write(f'''
   (`WidgetBlueprintLibrary.SetInputMode_GameOnly` {PC} false)
   (set `PlayerController.bShowMouseCursor` {PC} false))
 ''')
-m.write('(event `UserWidget.Construct`\n  (`self.LoadMine`)\n  (`self.ShowAll`))\n' + ''.join(f'(event `self.{s}{k}.OnClicked` (`self.Step` "{k}" {d}))\n' for k, _, _, _ in ROWS for s, d in (('Less', -1), ('More', 1))) + f'''
+m.write('(event `UserWidget.Construct`\n  (`self.LoadMine`)\n  (`self.ShowAll`)\n  (`self.ShowPage` false))\n' + ''.join(f'(event `self.{s}{k}.OnClicked` (`self.Step` "{k}" {d}))\n' for k, _, _, _ in ROWS for s, d in (('Less', -1), ('More', 1))) + f'''
 (event `self.Drive.OnClicked` (`self.CloseMenu`))
-(event `self.Settings.OnClicked` (`self.ShowAll`) (`Widget.SetVisibility` (`self.Panel`) (select `bool` (`Widget.IsVisible` (`self.Panel`)) :`true` "Collapsed" :`false` "Visible" :!type `ESlateVisibility Enum`)))
+(event `self.Settings.OnClicked` (if (`Widget.IsVisible` (`self.Panel`)) (`Widget.SetVisibility` (`self.Panel`) "Collapsed") (else (`self.OpenPage` false))))
+(event `self.TabPicture.OnClicked` (`self.ShowPage` false))
+(event `self.TabGame.OnClicked` (`self.ShowPage` true))
 (event `self.Back.OnClicked` (`Widget.SetVisibility` (`self.Panel`) "Collapsed"))
 (event `self.Restart.OnClicked` (`GameplayStatics.SetGamePaused` false) (`GameplayStatics.OpenLevel` "SnowValley" true ""))
 (event `self.Quit.OnClicked` (`KismetSystemLibrary.QuitGame` {PC} "Quit" false))
@@ -214,6 +232,11 @@ c.write(f'''
       (set `{NIVA_M}.SideLamps` _niva (`{MENU_M}.SideLamps` (`self.Menu`)))
       (bind _driver (`{NIVA_M}.Driver` _niva))
       (if (`KismetSystemLibrary.IsValid` _driver) (set `{DRIVER_M}.GripStyle` _driver (`{MENU_M}.Grip` (`self.Menu`)))
+        ; head motion: off, light, real (like a good on-board camera), strong; each part has its own share
+        (set `{DRIVER_M}.HeadUp` _driver (* 0.01 (`KismetMathLibrary.Conv_IntToDouble` (`{MENU_M}.HeadUp` (`self.Menu`))) (select `int` (`{MENU_M}.Head` (`self.Menu`)) :`0` 0.0 :`1` 0.5 :`2` 1.0 :`3` 2.1)))
+        (set `{DRIVER_M}.HeadSide` _driver (* 0.01 (`KismetMathLibrary.Conv_IntToDouble` (`{MENU_M}.HeadSide` (`self.Menu`))) (select `int` (`{MENU_M}.Head` (`self.Menu`)) :`0` 0.0 :`1` 0.5 :`2` 1.0 :`3` 3.0)))
+        (set `{DRIVER_M}.HeadLean` _driver (* 0.01 (`KismetMathLibrary.Conv_IntToDouble` (`{MENU_M}.HeadLean` (`self.Menu`))) (select `int` (`{MENU_M}.Head` (`self.Menu`)) :`0` 0.0 :`1` 0.5 :`2` 1.0 :`3` 1.8)))
+        (set `{DRIVER_M}.HeadHit` _driver (* 0.01 (`KismetMathLibrary.Conv_IntToDouble` (`{MENU_M}.HeadHit` (`self.Menu`))) (select `int` (`{MENU_M}.Head` (`self.Menu`)) :`0` 0.0 :`1` 0.5 :`2` 1.0 :`3` 1.6)))
         (if (!= (`{DRIVER_M}.GloveColor` _driver) (`{MENU_M}.Glove` (`self.Menu`))) (set `{DRIVER_M}.GloveColor` _driver (`{MENU_M}.Glove` (`self.Menu`))) (`{DRIVER_M}.ApplyGlove` _driver)))
       (set `{NIVA_M}.Volume` _niva (`{MENU_M}.Volume` (`self.Menu`))))))
 ; the heaviest case for measuring: a full storm at full throttle. Only the console command 'ke * Bench' of test builds reaches it

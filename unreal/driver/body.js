@@ -26,6 +26,8 @@ const boot = (foot) => (x, y, z) => {
   d -= 0.0028 * Math.exp(-(((v + 0.004 + 0.12 * u) / 0.004) ** 2)) * step(-0.02, 0.03, u); for (let i = 0; i < 5; i++) d = Math.min(d, capsule(u, v, w, [0.032 + i * 0.017, 0.006 - i * 0.0085, -0.020], [0.032 + i * 0.017, 0.006 - i * 0.0085, 0.020], 0.0030)); // laces
   const su = u - clamp(u, -0.050, 0.132), sole = smax(Math.hypot(su, w * (1 + 0.9 * Math.max(0, 0.03 - u))) - 0.0465, Math.abs(v + 0.091) - 0.0125, 0.008); return smin(d, sole, 0.004);
 };
+/** Distance to the jacket and the jeans: what a belt lies on. */
+export const bodyAt = (x, y, z) => { if (D === undefined) sit(); return Math.min(torso(x, y, z), thighs(x, y, z)); };
 export function buildBody() {
   sit(); const leg = (s, f) => net(lower(s, f), [KNEE[0] - 0.09, f[1] - 0.085, D + (s < 0 ? -0.24 : 0.02)], [f[0] + 0.085, KNEE[1] + 0.095, D + (s < 0 ? -0.04 : 0.22)], 0.0052), shoe = (f) => net(boot(f), [f[0] - 0.136, f[1] - 0.142, f[2] - 0.09], [f[0] + 0.224, f[1] + 0.128, f[2] + 0.092], 0.0036);
   const net = (f, lo, hi, h) => { const m = surfaceNets(f, lo, hi, h), g = { ...m, uv: new Float32Array((m.position.length / 3) * 2) }; return g; };

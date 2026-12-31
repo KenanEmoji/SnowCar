@@ -19,10 +19,10 @@ P.save()
 # ---- what they do
 b = Bp('BP_Niva'); b.var(f'{DRIVER} Object Reference', 'Driver'); b.var(f'{CARD} Object Reference', 'Card')
 b.var('Boolean', 'MapOn', 'Inside', 'HandOn', 'WantLeft', 'WantRight', 'Hazard', 'SeatWas'); b.var('Integer', 'MirrorMode', 'CamIndex', 'MirrorTurn', 'Signal', 'Beam'); b.var('Vector Structure', 'SpeedWas', 'Accel')
-b.var('Float', 'Km', 'Volume', 'Level', 'SwingX', 'SwingY', 'SwingVX', 'SwingVY', 'SlideX', 'SlideY', 'SlideVX', 'SlideVY', 'WipePhase', 'WinLeft', 'FrostNow', 'CarSnow')
+b.var('Float', 'Km', 'Volume', 'Level', 'SwingX', 'SwingY', 'SwingVX', 'SwingVY', 'SlideX', 'SlideY', 'SlideVX', 'SlideVY', 'WipePhase', 'WinLeft', 'FrostNow', 'CarSnow', 'ChimeAge', 'ChimeWait')
 b.fn('StartDriver', 'AskPress', 'Pressed', 'MoveItems', 'MoveFaces', 'MoveMirrors', 'MoveDriver')
 D_ = '(`self.Driver`)'; tell = lambda n, v: f'(set `{DRIVER}.{n}` {D_} {v})'
-hidden = lambda i: [f'(`self.{n}`)' for n in ('Glass', 'Film', 'MirrorPods', 'MirrorStalk', 'Mirror0', 'Mirror1', 'Mirror2', 'ItemPhone', 'Charm', 'Wiper0', 'Wiper1') + (('DoorGlassL', 'DoorGlassR') if i else ())] + [f'(`{DRIVER}.{n}` {D_})' for n in ('HandL', 'HandR', 'ArmL', 'ArmR', 'DriverBody', 'DriverLeg')]
+hidden = lambda i: [f'(`self.{n}`)' for n in ('Glass', 'Film', 'MirrorPods', 'MirrorStalk', 'Mirror0', 'Mirror1', 'Mirror2', 'ItemPhone', 'Charm', 'Wiper0', 'Wiper1') + (('DoorGlassL', 'DoorGlassR') if i else ())] + [f'(`{DRIVER}.{n}` {D_})' for n in ('HandL', 'HandR', 'ArmL', 'ArmR', 'DriverBody', 'DriverLeg', 'Belt', 'Tongue', 'Strap', 'Strap2')]
 chain = ' '.join(f'(`SceneCaptureComponent.HideComponent` (`self.MirrorCam{i}`) {n})' for i in range(3) for n in hidden(i))
 d = C['nodes']['ItemPapers']; sheet = pos(d['p']).to_tuple(); sheetr = rot(d['q']).rotator(); ph = C['nodes']['ItemPhone']; phr = rot(ph['q']).rotator()
 b.write(f'''
@@ -30,7 +30,7 @@ b.write(f'''
   (set `self.Km` 24680.4)
   (set `self.Driver` (`|SpawnActorFromClass` :`Class` "{DRIVER}.BP_Driver_C" :`SpawnTransform` (`KismetMathLibrary.MakeTransform` (0.0 0.0 0.0) (struct :`Yaw` 0) (1.0 1.0 1.0))))
   (`Actor.K2_AttachToComponent` {D_} (`self.Mesh`) "None" "SnapToTarget" "SnapToTarget" "KeepRelative" false)
-  {tell('Card', '(`self.Card`)')} {tell('Car', 'self')} {tell('Motor', mv)} {tell('Rim', '(`self.SteeringWheel`)')} {tell('LeverPart', '(`self.Lever`)')} {tell('BrakePart', '(`self.HandbrakeLever`)')} {tell('Eye', '(`self.CabinCamera`)')} (`{DRIVER}.Sit` {D_})
+  {tell('Card', '(`self.Card`)')} {tell('Car', 'self')} {tell('Motor', mv)} {tell('Frame', '(`self.Mesh`)')} {tell('Rim', '(`self.SteeringWheel`)')} {tell('LeverPart', '(`self.Lever`)')} {tell('BrakePart', '(`self.HandbrakeLever`)')} {tell('Eye', '(`self.CabinCamera`)')} (`{DRIVER}.Sit` {D_})
   ; a mirror does not show itself, the glass it looks through, or the driver who has no head
   {chain})
 (fn `Pressed`
@@ -69,7 +69,11 @@ b.write(f'''
   ; frost grows in a storm and shrinks slowly. Snow lies on the bonnet and the mirrors, less of it at speed
   (set `self.FrostNow` (`KismetMathLibrary.FInterpTo` (`self.FrostNow`) _storm Dt {sf("0.10", "0.03", "(> _storm (`self.FrostNow`))")})) (bind _speed (* 0.01 (`KismetMathLibrary.VSize` (`self.GetVelocity`))))
   (set `self.CarSnow` (`KismetMathLibrary.FInterpTo` (`self.CarSnow`) (* _storm (`KismetMathLibrary.FMax` 0.35 (- 1.0 (* 0.03 _speed)))) Dt 0.06))
-  (`KismetMaterialLibrary.SetVectorParameterValue` {MPC} "Frost" (`KismetMathLibrary.MakeColor` (`self.FrostNow`) (`self.CarSnow`) 0.0 0.0)))
+  (`KismetMaterialLibrary.SetVectorParameterValue` {MPC} "Frost" (`KismetMathLibrary.MakeColor` (`self.FrostNow`) (`self.CarSnow`) {sf('0.0', sf('1.0', '0.0', '(or (>= (`self.ChimeAge`) 14.0) (<= (`self.ChimeAge`) 0.0) (> (`self.ChimeWait`) 0.45))'), f'(`{DRIVER}.Belted` {D_})')} 0.0))
+  ; driving without the belt: a red lamp, and for fourteen seconds a bell with it
+  (if (`{DRIVER}.Belted` {D_}) (set `self.ChimeAge` 0.0) (set `self.ChimeWait` 0.0)
+    (elif (and (> _speed 2.5) (< (`self.ChimeAge`) 14.0)) (set `self.ChimeAge` (+ (`self.ChimeAge`) Dt)) (set `self.ChimeWait` (- (`self.ChimeWait`) Dt))
+      (if (<= (`self.ChimeWait`) 0.0) (set `self.ChimeWait` 0.95) (if (`self.Inside`) {snd("S_Chime")})))))
 (fn `MoveMirrors`
   ; a picture every other frame: the inside mirror and the door mirror take turns, and only what the driver can see is drawn
   (set `self.MirrorTurn` (mod (+ 1 (`self.MirrorTurn`)) 4)) (bind _see (`SceneComponent.GetForwardVector` (`self.CabinCamera`))) (bind _eye (`SceneComponent.K2_GetComponentLocation` (`self.CabinCamera`))) (bind _on (and (`self.Inside`) (not (`self.MapOn`)) (< (`self.MirrorMode`) 2)))
