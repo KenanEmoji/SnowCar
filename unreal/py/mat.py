@@ -49,3 +49,16 @@ class Mat:
     def done(self, usage=()):
         for u in usage: ML.set_base_material_usage(self.m, u, True)
         e = ML.recompile_material(self.m); EAL.save_loaded_asset(self.m, False); print(self.path.split('/')[-1], 'ERRORS ' + ' | '.join(str(x) for x in e)[:900] if e else 'ok'); return self.m
+
+def instance(n, d, opacity=None):
+    """A plain material of the exported models as an instance of its master."""
+    solid, tex, coat = not d['transparent'], d['map'], d['coat'] > 0.5
+    base = 'M_' + (('StdTex' if tex else 'Std') if solid and not coat else 'CoatTex' if solid and tex else 'Coat' if solid else 'GlassTex' if tex else 'Glass')
+    path = f'{ROOT}/Materials/Parts/MI_{n}'; mi = EAL.load_asset(path) if EAL.does_asset_exist(path) else unreal.AssetToolsHelpers.get_asset_tools().create_asset(f'MI_{n}', f'{ROOT}/Materials/Parts', unreal.MaterialInstanceConstant, unreal.MaterialInstanceConstantFactoryNew())
+    ML.set_material_instance_parent(mi, EAL.load_asset(f'{ROOT}/Materials/{base}')); c, e = d['color'], d['emissive']
+    if d['type'] == 'MeshBasicMaterial': e, c = c, [0, 0, 0]
+    ML.set_material_instance_vector_parameter_value(mi, 'Color', unreal.LinearColor(*c, 1)); ML.set_material_instance_vector_parameter_value(mi, 'Emissive', unreal.LinearColor(*e, 1))
+    ML.set_material_instance_scalar_parameter_value(mi, 'Rough', d['rough']); ML.set_material_instance_scalar_parameter_value(mi, 'Metal', d['metal'])
+    if not solid: ML.set_material_instance_scalar_parameter_value(mi, 'Opacity', d['opacity'] if opacity is None else opacity)
+    if tex: ML.set_material_instance_texture_parameter_value(mi, 'Map', EAL.load_asset(f'{ROOT}/Textures/{tex}'))
+    ML.update_material_instance(mi); EAL.save_loaded_asset(mi, False); return mi

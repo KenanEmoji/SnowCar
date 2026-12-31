@@ -6,14 +6,14 @@ Layihənin özü `D:\SnowCarUE` qovluğundadır və bu repoda deyil: içində Ep
 ## Layihəni sıfırdan qurmaq
 
 1. Vehicle (Blueprint) şablonundan `D:\SnowCarUE\SnowCar.uproject` yarat. Qoşmalar: ChaosVehiclesPlugin.
-2. Modelləri çıxar: `node unreal/export.mjs D:\SnowCarUE\Import car`, sonra eyni əmri `driver`, `world`, `clouds` və `map` ilə. Niva-nın salon kartı: `node unreal/driver/card.mjs niva`. Səslər: `node unreal/sounds.mjs D:\SnowCarUE\Import\snd`.
+2. Modelləri çıxar: `node unreal/export.mjs D:\SnowCarUE\Import car`, sonra eyni əmri `driver`, `world`, `clouds`, `map` və `test` ilə. Niva-nın salon kartı: `node unreal/driver/card.mjs niva`. Səslər: `node unreal/sounds.mjs D:\SnowCarUE\Import\snd`.
 3. İdxal: `powershell -File unreal/run.ps1 import_assets.py`
 4. Gizli redaktoru aç (ayrıca pəncərədə): `powershell -File unreal/server.ps1 -Rhi`
-5. Git Bash-də ardıcıl: `unreal/ue.sh materials.py 300`, `clouds.py`, `fixes_mat.py`, `meshes.py`, `car.py`, `cabin.py`, `sounds.py`, `lamps.py`, `car_spray.py`, `car_sound.py`, `car_drive.py`, `driver.py`, `cabin_life.py`, `car_logic.py`, `shots.py`, `atlas.py`, `level.py`, `weather_logic.py`, `ui.py`. `ui.py` həmişə `atlas.py`-dən sonra: atlas oyunun idarəedicisini silir, ui onu yenidən yaradır
+5. Git Bash-də ardıcıl: `unreal/ue.sh materials.py 300`, `clouds.py`, `fixes_mat.py`, `meshes.py`, `car.py`, `cabin.py`, `sounds.py`, `lamps.py`, `car_spray.py`, `car_sound.py`, `car_drive.py`, `driver.py`, `cabin_life.py`, `car_logic.py`, `shots.py`, `level.py`, `weather_logic.py`, `testground.py`, `atlas.py`, `ui.py`. `ui.py` həmişə `atlas.py`-dən sonra: atlas oyunun idarəedicisini silir, ui onu yenidən yaradır
 
 Ağır addımlar (`cabin.py`, `driver.py`) üçün `unreal/fresh.sh cabin.py:import,surfaces driver.py:logic` hər dəfə redaktoru təmiz yaddaşla açır; iki nöqtədən sonra yalnız lazım olan hissələr yazılır.
 
-Layihənin öz ayarları: `Config/DefaultScalability.ini` (aşağı keyfiyyətdə də sadə kölgə, yüksəkdə süzgəcli kölgə) və `Config/DefaultEditorSettings.ini` (redaktorda dayandırmaq Shift+Esc, çünki Esc oyunun menyusudur).
+Layihənin öz ayarları: `Config/DefaultGame.ini` (`MapsToCook`: `SnowValley` və `TestGround`), `Config/DefaultScalability.ini` (aşağı keyfiyyətdə də sadə kölgə, yüksəkdə süzgəcli kölgə) və `Config/DefaultEditorSettings.ini` (redaktorda dayandırmaq Shift+Esc, çünki Esc oyunun menyusudur).
 
 `run.ps1` və `server.ps1` yaddaş bitmək üzrə olanda yalnız öz proseslərini dayandırır. Gizli redaktorun ayrıca, yüngül qrafika ayarı var (`Saved/hidden/GameUserSettings.ini`), ona görə testlər oyunçunun seçimlərinə toxunmur.
 
@@ -29,14 +29,14 @@ Gizli redaktorda oyun 9 GB yaddaş tutur, ona görə salon və əllər yığılm
 4. `unreal/fresh.sh driver.py:import,materials,card`: `Cards/DA_<Ad>` yaranır.
 5. Maşının öz Blueprint-i `cabin_life.py`-dəki kimi `BP_Driver`-i yaradır, kartı və sükan, qol, əyləc, kamera hissələrini verir, hər kadr `Move` çağırır, basılan düyməni `Done`-dan oxuyur.
 
-Heç nəyi dəyişməməli olan işdən əvvəl və sonra: `drive.sh qovluq`, sonra `node unreal/same.mjs qovluq1 qovluq2`. Test oyununda həqiqi düymə: `Input.+key J`, `Input.-key J`.
+Heç nəyi dəyişməməli olan işdən əvvəl və sonra: `drive.sh qovluq`, sonra `node unreal/same.mjs qovluq1 qovluq2`. Test oyununda həqiqi düymə: `Input.+key J`, `Input.-key J`. `MAP=TestGround bash acts.sh ...` test meydanında oynayır.
 
 ## Fayllar
 
 | Fayl | İş |
 |---|---|
 | `export.js`, `export.mjs` | oyunun öz kodu ilə modelləri qurub GLB, PNG və JSON kimi yazır |
-| `py/materials.py`, `py/mat.py`, `py/clouds.py`, `py/fixes_mat.py` | oyunun GLSL shader-lərinin Unreal qarşılığı |
+| `py/materials.py`, `py/snow_mat.py`, `py/mat.py`, `py/clouds.py`, `py/fixes_mat.py` | oyunun GLSL shader-lərinin Unreal qarşılığı |
 | `py/meshes.py`, `py/reimport.py` | Nanite, toqquşma, material təyini, seçilmiş modeli yeniləmək |
 | `driver/` | sürücü: `hand.js` (əlcəyin forması və sümükləri), `grip.js` (sükanı hər bucaqda tutmaq, dirsək), `poses.js` (ötürücü, əyləc, düymə), `arm.js`, `body.js`, `belt.js` (bədənin üstündə gərilmiş kəmər, dil), `glove-bake.js` (dəri və tikiş şəkilləri), `export.js`; `look.mjs` əlin şəklini redaktorsuz çəkir, `check.mjs` barmaqla sükanın məsafəsini, `steer.mjs` bütün sükan bucaqlarında iki qolun arasındakı boşluğu ölçür, `card.mjs` karta görə hamısını hesablayır; `steer.mjs` barmaqları əsl sükan forması ilə də tutuşdurur, `head.mjs` başın ekranda neçə faiz yelləndiyini oyunun jurnalından oxuyur |
 | `items.js` | telefon, stəkan, kağızlar, düymə işarələri, radio ekranı, fırlanan dəstək |
@@ -45,6 +45,8 @@ Heç nəyi dəyişməməli olan işdən əvvəl və sonra: `drive.sh qovluq`, so
 | `py/driver.py` | `BP_Driver` və `BP_CabinCard`: döndərmə, sürət atma, düymə növbəsi, kəmər, qollar, ayaq, başın yayı, siçanla baxmaq; hər şeyi kartdan oxuyur |
 | `py/cabin_life.py` | Niva-nın öz tərəfi: sürücünü oturtmaq, hər düymənin işi və adı, dəstəklər, radio, qızdırıcı, güzgülər, ekranlar, buz, asılqan və kağızlar |
 | `py/car.py`, `py/car_logic.py` | `BP_Niva`: fizika, hissələr, işıqlar, pəncərələr, qar izləri |
+| `testground.js`, `py/testground.py` | test meydanı: bütün ölçülər `LAYOUT`-dadır (yoxuşlar, qar zolaqları, çala-çuxur yolu, qaranlıq zal); ayrıca səviyyə və maşını ölçən `BP_TestGround` |
+| `climb.mjs` | test oyununda hər yoxuşa çıxır, sonra yoxuşda əl əyləci ilə dayanır, nəticəni rəqəmlə yazır |
 | `radio.mjs` | radionun üç musiqisi, notla yazılıb (başqasının mahnısı deyil) |
 | `press.mjs` | test oyununda hər düyməyə baxır, klikləyir, işin görüldüyünü yoxlayır |
 | `sounds.mjs`, `py/sounds.py`, `py/car_sound.py` | mühərrik, külək, qar, sürüşmə, düymə və rele səsləri |

@@ -20,6 +20,7 @@ import { EYE } from '../src/cockpit.js';
 import { dash, LEVER, mirrorHousing, sideTrim, WHEEL } from '../src/cabin-shapes.js';
 import { driver } from './driver/export.js';
 import { glyphs, items, knob, lamps, M as IM, radio } from './items.js';
+import { build as buildTest, drawMap, field, forUnreal, isFree } from './testground.js';
 import { buildRocks, buildTrees, ground, LAKE, Obstacles, SPAWN, track, TRAILS, WORLD_SIZE } from '../src/world.js';
 
 const save = async (name, body) => { const r = await fetch(`/__save?name=${encodeURIComponent(name)}`, { method: 'POST', body }); if (!r.ok) throw new Error(`${name}: ${await r.text()}`); };
@@ -242,12 +243,24 @@ async function map() {
   const sheet = document.createElement('canvas'); sheet.width = sheet.height = Q; const L = sheet.getContext('2d'), data = L.createImageData(Q, Q); for (let i = 0; i < Q * Q; i++) data.data.set([255 * Math.sqrt(R[i] / far), 255 * Math.sqrt(G[i] / far), 0, 255], i * 4); L.putImageData(data, 0, 0);
   await save('tex/T_Lines.png', await new Promise((r) => sheet.toBlob(r, 'image/png')));
 }
+/** The test ground: its models, where the trees stand, and its own map picture. */
+async function test() {
+  const { names: M, meshes } = buildTest(); named(M, 'test'); await describe(); for (const [n, g] of meshes) await bake(n, g, { weld: false });
+  const o = new T.Object3D(), trees = buildTrees().filter((t) => isFree(t.x, t.z)), house = HOUSES[0];
+  out.test = { ...forUnreal(), house: { index: 0, y: house.y - ground(house.x, house.z).y },
+    trees: trees.map((t, i) => { o.rotation.set(t.lean, t.rot, t.lean * 0.7); const w = t.h * (0.86 + (i % 7) * 0.05); return [t.x, field(t.x, t.z) - 0.05, t.z, ...o.quaternion.toArray(), w, t.h, w].map((v) => +v.toFixed(4)); }) };
+  const S = 2048, k = S / WORLD_SIZE, to = (v) => (v + WORLD_SIZE / 2) * k, c = document.createElement('canvas'), small = document.createElement('canvas'); c.width = c.height = S; small.width = small.height = 512; const g = c.getContext('2d'), q = small.getContext('2d'), im = q.createImageData(512, 512), H = new Float32Array(512 * 512), m = WORLD_SIZE / 512, at = (i, j) => H[Math.min(511, Math.max(0, j)) * 512 + Math.min(511, Math.max(0, i))];
+  for (let j = 0; j < 512; j++) for (let i = 0; i < 512; i++) H[j * 512 + i] = field((i + 0.5) * m - WORLD_SIZE / 2, (j + 0.5) * m - WORLD_SIZE / 2);
+  for (let j = 0; j < 512; j++) for (let i = 0; i < 512; i++) { const light = Math.min(1.35, Math.max(0.35, 0.92 + ((at(i + 1, j) - at(i - 1, j)) + (at(i, j + 1) - at(i, j - 1))) * 0.075)), t = Math.min(1, Math.max(0, at(i, j) / 130)); im.data.set([(214 - 74 * t) * light, (226 - 66 * t) * light, (238 - 52 * t) * light, 255], (j * 512 + i) * 4); }
+  q.putImageData(im, 0, 0); g.imageSmoothingQuality = 'high'; g.drawImage(small, 0, 0, S, S); g.fillStyle = 'rgba(38,66,62,.62)'; for (const t of trees) { g.beginPath(); g.arc(to(t.x), to(t.z), 1.5 + t.h * 0.13, 0, 7); g.fill(); }
+  drawMap(g, to, k); await save('tex/T_MapTest.png', await new Promise((r) => c.toBlob(r, 'image/png'))); out.textures.T_MapTest = { srgb: true, w: S, h: S };
+}
 const opaque = (d) => { const o = new Uint8ClampedArray(d); for (let i = 3; i < o.length; i += 4) o[i] = 255; return o; };
 const alpha = (d) => { const o = new Uint8ClampedArray(d.length); for (let i = 0; i < o.length; i += 4) { o[i] = o[i + 1] = o[i + 2] = d[i + 3]; o[i + 3] = 255; } return o; };
 
 try {
   await Promise.all(['600 20px', '800 20px', 'italic 800 20px'].map((f) => document.fonts.load(`${f} "Barlow Condensed"`, 'SnowCar ƏİŞĞ 77')));
   const renderer = new T.WebGLRenderer(), part = new URLSearchParams(location.search).get('part');
-  if (part === 'car') await car(); else if (part.startsWith('driver')) await driver(save, out, part.slice(7)); else if (part === 'world') await world(renderer); else if (part === 'map') await map(); else await clouds();
+  if (part === 'car') await car(); else if (part.startsWith('driver')) await driver(save, out, part.slice(7)); else if (part === 'world') await world(renderer); else if (part === 'map') await map(); else if (part === 'test') await test(); else await clouds();
   await describe(); await save(`layout_${part ?? 'all'}.json`, JSON.stringify(out)); window.done = 'ok';
 } catch (e) { console.error(e.stack); window.done = `failed: ${e.message}`; }

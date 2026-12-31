@@ -53,7 +53,7 @@ w.place(w.add('Image', 'Dot', root, True, brush=brush_of('M_Dot', (18, 18)), vis
 x = w.place(chip('Far', '0 m', 16), (0, 0), (0, 0), pivot=(0.5, 0.5), auto=True); x.set_editor_property('visibility', COLLAPSED)
 w.place(w.add('Image', 'Arrow', root, True, brush=brush_of('M_Arrow', (84, 84)), visibility=SHOWN), (0, 0), (0, 0), (84, 84), pivot=(0.5, 0.5))
 soft = dict(visibility=SHOWN, shadow_offset=unreal.Vector2D(0, 2), shadow_color_and_opacity=col((0, 0, 0, 0.5)))
-w.place(w.text('Title', root, 'QAR VADİSİ', 44, **soft), (0, 0), (40, 44), auto=True); w.place(w.text('Sub', root, 'Hədəf qoymaq üçün xəritəyə kliklə', 18, (0.86, 0.91, 0.96, 1), 'Regular', **soft), (0, 0), (43, 102), auto=True)
+w.place(w.text('Title', root, 'QAR VADİSİ', 44, var=True, **soft), (0, 0), (40, 44), auto=True); w.place(w.text('Sub', root, 'Hədəf qoymaq üçün xəritəyə kliklə', 18, (0.86, 0.91, 0.96, 1), 'Regular', **soft), (0, 0), (43, 102), auto=True)
 def button(name, s, size, anchor, at_, box=None, pad=(18, 9, 18, 10)):
     b = w.button(name, root, s, size, (0.006, 0.016, 0.028, 0.84), align='CENTER', pad=pad); b.set_editor_property('is_focusable', False); b.slot.set_editor_property('size_to_content' if hasattr(b.slot, 'size_to_content') else 'auto_size', box is None); return w.place(b, anchor, at_, box, auto=box is None)
 button('Return', 'M   Geri qayıt', 18, (1, 0), (-40, 34)); button('Plus', '+', 26, (1, 0.5), (-40, -29), (52, 52), (0, 0, 0, 4)); button('Minus', '−', 26, (1, 0.5), (-40, 29), (52, 52), (0, 0, 0, 4)); button('Remove', 'Hədəfi sil  ×', 18, (1, 0), (-40, 92))
@@ -98,7 +98,7 @@ w.write(f'''
 
 # ---- the flight
 f = unreal.BlueprintFactory(); f.set_editor_property('parent_class', unreal.Actor); tools.create_asset('BP_Atlas', BLUE, unreal.Blueprint, f)
-b = Bp('BP_Atlas'); b.var('Boolean', 'Open', 'Dragging', 'Moved', 'HasGoal', 'Linked'); b.var('Float', 'T', 'Zoom', 'ZoomWant', 'CX', 'CY', 'AX', 'AY', 'MX0', 'MY0', 'CX0', 'CY0', 'Ground', 'High', 'Wide', 'Tall', 'Scale', 'S', 'Steep', 'Best', 'Fov'); b.var('Integer', 'Hits', 'Least'); b.var('Rotator Structure', 'Turn'); b.var('Vector Structure', 'Goal', 'From', 'Focus', 'At', 'Last')
+b = Bp('BP_Atlas'); b.var('Boolean', 'Open', 'Dragging', 'Moved', 'HasGoal', 'Linked', 'Plain'); b.var('Float', 'T', 'Zoom', 'ZoomWant', 'CX', 'CY', 'AX', 'AY', 'MX0', 'MY0', 'CX0', 'CY0', 'Ground', 'High', 'Wide', 'Tall', 'Scale', 'S', 'Steep', 'Best', 'Fov'); b.var('Integer', 'Hits', 'Least'); b.var('Rotator Structure', 'Turn'); b.var('Vector Structure', 'Goal', 'From', 'Focus', 'At', 'Last')
 b.var(f'{NIVA} Object Reference', 'Niva'); b.var(f'{MAPW} Object Reference', 'Sheet'); b.fn('Soft', 'Toggle', 'Measure', 'FeelGround', 'Constrain', 'Steer', 'Path', 'Choose', 'Fly', 'Start', 'Show', 'Wheel', 'Press', 'Drag', 'Release', 'Clear', 'Pin')
 PC = '(`GameplayStatics.GetPlayerController` 0)'; vec = lambda *a: f'(`KismetMathLibrary.MakeVector` {" ".join(str(x) for x in a)})'; N = lambda n: f'(`{NIVA}.{n}` (`self.Niva`))'; setn = lambda n, v: f'(set `{NIVA}.{n}` (`self.Niva`) {v})'; ab = lambda v: f'(`KismetMathLibrary.Abs` {v})'
 mpc = lambda n, v: f'(`KismetMaterialLibrary.SetScalarParameterValue` {MPC} "{n}" {v})'; soft_ = lambda name, lo, hi, x: f'(bind {name} (`self.Soft` {lo} {hi} {x}))'
@@ -117,7 +117,7 @@ b.write(f'''
 (fn `Toggle`
   (if (`KismetSystemLibrary.IsValid` (`self.Niva`))
     (if (not (or (`self.Open`) (> (`self.T`) 0.0)))
-      (set `self.Zoom` 1.0) (set `self.ZoomWant` 1.0) (set `self.CX` 0.0) (set `self.CY` 0.0) (set `self.Linked` false))
+      (set `self.Zoom` {sf('3.0', '1.0', '(`self.Plain`)')}) (set `self.ZoomWant` (`self.Zoom`)) (set `self.CX` {sf('-30.0', '0.0', '(`self.Plain`)')}) (set `self.CY` 0.0) (set `self.Linked` false))
     (set `self.Open` (not (`self.Open`))) (set `self.Dragging` false)
     (if (`self.Open`)
       ; nobody drives from up here, and a key held down now must not stay down
@@ -253,7 +253,7 @@ b.write(f'''
   (`CameraComponent.SetFieldOfView` _cam (`self.Fov`))
   {setn('Inside', '(and (== _view 2) (< (`self.T`) 0.13))')} {mpc('Inside', sf('1.0', '0.0', N('Inside')))}
   {soft_('_flight', '0.1', '0.82', '(`self.T`)')} {mpc('Flight', '_flight')}
-  {soft_('_chart', '0.84', '1.0', '(`self.T`)')} {mpc('Chart', '_chart')}
+  {soft_('_chart', '0.84', '1.0', '(`self.T`)')} {mpc('Chart', sf('0.0', '_chart', '(`self.Plain`)'))}
   (`CameraComponent.AddOrUpdateBlendable` _cam "{ROOT}/Materials/M_Atlas.M_Atlas" {sf('1.0', '0.0', '(> _chart 0.0)')})
   (`Widget.SetRenderOpacity` (`self.Sheet`) _chart)
   (`Widget.SetVisibility` (`self.Sheet`) (select `bool` (> _chart 0.0) :`false` "Collapsed" :`true` "SelfHitTestInvisible" :!type `ESlateVisibility Enum`))
@@ -279,7 +279,11 @@ b.write(f'''
   (set `self.Sheet` (cast `{MAPW}` (`|CreateWidget` "{MAPW}.WBP_Map_C" {PC})))
   (`UserWidget.AddToPlayerScreen` (`self.Sheet`) 8)
   (`Widget.SetVisibility` (`self.Sheet`) "Collapsed")
-  {' '.join(spot(x, z) for _, x, z in SPOTS)})
+  ; the test ground has no roads and no villages: only the camera, the car and the goal
+  (set `self.Plain` (`KismetStringLibrary.EqualEqual_StrStr` (`GameplayStatics.GetCurrentLevelName` true) "TestGround"))
+  (if (`self.Plain`)
+    (`TextBlock.SetText` (`{MAPW}.Title` (`self.Sheet`)) (`KismetTextLibrary.Conv_StringToText` "TEST MEYDANI")) {' '.join(f'(`Widget.SetVisibility` (`{MAPW}.Spot{i}` (`self.Sheet`)) "Collapsed")' for i in range(len(SPOTS)))}
+    (else {' '.join(spot(x, z) for _, x, z in SPOTS)})))
 (event `self.ReceiveTick`
   (params (DeltaSeconds))
   (if (not (`KismetSystemLibrary.IsValid` (`self.Niva`)))

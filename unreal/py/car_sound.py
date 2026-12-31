@@ -1,7 +1,7 @@
 """How the car sounds, with the numbers of src/audio.js. Run before car_logic.py, which calls it every frame."""
 from bp import *
 b = Bp('BP_Niva'); G = {k: v['gain'] for k, v in json.load(open(f'{IMPORT}/snd/sounds.json')).items()}
-b.var('Boolean', 'Grounded', 'Muted', 'Lit', 'WasLit'); b.var('Integer', 'SoundGear'); b.var('Float', 'LoadNow', 'SnowNow', 'Level', 'Ground', 'Volume'); b.fn('MoveSound', 'FeelGround')
+b.var('Boolean', 'Grounded', 'Muted', 'Lit', 'WasLit'); b.var('Integer', 'SoundGear'); b.var('Float', 'LoadNow', 'SnowNow', 'Level', 'Ground', 'Volume', 'Slope', 'Bite', 'Hold'); b.var('Boolean', 'Icy'); b.var('Vector Structure', 'Normal'); b.fn('MoveSound', 'FeelGround')
 M = f'{ROOT}/Materials'; mv = '(`self.Chaos Wheeled Vehicle Movement Component`)'; path = lambda n: f'"{ROOT}/Sounds/{n}.{n}"'
 clamp = lambda v, lo, hi: f'(`KismetMathLibrary.FClamp` {v} {lo} {hi})'; sf = lambda a, c, k: f'(`KismetMathLibrary.SelectFloat` {a} {c} {k})'
 vol = lambda part, v, name: f'(`AudioComponent.SetVolumeMultiplier` (`self.{part}`) (* (`self.Level`) (/ {v} {G[name]:.4f})))'
@@ -10,12 +10,26 @@ click = lambda name, v='1.0': f'(`GameplayStatics.PlaySound2D` {path(name)} (* (
 opened = '(`KismetMathLibrary.FMax` (`self.WinLeft`) (`self.WinRight`))'
 rpm = f'(`ChaosWheeledVehicleMovementComponent.GetEngineRotationSpeed` {mv})'; gear = f'(`ChaosVehicleMovementComponent.GetCurrentGear` {mv})'
 speed = '(* 0.01 (`KismetMathLibrary.VSize` (`self.GetVelocity`)))'; mix = clamp(f'(/ (- {rpm} 1050.0) 1550.0)', '0.0', '1.0')
+# what lies under the wheels: how loud and heavy the snow is, how well a tyre grips on a steep slope (1: as much as the car weighs), up to which slope a standing car stays. The first one is any other ground
+FEEL = {None: (0.42, 0.42, 0.42), 'PM_Road': (0.20, 0.50, 0.50), 'PM_Ice': (0.07, 0.15, 0.15), 'PM_Clean': (0.0, 1.0, 1.1), 'PM_Snow5': (0.25, 0.42, 0.42), 'PM_Snow24': (0.90, 0.42, 0.42)}
+RUB = {None: 0.62, 'PM_Road': 0.72, 'PM_Ice': 0.22, 'PM_Clean': 0.72, 'PM_Snow5': 0.62, 'PM_Snow24': 0.62} # the friction of these materials: level.py and testground.py
+def feel(i, scale=lambda k: 1.0):
+    out = f'{FEEL[None][i] * scale(None):.4f}'
+    for k, v in FEEL.items():
+        if k: out = sf(f'{v[i] * scale(k):.4f}', out, f'(`KismetMathLibrary.EqualEqual_ObjectObject` _mat "{M}/{k}.{k}")')
+    return out
 b.write(f'''
 (fn `FeelGround`
   ; how loud the snow is under the tyres: deep snow, packed road or lake ice
   (bind (_hit _found) (`KismetSystemLibrary.LineTraceSingle` (+ (`self.K2_GetActorLocation`) (0.0 0.0 60.0)) (- (`self.K2_GetActorLocation`) (0.0 0.0 250.0)) "TraceTypeQuery1" true (`|MakeArray`) "None" true))
   (bind (_b1 _b2 _t _d _l _p _n _i _mat) (`GameplayStatics.BreakHitResult` _hit))
-  (set `self.Ground` {sf('0.07', sf('0.2', '0.42', f'(`KismetMathLibrary.EqualEqual_ObjectObject` _mat "{M}/PM_Road.PM_Road")'), f'(`KismetMathLibrary.EqualEqual_ObjectObject` _mat "{M}/PM_Ice.PM_Ice")')}))
+  (set `self.Ground` {feel(0)}) (set `self.Hold` {feel(2)})
+  ; the tyre model loses a tenth when it slides
+  (set `self.Bite` {feel(1, lambda k: 1 / (0.9 * RUB[k]))})
+  (set `self.Icy` (`KismetMathLibrary.EqualEqual_ObjectObject` _mat "{M}/PM_Ice.PM_Ice"))
+  (set `self.Normal` (select `bool` _found :`true` _i :`false` (0.0 0.0 1.0)))
+  (bind (_nx _ny _nz) (`KismetMathLibrary.BreakVector` (`self.Normal`)))
+  (set `self.Slope` (`KismetMathLibrary.DegAcos` {clamp('_nz', '0.0', '1.0')})))
 ''')
 b.write(f'''
 (fn `MoveSound`

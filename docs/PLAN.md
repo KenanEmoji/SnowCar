@@ -289,30 +289,36 @@ Nişangah **görünmür**. Siçanla basıla bilən şeyə baxanda ekranın ortas
 
 Düymələri klaviaturada dəyişmək 8-ci mərhələdədir (tam ayarlar).
 
-### Mərhələ 6. Test xəritəsi
+### Mərhələ 6. Test meydanı (hazırdır)
 
-Menyudan açılan ayrıca xəritə: "Test meydanı".
+![Yoxuşlar, qar zolaqları, qaranlıq zal, xəritə, salon](plan/meydan.jpg)
 
-- **Düz blok:** 200 × 200 m. Üstündə 10 metrdən bir xətt, əyləc yolunu görmək üçün.
-- **Yoxuşlar:** 5°, 15°, 25°, 35°, 45° və 65°. Hər biri iki formada: **təmiz** və **qarlı**. Başında dərəcə lövhəsi, yuxarısında düz meydança.
-- **Qar zolaqları:** 0, 5, 10 və 24 sm dərinlik yan-yana.
-- **Çala-çuxur yolu:** asqı və baş yellənməsi üçün.
-- **Ev və əşyalar:** bir ev, hasar, odun, dirək, konuslar.
-- **Lampa divarı:** qaranlıq yer, faraları və arxa işıqları yoxlamaq üçün.
-- **Ekranda ölçülər:** sürət, yoxuşun dərəcəsi, təkərlərin boşa fırlanması, əyləc yolu, 0–60.
-- R düyməsi maşını başa qaytarır.
+Menyuda **TEST MEYDANI**. Keçəndə birbaşa sükan arxasındasan, eyni düymə **QAR VADİSİ** olur və geri aparır. **R** maşını başa qaytarır.
 
-Yoxuşlarda gözlədiyim davranış (yapışma hesabından çıxır, testdə dəqiqləşəcək):
+- **Düz blok:** 200 × 200 m, hər 10 metrdən bir xətt və rəqəm. Kənarda konuslar, vuranda yıxılır.
+- **Yoxuşlar:** 5°, 15°, 25°, 35°, 45°, 65°, hər biri təmiz və qarlı, yan-yana. Üstündə lövhə, yuxarıda meydança, arxada 20° eniş.
+- **Qar zolaqları:** 0, 5, 10, 24 sm. Dərin qar maşını yavaşladır: 0–60 təmizdə 3,2, dərin qarda 3,9 saniyə.
+- **Çala-çuxur yolu:** daraq, dalğa, çala, təpəcik, hərəsi 40 m.
+- **Lampa divarı:** qaranlıq zal, divarda yarım metrlik xətlər, qırmızı xətt faraların hündürlüyüdür.
+- **Ev, hasar, odun, dirəklər.** Mini xəritə, telefon və M xəritəsi meydanı göstərir.
+- **Ekranda:** sürət, yoxuşun dərəcəsi, təkərin boşa fırlanması, dayanma yolu, 0-dan 60-a.
 
-| Yoxuş | Təmiz | Qarlı |
-|---|---|---|
-| 5°, 15° | rahat çıxır | çıxır |
-| 25° | çıxır | yalnız sürətlə gələndə |
-| 35° | aşağı sürətdə çıxır | sürüşüb qayıdır |
-| 45° | həddir, sürət lazımdır | çıxmır |
-| 65° | çıxmır | çıxmır |
+Ölçdüm (`climb.mjs`, hər yoxuş dayandığı yerdən və ayağına 30 km/saatla çatanda):
 
-Dikdə dayanıb əl əyləcini çəkəndə maşın təmiz yolda yerində qalır. Qarda çox dikdirsə, yavaş-yavaş sürüşür.
+| Yoxuş | Təmiz | Qarlı | Əl əyləci ilə dayanmaq |
+|---|---|---|---|
+| 5°, 15° | çıxır | çıxır | ikisində də yerində qalır |
+| 25° | çıxır | yalnız sürətlə gələndə | təmizdə qalır, qarda yavaş sürüşür |
+| 35° | dayandığı yerdən də çıxır | sürüşüb qayıdır | təmizdə qalır, qarda sürüşür |
+| 45° | həddir, sürət lazımdır | çıxmır | təmizdə qalır, qarda sürüşür |
+| 65° | çıxmır | çıxmır | sürüşür |
+
+60 km/saatla gələndə maşın qarlı 35° və 45°-yə, təmiz 65°-yə də sürətinin gücünə atılıb çıxır.
+
+- **Vadidə də belədir:** 10°-dən dik yamacda təkər indi yerin real tutumunu alır, 20°-dən dikdə tam. Ralli yolu ən çoxu 8°-dir, orada sürüş əvvəlki ilə eynidir (eyni sürüşün iki yazısı arasında fərq 0,00 sm).
+- 12°-dən dik yerdə dayananda əyləc və ya əl əyləci lazımdır, yoxsa maşın geri gedir.
+
+**Meydanın göstərdiyi, hələ düzəlməyən:** maşın həddindən artıq cəlddir. 0–60 təxminən 3,3 saniyədir, əsl Niva-da bu xeyli uzundur. 60-dan dayanmaq 10 metrdir və qarda da betondakı kimidir. Bunun yeri 7-ci mərhələdir, orada qar maşına təsir edəcək.
 
 ### Mərhələ 7. Qar sistemi 2
 

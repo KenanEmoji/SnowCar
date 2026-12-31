@@ -11,11 +11,12 @@ col = lambda c: unreal.LinearColor(*c); slate = lambda c: unreal.SlateColor(spec
 FONT = unreal.load_object(None, '/Engine/EngineFonts/Roboto.Roboto')
 class Wbp:
     def __init__(self, name):
-        self.path = f'{UI}/{name}.{name}'; self.ref = {'refPath': self.path}
+        self.path = f'{UI}/{name}.{name}'; self.ref = {'refPath': self.path}; self.made = {}
         tool(UMG, 'CreateWidgetBlueprint', folderPath=UI, assetName=name, parentClass={'refPath': '/Script/UMG.UserWidget'})
+    def found(self, name): return self.made[name]
     def add(self, kind, name, parent=None, var=False, **k):
         r = tool(UMG, 'CreateAndAddWidget', widgetBlueprint=self.ref, widgetClass={'refPath': f'/Script/UMG.{kind}'}, widgetDisplayName=name, childIndex=-1, **({'parentWidget': {'refPath': parent.get_path_name()}} if parent else {}))
-        o = unreal.load_object(None, r['returnValue']['widget']['refPath'])
+        o = self.made[name] = unreal.load_object(None, r['returnValue']['widget']['refPath'])
         if var: tool(UMG, 'ToggleWidgetAsVariable', widgetBlueprint=self.ref, widget={'refPath': o.get_path_name()}, bIsVariable=True, bMarkBlueprintModified=True)
         for a, v in k.items(): o.set_editor_property(a, v)
         return o

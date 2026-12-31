@@ -1,6 +1,6 @@
-# -Built runs the packaged game instead of the project. -Csv n records n frames for gpu.mjs.
+# -Built runs the packaged game instead of the project. -Map TestGround starts on another level, already behind the wheel. -Csv n records n frames for gpu.mjs.
 # usage: game.ps1 [-Sound] [-Seconds n] [-Exec "console,commands"]. Plays the project without the editor, offscreen, and reports hangs, memory and frame rate.
-param([switch]$Sound, [int]$Seconds = 45, [string]$Exec = '', [int]$W = 2560, [int]$H = 1440, [string]$Name = 'game', [double]$MinCommitGB = 0.8, [int]$Csv = 0, [string]$Extra = '', [switch]$Built)
+param([switch]$Sound, [int]$Seconds = 45, [string]$Exec = '', [int]$W = 2560, [int]$H = 1440, [string]$Name = 'game', [double]$MinCommitGB = 0.8, [int]$Csv = 0, [string]$Extra = '', [switch]$Built, [string]$Map = '')
 ${env:UE-LocalDataCachePath} = [Environment]::GetEnvironmentVariable('UE-LocalDataCachePath', 'User')
 $log = "D:\SnowCarUE\Saved\$Name.log"; Remove-Item $log -ErrorAction SilentlyContinue
 $a = @('"D:\SnowCarUE\SnowCar.uproject"', '-game', '-RenderOffscreen', "-ResX=$W", "-ResY=$H", '-ForceRes', '-windowed', '-unattended', '-nosplash', "-abslog=$log",
@@ -8,7 +8,7 @@ $a = @('"D:\SnowCarUE\SnowCar.uproject"', '-game', '-RenderOffscreen', "-ResX=$W
 if ($Csv) { $a += "-csvCaptureFrames=$Csv"; $Exec = "r.GPUCsvStatsEnabled 1,$Exec".TrimEnd(',') }; if ($Extra) { $a += $Extra }
 if (-not $Sound) { $a += '-NoSound' }; if ($Exec) { $a += "-ExecCmds=`"$Exec`"" }
 $exe = 'D:\UE_5.9\Engine\Binaries\Win64\UnrealEditor-Cmd.exe'
-if ($Built) { $exe = (Get-ChildItem 'D:\SnowCarUE\Build\Test\Windows\SnowCar\Binaries\Win64\SnowCar*.exe' | Select-Object -First 1).FullName; $a = $a | Where-Object { $_ -notlike '*uproject*' -and $_ -ne '-game' } }
+if ($Built) { $exe = (Get-ChildItem 'D:\SnowCarUE\Build\Test\Windows\SnowCar\Binaries\Win64\SnowCar*.exe' | Select-Object -First 1).FullName; $a = $a | Where-Object { $_ -notlike '*uproject*' -and $_ -ne '-game' }; if ($Map) { $a = @("/Game/SnowCar/Maps/${Map}?go") + $a } }
 . "$PSScriptRoot\turn.ps1"; if (-not (Enter-Turn $(if ($Built) { 3 } else { 6 }))) { exit 1 }
 $p = Start-Process $exe -ArgumentList $a -PassThru -WindowStyle Hidden; $null = $p.Handle; $t = Get-Date
 # Windows saves power on programs without a visible window: slow cores, low clock. A game on the screen never gets that, so it is switched off here too.
