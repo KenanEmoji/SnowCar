@@ -38,7 +38,7 @@ b.write(f'''
   (set `self.SnowNow` (`KismetMathLibrary.FInterpTo` (`self.SnowNow`) {sf(f'(* (`self.Ground`) {clamp(f"(/ {speed} 25.0)", "0.0", "1.0")} (+ 1.0 (* 4.0 (`KismetMaterialLibrary.GetScalarParameterValue` "{M}/MPC_SnowCar.MPC_SnowCar" "SnowDepth"))))', '0.0', '_down')} Dt 14.0))
   {vol('SnowSound', '(`self.SnowNow`)', 'S_Snow')}
   {vol('SkidSound', sf(f'(* 0.16 {clamp("(/ (* 0.01 (`KismetMathLibrary.Abs` (`KismetMathLibrary.Dot_VectorVector` (`self.GetVelocity`) (`self.GetActorRightVector`)))) 9.0)", "0.0", "1.0")})', '0.0', '_down'), 'S_Skid')}
-  {vol('WindowSound', sf('0.11', '0.0', f'(or (!= (`self.WinLeft`) {sf("1.0", "0.0", "(`self.WantLeft`)")}) (!= (`self.WinRight`) {sf("1.0", "0.0", "(`self.WantRight`)")}))'), 'S_WindowMotor')}
+  {vol('WindowSound', sf('0.11', '0.0', f'(or (!= (`self.WinLeft`) (`self.GoalL`)) (!= (`self.WinRight`) (`self.GoalR`)))'), 'S_WindowMotor')}
   (bind _gear {gear})
   (if (!= _gear (`self.SoundGear`))
     (if (!= _gear 0) {click('S_Gear')})

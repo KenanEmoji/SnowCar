@@ -266,15 +266,28 @@ Kəmərsiz ekranda qırmızı işıq yanır, 9 km/s-dən sonra 14 saniyə zəng 
 - Kəmər taxarkən iki qolun arasında ən azı 21 sm qalır. Salon 94 FPS-dir.
 - Kəməri salonda kliklə taxmaq 5-ci mərhələdədir, çünki nişangah orada gəlir.
 
-### Mərhələ 5. Salonda klik etmək (nişangah)
+### Mərhələ 5. Salonda klik etmək (hazırdır)
 
-- Nişangah adətən **görünmür**. Yalnız basıla bilən şeyə baxanda kiçik nöqtə çıxır, yanında qısa ad yazılır, məsələn "Şüşəni aç".
-- Sol şüşəyə və ya onun düyməsinə baxırsan, klikləyirsən: əl düyməyə gedir, şüşə səslə enir. Yenə klik: qalxır. Basıb saxlasan, istədiyin yerdə dayanır.
-- Sağ şüşə də belədir.
-- Basıla bilənlər: şüşələr, faralar, qəza işığı, silənlər, radio, qızdırıcı, kəmər, əl əyləci, salon işığı.
-- Eyni işlərin klaviatura düymələri də qalır, ayarlardan dəyişir. J və K-nı söndürmək olar.
+![Qızdırıcı, silənlər, radio, salon işığı, gecə salon, ayarlar](plan/klik.jpg)
 
-Bu sistem elə qurulur ki, sonradan mühərriki açarla işə salmaq da asan əlavə olunsun.
+Nişangah **görünmür**. Siçanla basıla bilən şeyə baxanda ekranın ortasında kiçik nöqtə və qısa ad çıxır. Sol klik edəndə əl gedib onu basır və ya fırladır, o biri əl sükanı saxlayır.
+
+| Nəyə baxırsan | Klik nə edir | Hansı əl |
+|---|---|---|
+| Sol və sağ şüşə, və ya aradakı düymələri | açılır, bağlanır. **Basıb saxlasan**, buraxdığın yerdə dayanır | sağ |
+| Faralar dəstəyi, dönmə qolu | yaxın, uzaq, sönülü; sol, sağ, sönülü | sol |
+| Silənlərin qolu | avtomat (qar yağanda özü), işləyir, sönülü. Sönülüdürsə, boranda şüşə qarla örtülür | sağ |
+| Radio, kanal düymələri | açır, söndürür, kanalı dəyişir. Üç kanalın musiqisi bizimdir, notla yazılıb | sağ |
+| Qızdırıcı, havanın istiqaməti | 0–4, şüşəyə və ya ayağa. Şüşədəki buzu əridir, ventilyator səsi var | sağ |
+| Salon işığı, qəza işığı, telefon | işıq; qəza işığı; telefon M xəritəsini açır | sağ |
+| Kəmər, dayanacaq əyləci | taxır, açır; əyləc çəkili qalır (Boşluq buraxır) | sol; sağ |
+
+- Klaviatura düymələri də qalır. J və K ayarlardan söndürülür. L-i də salonda indi əl basır.
+- Hər düymə maşının salon kartında bir sətirdir: yeri, hansı əllə, basmaq, yoxsa fırlatmaq. Mühərriki açarla işə salmaq da sonra belə bir sətir olacaq.
+
+**Yoxlanıb:** sınaq aləti hər 17 yerə özü baxır, siçanın həqiqi klikini verir, əlin getməsini və işin görülməsini yoxlayır: 17-dən 17-si işləyir. Basıb saxlayanda şüşə 42 %-də dayandı. Qolların arasında ən azı 13 sm qalır. Salon 95 FPS-dir.
+
+Düymələri klaviaturada dəyişmək 8-ci mərhələdədir (tam ayarlar).
 
 ### Mərhələ 6. Test xəritəsi
 
@@ -357,7 +370,7 @@ Ayrıca oyunda (`OYNA.bat`), sənin ekranının ölçüsündə (2560 × 1440):
 |---|---|---|
 | Yüksək, xarici kamera | 113 FPS, pis anlarda 87 | ən azı 100, pis anlarda 80 |
 | Yüksək, boran | 101–104 | ən azı 95 |
-| Yüksək, salon və üç güzgü | 94, pis anlarda 75 | ən azı 90 |
+| Yüksək, salon və üç güzgü | 95, pis anlarda 81 | ən azı 90 |
 | Aşağı | 178–181, kölgə ilə birlikdə | ən azı 170 |
 | Ultra | 53 | ən azı 60 |
 | Gecəyə keçid (redaktorda) | ən uzun kadr 68 ms | 25 ms-dən qısa |

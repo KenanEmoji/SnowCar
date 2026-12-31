@@ -51,7 +51,14 @@ const icon = {
 };
 /** All warning lamps lit, on black. The material shows each one only while it is on. */
 export const lamps = () => canvas(420, 900, (g, w, h) => { g.fillStyle = '#000'; g.fillRect(0, 0, w, h); const on = (c) => { g.fillStyle = g.strokeStyle = c; }; on('#38ff6a'); icon.arrow(g, 78, 92, 52, -1); icon.arrow(g, w - 78, 92, 52, 1); icon.beam(g, 82, 744, 40, false); on('#4d9bff'); icon.beam(g, w / 2, 744, 40, true); on('#ff3b2c'); icon.brake(g, w - 82, 744, 40); on('#ffb020'); g.font = `800 64px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('4×4', w / 2 + 60, 850); on('#ff3b2c'); icon.belt(g, 82, 848, 38); }, { srgb: true });
-export const radio = () => canvas(1024, 300, (g, w, h) => {
-  const back = g.createLinearGradient(0, 0, w, h); back.addColorStop(0, '#04121c'); back.addColorStop(1, '#0a0f1f'); g.fillStyle = back; g.fillRect(0, 0, w, h); g.textBaseline = 'middle'; g.textAlign = 'left'; g.fillStyle = '#7ecbff'; g.font = `600 44px ${FONT}`; g.fillText('FM1   ST', 34, 46); g.fillStyle = '#ffffff'; g.font = `800 136px ${FONT}`; g.fillText('104.5', 28, 144); g.fillStyle = '#ff8a4a'; g.font = `600 50px ${FONT}`; g.fillText('QAR FM', 318, 170);
-  for (let i = 0; i < 6; i++) { g.fillStyle = i === 2 ? '#ff8a4a' : 'rgba(140,190,230,.18)'; g.beginPath(); g.roundRect(30 + i * 162, 236, 148, 48, 9); g.fill(); g.fillStyle = i === 2 ? '#101010' : '#cfe6f8'; g.font = `600 36px ${FONT}`; g.textAlign = 'center'; g.fillText(['88.2', '94.0', '104.5', '105.7', '106.3', '107.7'][i], 104 + i * 162, 261); }
-}, { srgb: true });
+/** The radio's three stations one under the other, 1024 x 300 each: the material shows the one that plays. */
+export const STATIONS = [['104.5', 'QAR FM'], ['106.3', 'YOL FM'], ['88.2', 'DAĞ FM']];
+export const radio = () => canvas(1024, 900, (g, w) => STATIONS.forEach(([mhz, name], n) => {
+  const h = 300; g.save(); g.translate(0, n * h); const back = g.createLinearGradient(0, 0, w, h); back.addColorStop(0, '#04121c'); back.addColorStop(1, '#0a0f1f'); g.fillStyle = back; g.fillRect(0, 0, w, h); g.textBaseline = 'middle'; g.textAlign = 'left'; g.fillStyle = '#7ecbff'; g.font = `600 44px ${FONT}`; g.fillText('FM1   ST', 34, 46); g.fillStyle = '#ffffff'; g.font = `800 136px ${FONT}`; g.fillText(mhz, 28, 144); g.fillStyle = '#ff8a4a'; g.font = `600 50px ${FONT}`; g.fillText(name, 318, 170);
+  ['88.2', '94.0', '104.5', '105.7', '106.3', '107.7'].forEach((t, i) => { const on = t === mhz; g.fillStyle = on ? '#ff8a4a' : 'rgba(140,190,230,.18)'; g.beginPath(); g.roundRect(30 + i * 162, 236, 148, 48, 9); g.fill(); g.fillStyle = on ? '#101010' : '#cfe6f8'; g.font = `600 36px ${FONT}`; g.textAlign = 'center'; g.fillText(t, 104 + i * 162, 261); }); g.restore();
+}), { srgb: true });
+/** A knob that lies over a fixed one of the dash and turns: 1 cm across, scaled by the game. The mark stands at the top. */
+export function knob() {
+  const g = new T.Group(), k = new Kit({ ao: true }); k.add(M.rubber, cyl(0.0050, 0.0052, 48, 0.0052).rotateZ(PI / 2), 0, 0, 0); for (let q = 0; q < 30; q++) { const a = (q / 30) * 2 * PI; k.add(M.rubber, box(0.0046, 0.0005, 0.0005, 0.0002), 0.0002, Math.cos(a) * 0.00505, Math.sin(a) * 0.00505); }
+  k.add(M.steel, new T.TorusGeometry(0.0048, 0.00026, 8, 48).rotateY(PI / 2), -0.0026, 0, 0); k.add(M.lid, box(0.0003, 0.0021, 0.00056, 0.0001), -0.00268, 0.0032, 0); k.build(g, false); return g;
+}

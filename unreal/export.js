@@ -19,7 +19,7 @@ import { buildGround } from '../src/snow.js';
 import { EYE } from '../src/cockpit.js';
 import { dash, LEVER, mirrorHousing, sideTrim, WHEEL } from '../src/cabin-shapes.js';
 import { driver } from './driver/export.js';
-import { glyphs, items, lamps, M as IM, radio } from './items.js';
+import { glyphs, items, knob, lamps, M as IM, radio } from './items.js';
 import { buildRocks, buildTrees, ground, LAKE, Obstacles, SPAWN, track, TRAILS, WORLD_SIZE } from '../src/world.js';
 
 const save = async (name, body) => { const r = await fetch(`/__save?name=${encodeURIComponent(name)}`, { method: 'POST', body }); if (!r.ok) throw new Error(`${name}: ${await r.text()}`); };
@@ -159,7 +159,7 @@ async function car() {
   for (const [i, o] of panes.entries()) { await bake(`SM_Niva_Mirror${i}`, o, { origin: o.matrixWorld.clone(), hint: 'cabx' }); out.nodes[`Mirror${i}`] = pose(o, body); }
   await bake('SM_Niva_MirrorStalk', C.root, { skip: (o) => o.parent === C.root && !stalk.has(o), hint: 'cabx' }); await bake('SM_Niva_MirrorPods', niva.housings, { hint: 'cabx' });
   { const film = body.children.find((o) => o.material?.isShaderMaterial), old = film.material; film.material = new T.MeshStandardMaterial(); names.set(film.material, 'cab_film'); const was = film.visible; film.visible = true; await bake('SM_Niva_Film', film, { hint: 'cabx' }); film.material = old; film.visible = was; }
-  { const I = items(); named(IM, 'item'); for (const [n, { group, at, turn }] of Object.entries(I)) { await bake(`SM_Item_${n}`, group, { hint: 'item' }); group.position.set(...at); group.rotation.set(turn[2], turn[1], turn[0], 'YZX'); group.updateMatrixWorld(true); out.nodes[`Item${n}`] = pose(group, group); const p = new T.Vector3(), q = new T.Quaternion(), s = new T.Vector3(); group.matrixWorld.decompose(p, q, s); out.nodes[`Item${n}`] = { p: V(p), q: [q.x, q.y, q.z, q.w], s: V(s) }; } }
+  { const I = items(); named(IM, 'item'); await bake('SM_Niva_Knob', knob(), { hint: 'item' }); for (const [n, { group, at, turn }] of Object.entries(I)) { await bake(`SM_Item_${n}`, group, { hint: 'item' }); group.position.set(...at); group.rotation.set(turn[2], turn[1], turn[0], 'YZX'); group.updateMatrixWorld(true); out.nodes[`Item${n}`] = pose(group, group); const p = new T.Vector3(), q = new T.Quaternion(), s = new T.Vector3(); group.matrixWorld.decompose(p, q, s); out.nodes[`Item${n}`] = { p: V(p), q: [q.x, q.y, q.z, q.w], s: V(s) }; } }
   await picture('T_Glyphs', glyphs(), false); await picture('T_Lamps', lamps(), true); await picture('T_Radio', radio(), true);
   for (const [n, o] of [['Lever', lever], ['Handbrake', brake], ['Wheel', rim]]) out.nodes[n].euler = [o.rotation.x, o.rotation.y, o.rotation.z];
   await chassis(niva);

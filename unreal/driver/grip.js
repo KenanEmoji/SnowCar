@@ -10,7 +10,7 @@ export function sitIn(card) {
   const mirror = card.wheel.at[2] > 0, m = (p) => (mirror ? [p[0], p[1], -p[2]] : [...p]), w = card.wheel, tilt = w.tilt * DEG, L = card.gearbox.lever, B = card.handbrake;
   UP.set(Math.sin(tilt), Math.cos(tilt), 0); FACE.set(-Math.cos(tilt), Math.sin(tilt), 0);
   return Object.assign(car, { card, mirror, wheel: { ...w, x: w.at[0], y: w.at[1], z: m(w.at)[2], tilt }, z: m(w.at)[2], shoulders: card.seat.shoulders, pedals: card.pedals, spokes: { arcs: (card.spokes?.arcs ?? []).map(([a, b]) => (mirror ? [-b * DEG, -a * DEG] : [a * DEG, b * DEG])), back: card.spokes?.back ?? 0.02 },
-    lever: L && { ...L, at: m(L.at), lean: L.lean * DEG }, handbrake: B && { ...B, at: m(B.at), lean: B.lean * DEG }, belt: card.belt && Object.fromEntries(Object.entries(card.belt).map(([k, p]) => [k, m(p)])), buttons: card.buttons.map((b) => ({ ...b, at: m(b.at), fingers: m(b.fingers), palm: m(b.palm) })) });
+    lever: L && { ...L, at: m(L.at), lean: L.lean * DEG }, handbrake: B && { ...B, at: m(B.at), lean: B.lean * DEG }, belt: card.belt && Object.fromEntries(Object.entries(card.belt).map(([k, p]) => [k, m(p)])), buttons: card.buttons.map((b) => ({ ...b, at: m(b.at), fingers: m(b.fingers), palm: m(b.palm), push: b.push && m(b.push), turn: b.turn && (mirror ? -b.turn : b.turn) })) });
 }
 const LEATHER = 0.0004;
 export const rimPoint = (a, phi = 0, off = 0, zc = -car.z) => V(car.wheel.x, car.wheel.y, zc).addScaledVector(radial(a), car.wheel.r + off * Math.cos(phi)).addScaledVector(FACE, off * Math.sin(phi));

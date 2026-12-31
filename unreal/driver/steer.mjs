@@ -3,7 +3,7 @@
 import * as T from 'three';
 import { car, goodHold, holdRim, holdSpoke, onRim, PLACES, SHOULDER, sitIn, solveArm, spokeAt, V, wristOf, style, L2 } from './grip.js';
 import { FINGERS, joints } from './hand.js';
-import { brake, lever, touch } from './poses.js';
+import { brake, lever, reach } from './poses.js';
 import { tip } from './card.js';
 import { beltHands } from './belt.js';
 import fs from 'node:fs';
@@ -23,8 +23,8 @@ function prepare(card, fps, solid = null) {
   SOLID = solid;
   sitIn(card); FPS = fps; DT = 1 / FPS; TURN = car.wheel.turn * Math.PI / 180; table = []; for (let i = 0; i <= 44; i++) table.push(onRim(-1.4 + i * 0.1, car.z));
   if (solid) { bones = []; for (let i = 0; i <= 44; i++) bones.push([holdRim, holdSpoke].map((hold) => { const h = hold(-1.4 + i * 0.1, car.z), J = joints(h.pose).map((c) => c.map((p) => V(...p).applyQuaternion(h.quat).add(h.pos))); return [0, 1, 2, 3].map((f) => [0, 1, 2].flatMap((k) => [0.3, 0.65, 1].map((u) => J[f][k].clone().lerp(J[f][k + 1], u)))); })); }
-  LEFT = car.belt ? Object.values(beltHands()) : [];
-  JOBS = [null, car.lever && lever(), car.handbrake && brake(), ...car.buttons.map((b) => touch(V(...b.at), V(...b.fingers), V(...b.palm), tip))];
+  const B = car.buttons.map((b) => reach(b, tip)); LEFT = [...(car.belt ? Object.values(beltHands()) : []), ...B.filter((b) => b.hand < 0).map((b) => b.from)];
+  JOBS = [null, car.lever && lever(), car.handbrake && brake(), ...B.filter((b) => b.hand > 0).map((b) => b.from)];
 }
 const rim = (a) => { const x = clamp((a + 1.4) / 0.1, 0, 43.999), i = Math.floor(x), p = table[i], q = table[i + 1]; return { pos: p.pos.clone().lerp(q.pos, x - i), quat: p.quat.clone().slerp(q.quat, x - i) }; };
 const THICK = [[0, 0.036], [0.034, 0.048], [0.06, 0.050], [0.13, 0.0525], [0.22, 0.058], [L2, 0.062]], thick = (d) => { for (let i = 1; i < THICK.length; i++) if (d <= THICK[i][0]) { const [a, b] = [THICK[i - 1], THICK[i]]; return a[1] + (b[1] - a[1]) * (d - a[0]) / (b[0] - a[0]); } return 0.062; };
@@ -67,12 +67,12 @@ function arm(aim, side) {
 }
 const gap = (L, R) => { let best = [9]; for (const p of L.points) for (const q of R.points) { const d = p[0].distanceTo(q[0]) - p[1] - q[1]; if (d < best[0]) best = [d, p[2], q[2]]; } return best; };
 /** path(t) is where the front wheels want the steering wheel; jobs is a list of [time, job, how long] for the right hand. */
-export function run(path, seconds, jobs = [], belt = -1) {
+export function run(path, seconds, jobs = [], belt = -1, press = 0) {
   const L = new Hand(-1), R = new Hand(1), w = { target: 0, soft: 0, now: 0, steady: 0 }; let worst = [9], covered = 0, both = 0, deep = 0, touching = 0, n = 0, jump = 0; const queue = jobs.map((j) => [...j]); let back = 0, step = 0;
   for (let t = 0; t < seconds; t += DT, n++) {
     if (queue.length && t >= queue[0][0] && R.go >= 1) { const [, job, wait] = queue.shift(); R.send(job, 0, 0.3); back = t + 0.3 + wait; }
     // the left hand fetches the tongue, pulls it across, holds it for a moment and comes back
-    if (belt >= 0 && L.go >= 1) { if (step === 0 && t >= belt) { L.send(1, 0, 0.5); step = 1; } else if (step === 1) { L.send(2, 0, 0.75); step = 2; } else if (step === 2 && t > belt + 1.4) { L.send(0, RULES.home, 0.42); step = 3; } }
+    if (press && L.go >= 1) { if (step === 0 && t >= belt) { L.send(press, 0, 0.34); step = 1; } else if (step === 1 && t > belt + 0.6) { L.send(0, RULES.home, 0.36); step = 2; } } else if (belt >= 0 && L.go >= 1) { if (step === 0 && t >= belt) { L.send(1, 0, 0.5); step = 1; } else if (step === 1) { L.send(2, 0, 0.75); step = 2; } else if (step === 2 && t > belt + 1.4) { L.send(0, RULES.home, 0.42); step = 3; } }
     if (R.job && t > back && R.go >= 1) R.send(0, RULES.home, 0.36);
     w.target += clamp(path(t) - w.target, -14 * DT, 14 * DT); w.soft = to(w.soft, w.target, 11); const was = w.now; w.now += clamp(w.soft - w.now, -8 * DT, 8 * DT); const dw = w.now - was; w.steady = Math.abs(dw) < 0.35 * DT ? w.steady + DT : 0;
     const pl = L.now.pos.clone(), pr = R.now.pos.clone(); L.turn(dw, R, w); R.turn(dw, L, w); L.hold(); R.hold();
@@ -103,6 +103,7 @@ export function checkArms(card, fps = 90, solid = null) {
   worstOf('driving at random', Array.from({ length: 12 }, () => { const s = Array.from({ length: 40 }, () => (rnd() * 2 - 1) * M), l = 0.25 + rnd() * 0.9; return run((t) => s[Math.floor(t / l) % 40], 12); }));
   worstOf('shifting and pressing in a turn', jobs.flatMap((job) => [-M, -0.6 * M, -0.3 * M, 0.3 * M, 0.6 * M, M].flatMap((x) => [0.2, 0.45, 0.8].map((d) => run((t) => (t < 0.3 ? 0 : t < 2.6 ? x : -x), 5, [[0.3 + d, job, 0.5], [2.7 + d, job, 0.5]])))));
   if (LEFT.length) worstOf('putting the belt on while driving', [-0.3, -0.1, 0, 0.1, 0.3].flatMap((x) => [0.4, 0.8].map((b) => run((t) => (t < 0.3 ? 0 : x * M), 4, [], b))));
+  const other = car.belt ? 2 : 0; if (LEFT.length > other) worstOf('the left hand at its buttons', LEFT.slice(other).flatMap((_, i) => [-0.3, 0, 0.3].map((x) => run((t) => (t < 0.3 ? 0 : x * M), 3, [], 0.5, other + 1 + i))));
   console.log(low > 0 ? `the arms never touch: at least ${(low * 100).toFixed(1)} cm of air` : `THE ARMS TOUCH: ${(low * 100).toFixed(1)} cm`); checkArms.deepest = deepest; checkArms.share = share; return low;
 }
 if (process.argv[1]?.replaceAll('\\', '/').endsWith('driver/steer.mjs')) {

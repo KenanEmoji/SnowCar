@@ -39,12 +39,14 @@ Heç nəyi dəyişməməli olan işdən əvvəl və sonra: `drive.sh qovluq`, so
 | `py/materials.py`, `py/mat.py`, `py/clouds.py`, `py/fixes_mat.py` | oyunun GLSL shader-lərinin Unreal qarşılığı |
 | `py/meshes.py`, `py/reimport.py` | Nanite, toqquşma, material təyini, seçilmiş modeli yeniləmək |
 | `driver/` | sürücü: `hand.js` (əlcəyin forması və sümükləri), `grip.js` (sükanı hər bucaqda tutmaq, dirsək), `poses.js` (ötürücü, əyləc, düymə), `arm.js`, `body.js`, `belt.js` (bədənin üstündə gərilmiş kəmər, dil), `glove-bake.js` (dəri və tikiş şəkilləri), `export.js`; `look.mjs` əlin şəklini redaktorsuz çəkir, `check.mjs` barmaqla sükanın məsafəsini, `steer.mjs` bütün sükan bucaqlarında iki qolun arasındakı boşluğu ölçür, `card.mjs` karta görə hamısını hesablayır; `steer.mjs` barmaqları əsl sükan forması ilə də tutuşdurur, `head.mjs` başın ekranda neçə faiz yelləndiyini oyunun jurnalından oxuyur |
-| `items.js` | telefon, stəkan, kağızlar, düymə işarələri, radio ekranı |
+| `items.js` | telefon, stəkan, kağızlar, düymə işarələri, radio ekranı, fırlanan dəstək |
 | `py/cabin.py`, `py/bring.py` | salonun materialları, ekranlar, güzgü şəkilləri; seçilmiş modelləri idxal etmək |
 | `cars/` | salon kartları: bir maşının sürücü üçün lazım olan bütün ölçüləri |
 | `py/driver.py` | `BP_Driver` və `BP_CabinCard`: döndərmə, sürət atma, düymə növbəsi, kəmər, qollar, ayaq, başın yayı, siçanla baxmaq; hər şeyi kartdan oxuyur |
-| `py/cabin_life.py` | Niva-nın öz tərəfi: sürücünü oturtmaq, düymələrin işi, güzgülər, ekranlar, buz, asılqan və kağızlar |
+| `py/cabin_life.py` | Niva-nın öz tərəfi: sürücünü oturtmaq, hər düymənin işi və adı, dəstəklər, radio, qızdırıcı, güzgülər, ekranlar, buz, asılqan və kağızlar |
 | `py/car.py`, `py/car_logic.py` | `BP_Niva`: fizika, hissələr, işıqlar, pəncərələr, qar izləri |
+| `radio.mjs` | radionun üç musiqisi, notla yazılıb (başqasının mahnısı deyil) |
+| `press.mjs` | test oyununda hər düyməyə baxır, klikləyir, işin görüldüyünü yoxlayır |
 | `sounds.mjs`, `py/sounds.py`, `py/car_sound.py` | mühərrik, külək, qar, sürüşmə, düymə və rele səsləri |
 | `py/car_drive.py`, `py/car_spray.py` | brauzerdəki sürüş hissi: əyləc, sürüşmə, drift, dayanma; təkər altından qar tozu |
 | `py/ui.py`, `py/wbp.py` | menyu, qrafika ayarları, sürət göstəricisi və mini xəritə; widget-ləri mətndən quran köməkçi |

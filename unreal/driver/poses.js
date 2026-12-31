@@ -1,6 +1,6 @@
 // Where the hands go besides the rim, and how the fingers lie there. Right-hand space (the car's space).
 import * as T from 'three';
-import { FINGERS } from './hand.js';
+import { FINGERS, joints } from './hand.js';
 import { car, closeFingers, V } from './grip.js';
 export const place = (centre, y, z, hold) => { y = y.clone().normalize(); z = z.clone(); z.addScaledVector(y, -z.dot(y)).normalize(); const quat = new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(y.clone().cross(z), y, z)); return { quat, pos: centre.clone().addScaledVector(y, -hold[0]).addScaledVector(z, -hold[1]) }; };
 const worldOf = (h) => (p) => V(...p).applyQuaternion(h.quat).add(h.pos), flat = (a, b, c) => FINGERS.map((_, i) => [a + i * 0.03, b, c]);
@@ -24,3 +24,11 @@ export const FREE = { // hands in the air
 export function press(target, y, z) { return place(target, y, z, [0, 0]); }
 /** Pressing a button with the forefinger: where the hand is while its tip touches the target. */
 export const touch = (target, y, z, tip) => { const h = place(target, y, z, [0, 0]); h.pos.sub(V(...tip).applyQuaternion(h.quat)); return h; };
+/** Thumb and first finger meet here, in hand space. */
+export const pinch = () => { const j = joints(FREE.pinch), a = j[0][3], b = j[4][3]; return a.map((v, i) => (v + b[i]) / 2); };
+/** The hand at a button of the card: when it arrives and when it has pushed or turned. The left hand lives in a mirrored car. */
+export function reach(b, tip) {
+  const left = b.hand === 'left', m = (p) => (left ? V(p[0], p[1], -p[2]) : V(...p)), knob = b.turn !== undefined, at = m(b.at), from = touch(at, m(b.fingers), m(b.palm), knob ? pinch() : tip), to = { pos: from.pos.clone(), quat: from.quat.clone() };
+  if (knob) { const q = new T.Quaternion().setFromAxisAngle(V(1, 0, 0), (left ? -1 : 1) * b.turn * Math.PI / 180 / 2), back = q.clone().invert(); to.pos.sub(at).applyQuaternion(q).add(at); to.quat.premultiply(q); from.pos.sub(at).applyQuaternion(back).add(at); from.quat.premultiply(back); } else to.pos.add(m(b.push ?? [0, 0, 0]));
+  return { hand: left ? -1 : 1, knob, from, to };
+}

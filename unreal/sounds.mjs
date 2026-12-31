@@ -3,6 +3,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { rng } from '../src/noise.js';
+import { stations } from './radio.mjs';
 
 const RATE = 48000, dest = path.resolve(process.argv[2] ?? 'unreal-export/snd'), PI2 = Math.PI * 2, info = {};
 fs.mkdirSync(dest, { recursive: true });
@@ -10,7 +11,7 @@ fs.mkdirSync(dest, { recursive: true });
 /** Biquad with the Web Audio formulas: lowpass Q is in dB, bandpass Q is plain. */
 function filter(x, type, f, q) {
   const w = (PI2 * f) / RATE, c = Math.cos(w), a = Math.sin(w) / (2 * (type === 'lowpass' ? 10 ** (q / 20) : q));
-  const b = type === 'lowpass' ? [(1 - c) / 2, 1 - c, (1 - c) / 2] : [a, 0, -a], a0 = 1 + a, a1 = -2 * c, a2 = 1 - a, y = new Float64Array(x.length);
+  const b = type === 'lowpass' ? [(1 - c) / 2, 1 - c, (1 - c) / 2] : type === 'highpass' ? [(1 + c) / 2, -1 - c, (1 + c) / 2] : [a, 0, -a], a0 = 1 + a, a1 = -2 * c, a2 = 1 - a, y = new Float64Array(x.length);
   for (let i = 0, x1 = 0, x2 = 0, y1 = 0, y2 = 0; i < x.length; i++) { const v = (b[0] * x[i] + b[1] * x1 + b[2] * x2 - a1 * y1 - a2 * y2) / a0; x2 = x1; x1 = x[i]; y2 = y1; y1 = v; y[i] = v; }
   return y;
 }
@@ -37,6 +38,9 @@ const tick = (name, seed, ...hits) => {
 };
 tick('S_Gear', 21, [420, 0.5, 0.05], [190, 0.55, 0.08, 0.12]); tick('S_RelayOn', 31, [2300, 0.34, 0.012]); tick('S_RelayOff', 41, [1750, 0.34, 0.012]);
 tick('S_Switch', 51, [1500, 0.4, 0.03]); tick('S_Hazard', 61, [900, 0.4, 0.03]); tick('S_WindowKey', 71, [1200, 0.3, 0.02]); tick('S_NoShift', 81, [260, 0.4, 0.05]);
+// ---- the heater's fan, and what the radio plays
+{ const n = RATE * 4, x = seamless(noise(17, n), 'lowpass', 620, 0.3), y = Float64Array.from(x, (v, i) => v + 0.05 * Math.sin(PI2 * 118 * i / RATE) + 0.03 * Math.sin(PI2 * 236 * i / RATE)); save('S_Fan', y, true); }
+stations(RATE, seamless).forEach((y, i) => save(`S_Radio${i}`, y, true));
 // ---- seat belt: the strap running out of its reel, the tongue snapping in and springing out, and the reminder
 { const n = Math.floor(RATE * 0.72), z = filter(noise(91, n + 2000), 'bandpass', 2600, 0.8), y = new Float64Array(n); for (let i = 0; i < n; i++) { const t = i / RATE, tooth = (t * (70 + 60 * Math.sin(Math.min(1, t / 0.6) * Math.PI))) % 1; y[i] = z[2000 + i] * (0.35 + 0.65 * Math.exp(-tooth * 7)) * Math.sin(Math.min(1, t / 0.72) * Math.PI) ** 0.6 * 0.30; } save('S_BeltPull', y, false); }
 tick('S_BeltClick', 101, [3100, 0.55, 0.018], [1250, 0.60, 0.035, 0.006], [2300, 0.35, 0.02, 0.030]); tick('S_BeltOff', 111, [1700, 0.5, 0.025], [2900, 0.35, 0.05, 0.028], [640, 0.30, 0.06, 0.05]);

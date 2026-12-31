@@ -121,7 +121,7 @@ b.write(f'''
     (set `self.Open` (not (`self.Open`))) (set `self.Dragging` false)
     (if (`self.Open`)
       ; nobody drives from up here, and a key held down now must not stay down
-      {setn('HandOn', 'false')} {setn('Flash', 'false')} {setn('Rest', 'true')} (`Actor.DisableInput` (`self.Niva`) {PC})
+      {setn('HandKey', 'false')} {setn('Flash', 'false')} {setn('Rest', 'true')} (`Actor.DisableInput` (`self.Niva`) {PC})
       {setn('MapOn', 'true')} (`{NIVA}.ApplyCamera` (`self.Niva`))
       (`WidgetBlueprintLibrary.SetInputMode_GameAndUIEx` {PC} null "DoNotLock" false true)
       (set `PlayerController.bShowMouseCursor` {PC} true)

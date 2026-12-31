@@ -3,8 +3,7 @@ import * as T from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { bodyAt } from './body.js';
 import { car, V } from './grip.js';
-import { joints } from './hand.js';
-import { FREE, touch } from './poses.js';
+import { pinch, touch } from './poses.js';
 const WIDE = 0.0465, THICK = 0.0013, LIFT = 0.0035;
 const slope = (p) => { const e = 0.002, d = (x, y, z) => bodyAt(p.x + x, p.y + y, p.z + z); return V(d(e, 0, 0) - d(-e, 0, 0), d(0, e, 0) - d(0, -e, 0), d(0, 0, e) - d(0, 0, -e)).normalize(); };
 /** A string pulled tight between the ends of a path without entering the body. */
@@ -46,7 +45,6 @@ const chestGap = (g) => { let far = 0; for (let i = 0; i < g.position.length; i 
 /** One metre of strap along +x, its broad side up: the game puts it between two points and stretches it. */
 function ribbonPiece() { const g = box(1, THICK, WIDE, 0.0005).translate(0.5, 0, 0); return { position: g.attributes.position.array, normal: g.attributes.normal.array, uv: g.attributes.uv.array, index: Array.from({ length: g.attributes.position.count }, (_, i) => i) }; }
 /** Where the left hand is when it takes the hanging tongue and when it pushes it into the buckle, in right-hand space, and where in the hand the tongue is held. */
-export const pinch = () => { const j = joints(FREE.pinch), a = j[0][3], b = j[4][3]; return a.map((v, i) => (v + b[i]) / 2); };
 export function beltHands() {
   const m = (p) => V(p[0], p[1], -p[2]), B = car.belt, tip = pinch(); // the left hand lives in a mirrored car
   return { hang: touch(m(B.hang).add(V(0.012, 0, -0.006)), V(-0.42, 0.10, 0.90), V(-0.86, -0.12, -0.40), tip), buckle: touch(m(B.buckle).add(V(0.016, 0.042, 0)), V(-0.52, -0.70, -0.42), V(-0.62, 0.28, 0.72), tip) };

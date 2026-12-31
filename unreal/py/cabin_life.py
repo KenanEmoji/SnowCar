@@ -15,12 +15,17 @@ for i in range(3):
     for n, v in FLAGS.items(): x = unreal.EngineShowFlagsSetting(); x.set_editor_property('show_flag_name', n); x.set_editor_property('enabled', v); L.append(x)
     o.set_editor_property('show_flag_settings', L)
 for n in ('Phone', 'Cup', 'Papers'): d = C['nodes'][f'Item{n}']; (P.add(f'Item{n}', unreal.StaticMeshComponent, static_mesh=M_(f'SM_Item_{n}'), relative_location=pos(d['p']), relative_rotation=rot(d['q']).rotator(), cast_shadow=n != 'Papers'))
+# ---- knobs that turn: they lie over the fixed ones of the dash. The lamp in the roof
+sx = lambda y: 0.235 - (y - 1) * 0.09; KNOBS = dict(KnobFan=((sx(0.988) - 0.0088, 0.988, 0.03), 4.27), KnobAir=((sx(0.988) - 0.0088, 0.988, 0.118), 4.27), KnobRadio=((sx(0.888) - 0.0107, 0.889, -0.039), 3.13), KnobLight=((0.2743, 1.045, -0.635), 4.13))
+for n, (p, k) in KNOBS.items(): P.add(n, unreal.StaticMeshComponent, static_mesh=M_('SM_Niva_Knob'), relative_location=pos(p), relative_scale3d=unreal.Vector(k, k, k), cast_shadow=False)
+P.add('RoofLight', unreal.PointLightComponent, relative_location=pos((-0.04, 1.555, 0)), intensity_units=unreal.LightUnits.CANDELAS, intensity=0.09, attenuation_radius=210.0, source_radius=4.0, light_color=unreal.Color(r=255, g=214, b=160, a=255), cast_shadows=False, visible=False)
+P.add('RoofLens', unreal.StaticMeshComponent, static_mesh=EAL.load_asset('/Engine/BasicShapes/Plane'), relative_location=pos((-0.03, 1.5905, 0)), relative_rotation=unreal.Rotator(roll=180, pitch=0, yaw=0), relative_scale3d=unreal.Vector(0.046, 0.094, 1), cast_shadow=False, visible=False).set_material(0, EAL.load_asset(f'{ROOT}/Materials/M_RoofLens'))
 P.save()
 # ---- what they do
 b = Bp('BP_Niva'); b.var(f'{DRIVER} Object Reference', 'Driver'); b.var(f'{CARD} Object Reference', 'Card')
-b.var('Boolean', 'MapOn', 'Inside', 'HandOn', 'WantLeft', 'WantRight', 'Hazard', 'SeatWas'); b.var('Integer', 'MirrorMode', 'CamIndex', 'MirrorTurn', 'Signal', 'Beam'); b.var('Vector Structure', 'SpeedWas', 'Accel')
-b.var('Float', 'Km', 'Volume', 'Level', 'SwingX', 'SwingY', 'SwingVX', 'SwingVY', 'SlideX', 'SlideY', 'SlideVX', 'SlideVY', 'WipePhase', 'WinLeft', 'FrostNow', 'CarSnow', 'ChimeAge', 'ChimeWait')
-b.fn('StartDriver', 'AskPress', 'Pressed', 'MoveItems', 'MoveFaces', 'MoveMirrors', 'MoveDriver')
+b.var('Boolean', 'MapOn', 'Inside', 'HandOn', 'WantLeft', 'WantRight', 'Hazard', 'SeatWas', 'HandKey', 'HandLatch', 'AirUp', 'RoofOn', 'AskMap', 'KeysJK'); b.var('Integer', 'WipeMode', 'Station', 'LastStation', 'Heard', 'Fan'); b.var('Integer', 'MirrorMode', 'CamIndex', 'MirrorTurn', 'Signal', 'Beam'); b.var('Vector Structure', 'SpeedWas', 'Accel')
+b.var('Float', 'Km', 'Volume', 'Level', 'SwingX', 'SwingY', 'SwingVX', 'SwingVY', 'SlideX', 'SlideY', 'SlideVX', 'SlideVY', 'WipePhase', 'WinLeft', 'FrostNow', 'CarSnow', 'ChimeAge', 'ChimeWait', 'GoalL', 'GoalR', 'LatchTime', 'WipeDry', 'TurnFan', 'TurnAir', 'TurnRadio', 'TurnLight', 'Music')
+b.var('String', 'Name'); b.fn('StartDriver', 'AskPress', 'Pressed', 'Released', 'NameOf', 'MoveKnobs', 'MoveItems', 'MoveFaces', 'MoveMirrors', 'MoveDriver')
 D_ = '(`self.Driver`)'; tell = lambda n, v: f'(set `{DRIVER}.{n}` {D_} {v})'
 hidden = lambda i: [f'(`self.{n}`)' for n in ('Glass', 'Film', 'MirrorPods', 'MirrorStalk', 'Mirror0', 'Mirror1', 'Mirror2', 'ItemPhone', 'Charm', 'Wiper0', 'Wiper1') + (('DoorGlassL', 'DoorGlassR') if i else ())] + [f'(`{DRIVER}.{n}` {D_})' for n in ('HandL', 'HandR', 'ArmL', 'ArmR', 'DriverBody', 'DriverLeg', 'Belt', 'Tongue', 'Strap', 'Strap2')]
 chain = ' '.join(f'(`SceneCaptureComponent.HideComponent` (`self.MirrorCam{i}`) {n})' for i in range(3) for n in hidden(i))
@@ -35,8 +40,45 @@ b.write(f'''
   {chain})
 (fn `Pressed`
   (params (Which :type Integer))
-  ; what the buttons of the Niva's card do: 0 hazard lights, 1 left window, 2 right window
-  (switch `int` Which (:`0` (set `self.Hazard` (not (`self.Hazard`))) {snd("S_Hazard")}) (:`1` (set `self.WantLeft` (not (`self.WantLeft`))) {snd("S_WindowKey")}) (:`2` (set `self.WantRight` (not (`self.WantRight`))) {snd("S_WindowKey")})))
+  ; what the buttons of the Niva's card do, in the card's order. 100: the handbrake was clicked and stays as it is now
+  (if (== Which 100) (set `self.HandLatch` (not (`self.HandLatch`))) (set `self.LatchTime` 0.0) {snd("S_Gear")}
+  (else (switch `int` Which (:`0` (set `self.Hazard` (not (`self.Hazard`))) {snd("S_Hazard")})
+    (:`1` (set `self.WantLeft` (not (`self.WantLeft`))) (set `self.GoalL` {sf('1.0', '0.0', '(`self.WantLeft`)')}) {snd("S_WindowKey")})
+    (:`2` (set `self.WantRight` (not (`self.WantRight`))) (set `self.GoalR` {sf('1.0', '0.0', '(`self.WantRight`)')}) {snd("S_WindowKey")})
+    (:`3` (set `self.Beam` (select `int` (`self.Beam`) :`0` 1 :`1` 2 :`2` 0)) {snd("S_Switch")})
+    (:`4` (set `self.BlinkTime` 0.0) (set `self.Armed` 0.0) (set `self.Signal` (select `int` (+ 1 (`self.Signal`)) :`0` 1 :`1` -1 :`2` 0)) {snd("S_Switch")})
+    (:`5` (set `self.WipeMode` (mod (+ 1 (`self.WipeMode`)) 3)) {snd("S_Switch")})
+    (:`6` (if (> (`self.Station`) 0) (set `self.LastStation` (`self.Station`)) (set `self.Station` 0) (else (set `self.Station` (`KismetMathLibrary.Max` 1 (`self.LastStation`))))) {snd("S_RelayOn")})
+    (:`7` (if (> (`self.Station`) 0) (set `self.Station` (+ 1 (mod (`self.Station`) 3)))) {snd("S_RelayOff")})
+    (:`8` (set `self.Fan` (mod (+ 1 (`self.Fan`)) 5)) {snd("S_Switch")})
+    (:`9` (set `self.AirUp` (not (`self.AirUp`))) {snd("S_Switch")})
+    (:`10` (set `self.RoofOn` (not (`self.RoofOn`))) (`SceneComponent.SetVisibility` (links (`self.RoofLight`) (`self.RoofLens`)) (`self.RoofOn`) false) {snd("S_Switch")})
+    (:`11` (set `self.AskMap` true) {snd("S_RelayOff")})))))
+(fn `Released`
+  (params (Which :type Integer))
+  ; a window button that was held down: the glass stops where it is
+  (if (== Which 1) (set `self.GoalL` (`self.WinLeft`))) (if (== Which 2) (set `self.GoalR` (`self.WinRight`))))
+(fn `NameOf`
+  (params (Do :type Integer))
+  (returns (Out :type String))
+  ; the words beside the dot. The font has no capital of the letter that opens the word for hand, so no line starts with it
+  (switch `int` (+ 4 Do) (:`4` (set `self.Name` (select `bool` (`self.Hazard`) :`true` "Qəza işığını söndür" :`false` "Qəza işığı")))
+    (:`5` (set `self.Name` (select `bool` (`self.WantLeft`) :`true` "Sol şüşəni bağla" :`false` "Sol şüşəni aç"))) (:`6` (set `self.Name` (select `bool` (`self.WantRight`) :`true` "Sağ şüşəni bağla" :`false` "Sağ şüşəni aç")))
+    (:`7` (set `self.Name` (select `int` (`self.Beam`) :`0` "Faraları yandır" :`1` "Uzaq işıq" :`2` "Faraları söndür"))) (:`8` (set `self.Name` (select `int` (+ 1 (`self.Signal`)) :`0` "Sağa dönmə işığı" :`1` "Sola dönmə işığı" :`2` "Dönmə işığını söndür")))
+    (:`9` (set `self.Name` (select `int` (`self.WipeMode`) :`0` "Silənlər: avtomat" :`1` "Silənlər: işləyir" :`2` "Silənlər: sönülü"))) (:`10` (set `self.Name` (select `bool` (> (`self.Station`) 0) :`true` "Radionu söndür" :`false` "Radionu aç")))
+    (:`11` (set `self.Name` (select `bool` (> (`self.Station`) 0) :`true` "Başqa kanal" :`false` "Radio sönülüdür"))) (:`12` (set `self.Name` (select `int` (`self.Fan`) :`0` "Qızdırıcı: sönülü" :`1` "Qızdırıcı: 1" :`2` "Qızdırıcı: 2" :`3` "Qızdırıcı: 3" :`4` "Qızdırıcı: 4")))
+    (:`13` (set `self.Name` (select `bool` (`self.AirUp`) :`true` "İsti hava: şüşəyə" :`false` "İsti hava: ayağa"))) (:`14` (set `self.Name` (select `bool` (`self.RoofOn`) :`true` "Salon işığını söndür" :`false` "Salon işığı"))) (:`15` (set `self.Name` "Xəritəni aç"))
+    (:`3` (set `self.Name` "")) (:`2` (set `self.Name` "Kəməri tax")) (:`1` (set `self.Name` "Kəməri aç")) (:`0` (set `self.Name` (select `bool` (`self.HandLatch`) :`true` "Dayanacaq əyləcini burax" :`false` "Dayanacaq əyləcini çək"))) (:`Default` (set `self.Name` "")))
+  (return (`self.Name`)))
+(fn `MoveKnobs`
+  (params (Dt :type Float))
+  ; every knob turns to its place on the dial
+  {' '.join(f'(set `self.Turn{n}` (`KismetMathLibrary.FInterpTo` (`self.Turn{n}`) {v} Dt 13.0)) (`SceneComponent.K2_SetRelativeRotation` (`self.Knob{n}`) {rotm(f"(`self.Turn{n}`)", "0.0", "0.0")} false false)' for n, v in (('Fan', '(* 38.96 (- ' + I('(`self.Fan`)') + ' 2.0))'), ('Air', sf('60.5', '-52.9', '(`self.AirUp`)')), ('Radio', sf('25.0', '-55.0', '(> (`self.Station`) 0)')), ('Light', '(* 35.0 ' + I('(`self.Beam`)') + ')')))}
+  ; the fan, and the radio: from outside only what comes through the glass
+  (bind _open (`KismetMathLibrary.FMax` (`self.WinLeft`) (`self.WinRight`))) (bind _near {sf('1.0', '(+ 0.10 (* 0.45 _open))', '(`self.Inside`)')})
+  (`AudioComponent.SetVolumeMultiplier` (`self.FanSound`) (* 0.16 (`self.Level`) _near {I('(`self.Fan`)')})) (`AudioComponent.SetPitchMultiplier` (`self.FanSound`) (+ 0.70 (* 0.13 {I('(`self.Fan`)')})))
+  (set `self.Music` (`KismetMathLibrary.FInterpTo` (`self.Music`) (* _near {sf('0.55', '0.0', '(> (`self.Station`) 0)')}) Dt 9.0)) (`AudioComponent.SetVolumeMultiplier` (`self.RadioSound`) (* (`self.Level`) (`self.Music`))) (`AudioComponent.SetLowPassFilterFrequency` (`self.RadioSound`) {sf('18000.0', '(+ 700.0 (* 5000.0 _open))', '(`self.Inside`)')})
+  (if (and (> (`self.Station`) 0) (!= (`self.Station`) (`self.Heard`))) (set `self.Heard` (`self.Station`)) (`AudioComponent.SetSound` (`self.RadioSound`) (select `int` (- (`self.Station`) 1) :`0` "{ROOT}/Sounds/S_Radio0.S_Radio0" :`1` "{ROOT}/Sounds/S_Radio1.S_Radio1" :`2` "{ROOT}/Sounds/S_Radio2.S_Radio2" :!type `SoundBase Object Reference`)) (`AudioComponent.Play` (`self.RadioSound`) (* 7.0 {I('(`self.Station`)')}))))
 (fn `AskPress`
   (params (Which :type Integer))
   ; in the cabin the driver's finger presses the button when it is free. Seen from outside it works at once
@@ -65,11 +107,13 @@ b.write(f'''
   (bind (_yy _mm _dd _hh _mi _ss _ms) (`KismetMathLibrary.BreakDateTime` (`KismetMathLibrary.Now`))) (bind _storm (`KismetMaterialLibrary.GetScalarParameterValue` {MPC} "Storm")) (bind _night (`KismetMaterialLibrary.GetScalarParameterValue` {MPC} "Night"))
   (`KismetMaterialLibrary.SetVectorParameterValue` {MPC} "Dash" (`KismetMathLibrary.MakeColor` {I("_hh")} {I("_mi")} (- -6.0 (* 8.0 _storm) (* 5.0 _night)) (`self.Km`)))
   (`KismetMaterialLibrary.SetVectorParameterValue` {MPC} "Lamps" (`KismetMathLibrary.MakeColor` {sf("1.0", "0.0", "(and (`self.Lit`) (or (`self.Hazard`) (== (`self.Signal`) -1)))")} {sf("1.0", "0.0", "(and (`self.Lit`) (or (`self.Hazard`) (== (`self.Signal`) 1)))")} {sf("1.0", "0.0", "(!= (`self.Beam`) 0)")} {sf("1.0", "0.0", "(or (`self.Flash`) (== (`self.Beam`) 2))")}))
-  (`KismetMaterialLibrary.SetVectorParameterValue` {MPC} "Lamps2" (`KismetMathLibrary.MakeColor` {sf("1.0", "0.0", "(`self.HandOn`)")} {sf("1.0", "0.0", "(> " + ab("(`KismetMathLibrary.Dot_VectorVector` (`self.GetVelocity`) (`self.GetActorRightVector`))") + " 220.0)")} (+ 1.0 {I(f"(`KismetMathLibrary.Clamp` (`{DRIVER}.LeverGear` (`self.Driver`)) -1 5)")}) (`self.WipePhase`)))
+  (`KismetMaterialLibrary.SetVectorParameterValue` {MPC} "Lamps2" (`KismetMathLibrary.MakeColor` {sf("1.0", "0.0", "(`self.HandOn`)")} {sf("1.0", "0.0", "(> " + ab("(`KismetMathLibrary.Dot_VectorVector` (`self.GetVelocity`) (`self.GetActorRightVector`))") + " 220.0)")} (+ 1.0 {I(f"(`KismetMathLibrary.Clamp` (`{DRIVER}.LeverGear` (`self.Driver`)) -1 5)")}) {sf('(- 0.0 (`self.WipeDry`))', '(`self.WipePhase`)', '(> (`self.WipeDry`) 0.0)')}))
   ; frost grows in a storm and shrinks slowly. Snow lies on the bonnet and the mirrors, less of it at speed
-  (set `self.FrostNow` (`KismetMathLibrary.FInterpTo` (`self.FrostNow`) _storm Dt {sf("0.10", "0.03", "(> _storm (`self.FrostNow`))")})) (bind _speed (* 0.01 (`KismetMathLibrary.VSize` (`self.GetVelocity`))))
+  ; the heater melts it, best when it blows at the glass
+  (bind _warm (* {I('(`self.Fan`)')} {sf('0.25', '0.08', '(`self.AirUp`)')})) (bind _ice (- (* _storm (- 1.0 _warm)) (* 0.7 _warm)))
+  (set `self.FrostNow` (`KismetMathLibrary.FInterpTo` (`self.FrostNow`) _ice Dt {sf("0.10", "(+ 0.03 (* 0.12 _warm))", "(> _ice (`self.FrostNow`))")})) (bind _speed (* 0.01 (`KismetMathLibrary.VSize` (`self.GetVelocity`))))
   (set `self.CarSnow` (`KismetMathLibrary.FInterpTo` (`self.CarSnow`) (* _storm (`KismetMathLibrary.FMax` 0.35 (- 1.0 (* 0.03 _speed)))) Dt 0.06))
-  (`KismetMaterialLibrary.SetVectorParameterValue` {MPC} "Frost" (`KismetMathLibrary.MakeColor` (`self.FrostNow`) (`self.CarSnow`) {sf('0.0', sf('1.0', '0.0', '(or (>= (`self.ChimeAge`) 14.0) (<= (`self.ChimeAge`) 0.0) (> (`self.ChimeWait`) 0.45))'), f'(`{DRIVER}.Belted` {D_})')} 0.0))
+  (`KismetMaterialLibrary.SetVectorParameterValue` {MPC} "Frost" (`KismetMathLibrary.MakeColor` (`self.FrostNow`) (`self.CarSnow`) {sf('0.0', sf('1.0', '0.0', '(or (>= (`self.ChimeAge`) 14.0) (<= (`self.ChimeAge`) 0.0) (> (`self.ChimeWait`) 0.45))'), f'(`{DRIVER}.Belted` {D_})')} {I('(`self.Station`)')}))
   ; driving without the belt: a red lamp, and for fourteen seconds a bell with it
   (if (`{DRIVER}.Belted` {D_}) (set `self.ChimeAge` 0.0) (set `self.ChimeWait` 0.0)
     (elif (and (> _speed 2.5) (< (`self.ChimeAge`) 14.0)) (set `self.ChimeAge` (+ (`self.ChimeAge`) Dt)) (set `self.ChimeWait` (- (`self.ChimeWait`) Dt))
@@ -82,9 +126,11 @@ b.write(f'''
 (fn `MoveDriver`
   (params (Dt :type Float))
   (bind _here (or (`self.Inside`) (and (`self.MapOn`) (== (`self.CamIndex`) 2))))
+  (set `self.LatchTime` (+ (`self.LatchTime`) Dt)) (set `self.HandOn` (or (`self.HandKey`) (`self.HandLatch`)))
   (`self.MoveFaces` Dt) (`self.MoveMirrors`)
-  {tell('Here', '_here')} {tell('Inside', '(`self.Inside`)')} {tell('MapOn', '(`self.MapOn`)')} {tell('HandOn', '(`self.HandOn`)')} {tell('Level', '(`self.Level`)')} {tell('Snowing', f'(* (`KismetMaterialLibrary.GetScalarParameterValue` {MPC} "Storm") (`self.WinLeft`))')} (`{DRIVER}.Move` {D_} Dt)
+  {tell('Here', '_here')} {tell('Inside', '(`self.Inside`)')} {tell('MapOn', '(`self.MapOn`)')} {tell('HandOn', '(or (`self.HandKey`) (< (`self.LatchTime`) 0.65))')} {tell('Level', '(`self.Level`)')} {tell('Snowing', f'(* (`KismetMaterialLibrary.GetScalarParameterValue` {MPC} "Storm") (`self.WinLeft`))')} (`{DRIVER}.Move` {D_} Dt)
   (if (>= (`{DRIVER}.Done` {D_}) 0) (`self.Pressed` (`{DRIVER}.Done` {D_})) {tell('Done', '-1')})
-  (if _here (`self.MoveItems` Dt)))
+  (if (>= (`{DRIVER}.Let` {D_}) 0) (`self.Released` (`{DRIVER}.Let` {D_})) {tell('Let', '-1')})
+  (if _here (`self.MoveItems` Dt) (`self.MoveKnobs` Dt) (else (if (or (> (`self.Fan`) 0) (> (`self.Music`) 0.001) (> (`self.Station`) 0)) (`self.MoveKnobs` Dt)))))
 ''')
-b.finish(Card=EAL.load_asset(f'{ROOT}/Cards/DA_Niva'))
+b.finish(Card=EAL.load_asset(f'{ROOT}/Cards/DA_Niva'), KeysJK=True, LatchTime=9.0, LastStation=1)
