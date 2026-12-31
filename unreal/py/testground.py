@@ -29,8 +29,8 @@ float2 g = abs(frac(p / 6.0 + 0.5) - 0.5) * 6.0; float joint = (1.0 - smoothstep
 float3 c = lerp(float3(0.255, 0.250, 0.240) * (0.86 + 0.20 * S.hash(slab)), float3(0.070, 0.072, 0.076), old) * (0.74 + 0.36 * n2 + 0.16 * n1) * (0.86 + 0.28 * grain);
 float stain = smoothstep(0.55, 0.78, S.fbm(p * 0.23 + 7.0)); c *= 1.0 - 0.28 * stain; float a = S.fbm(p * 0.55 + 3.0), crack = (1.0 - smoothstep(0.0, 0.006 + px * 0.12, abs(a - 0.5))) * smoothstep(0.52, 0.62, S.fbm(p * 0.13 + 21.0)) * smoothstep(70.0, 20.0, Dist); c *= (1.0 - 0.75 * joint) * (1.0 - 0.55 * crack);
 float damp = smoothstep(0.50, 0.72, n1) * 0.7, up = saturate(normalize(N).z); c *= 1.0 - 0.32 * damp; Rough = lerp(0.88, 0.52, damp);
-float dust = smoothstep(0.62, 0.80, S.fbm(p * float2(0.16, 0.42) + 11.0)) * 0.30 * up, cover = smoothstep(0.35, 0.65, up) * saturate(smoothstep(0.004, 0.06, Depth) * (0.75 + 0.5 * n2)); cover = max(cover, dust); c = lerp(c, float3(0.80, 0.85, 0.93) * (0.88 + 0.16 * n2), cover); Rough = lerp(Rough, 0.92, cover); return c;''', 3,
-        dict(UV0=m.uv(0), UV1=m.uv(1), N=m.node('VertexNormalWS'), Dist=m.scaled(m.node('PixelDepth')), Depth=m.world('SnowDepth')), dict(Rough=1))
+float dust = smoothstep(0.62, 0.80, S.fbm(p * float2(0.16, 0.42) + 11.0)) * 0.30 * up, cover = smoothstep(0.35, 0.65, up) * saturate(smoothstep(0.004, 0.06, Depth) * (0.75 + 0.5 * n2)); cover = max(cover, max(dust, 0.75 * S.blown(P.xy, Time, Storm) * up * smoothstep(160.0, 60.0, Dist))); c = lerp(c, float3(0.80, 0.85, 0.93) * (0.88 + 0.16 * n2), cover); Rough = lerp(Rough, 0.92, cover); return c;''', 3,
+        dict(UV0=m.uv(0), UV1=m.uv(1), P=m.metres(), Time=m.node('Time'), Storm=m.world('Storm'), N=m.node('VertexNormalWS'), Dist=m.scaled(m.node('PixelDepth')), Depth=m.world('SnowDepth')), dict(Rough=1))
     m.set(MP.MP_BASE_COLOR, k, 'return'); m.set(MP.MP_ROUGHNESS, k, 'Rough'); m.set(MP.MP_SPECULAR, m.scalar('Spec', 0.4)); m.m.set_editor_property('phys_material', EAL.load_asset(f'{MATS}/PM_Clean')); m.done([unreal.MaterialUsage.MATUSAGE_NANITE])
     m = Mat('M_TestNum', blend_mode=unreal.BlendMode.BLEND_MASKED); t = m.node('TextureSample', texture=EAL.load_asset(f"{ROOT}/Textures/{X['materials']['test_num']['map']}")) # numbers painted on the concrete: only the digits stay
     m.set(MP.MP_BASE_COLOR, m.vector('Paint', (0.62, 0.58, 0.46, 1))); m.set(MP.MP_OPACITY_MASK, m.code('return (T.r - 0.36) / 0.57;', 1, dict(T=(t, 'RGB')))); m.set(MP.MP_ROUGHNESS, m.scalar('Rough', 0.75)); m.done([unreal.MaterialUsage.MATUSAGE_NANITE])
@@ -51,7 +51,7 @@ if 'meshes' in STEPS:
         EAL.save_loaded_asset(o, False)
     print('meshes', len(X['meshes']))
 
-NIVA = f'{ROOT}/Blueprints/BP_Niva'; RT = f'"{MATS}/RT_Tracks.RT_Tracks"'
+NIVA = f'{ROOT}/Blueprints/BP_Niva'
 if 'meter' in STEPS:
     blueprint('BP_TestGround', unreal.Actor); b = Bp('BP_TestGround'); b.var(f'{NIVA} Object Reference', 'Niva'); b.var('Boolean', 'BrakeOn', 'Running', 'Dressed'); b.var('Float', 'Kmh', 'Slope', 'Slip', 'BrakeFrom', 'BrakeTo', 'BrakeWay', 'RunTime', 'Sprint', 'Top', 'TopX'); b.var('Vector Structure', 'LastAt'); b.fn('PutCar', 'Home', 'Measure')
     N = lambda n: f'(`{NIVA}.{n}` (`self.Niva`))'; MV = N('Chaos Wheeled Vehicle Movement Component'); BODY = N('Mesh'); at = '(`Actor.K2_GetActorLocation` (`self.Niva`))'; sp = C['spawn']
@@ -60,14 +60,14 @@ if 'meter' in STEPS:
     b.write(f'''
 (fn `PutCar`
   (params (At :type "Vector Structure") (Yaw :type Float) (Speed :type Float))
-  ; the car stands there at once, on its wheels, with this speed (km/h) and without its old marks in the snow
+  ; the car stands there at once, on its wheels, with this speed (km/h). The marks it made stay where they are
   (if (`KismetSystemLibrary.IsValid` (`self.Niva`))
     (`Actor.K2_SetActorLocationAndRotation` (`self.Niva`) At {rotm('0.0', '0.0', 'Yaw')} false true)
     (`PrimitiveComponent.SetPhysicsLinearVelocity` {BODY} (* (`KismetMathLibrary.GetForwardVector` {rotm('0.0', '0.0', 'Yaw')}) (/ Speed 0.036)) false "None")
     (`PrimitiveComponent.SetPhysicsAngularVelocityInDegrees` {BODY} (0.0 0.0 0.0) false "None")
-    (`KismetRenderingLibrary.ClearRenderTarget2D` {RT} (struct :`R` 0 :`G` 0 :`B` 0 :`A` 0))
     (set `{NIVA}.LastMark` (`self.Niva`) (`|MakeArray` (0.0 0.0 -999.0) (0.0 0.0 -999.0) (0.0 0.0 -999.0) (0.0 0.0 -999.0)))
-    (set `{NIVA}.HandLatch` (`self.Niva`) false) (set `self.BrakeOn` false) (set `self.Running` false) (set `self.Top` 0.0) (set `self.TopX` 0.0)))
+    (if (> (`KismetArrayLibrary.Array_Length` {N('WheelPack')}) 3) (for _i (range 4) (`KismetArrayLibrary.Array_Set` {N('WheelPack')} _i 0.0 true) (`KismetArrayLibrary.Array_Set` {N('WheelCell')} _i 0 true)))
+    (set `{NIVA}.HandLatch` (`self.Niva`) false) (set `self.BrakeOn` false) (set `self.Running` false) (set `self.Sprint` 0.0) (set `self.Top` 0.0) (set `self.TopX` 0.0)))
 (fn `Home`
   (`self.PutCar` {vec(sp['x'] * 100, sp['z'] * 100, 12.0)} {math.degrees(sp['heading']):.2f} 0.0))
 (fn `Measure`
@@ -77,6 +77,8 @@ if 'meter' in STEPS:
   ; how much faster the fastest wheel turns than the car moves, in percent of its own speed
   (bind _turn {most(most(ab(wheel(0)), ab(wheel(1))), most(ab(wheel(2)), ab(wheel(3))))}) (bind _road {ab(f'(`ChaosVehicleMovementComponent.GetForwardSpeed` {MV})')})
   (set `self.Slip` (`KismetMathLibrary.FInterpTo` (`self.Slip`) {sf(clamp('(* 100.0 (/ (- _turn _road) (`KismetMathLibrary.FMax` 1.0 _turn)))', '0.0', '100.0'), '0.0', '(> (- _turn _road) 25.0)')} Dt 8.0))
+  ; and what the ground did not take from the engine
+  (set `self.Slip` (`KismetMathLibrary.FMax` (`self.Slip`) (/ (* 100.0 {N('Spin')}) (+ 1.0 {N('Spin')}))))
   ; the way from the first touch of a brake until the car stands or the brake is let go
   ; the S key slows a car that rolls forward and drives one that rolls back, so the direction counts
   (bind _ahead (`ChaosVehicleMovementComponent.GetForwardSpeed` {MV}))
@@ -94,8 +96,6 @@ if 'meter' in STEPS:
         (elif (>= (`self.Kmh`) 60.0) (set `self.Sprint` (`self.RunTime`)) (set `self.Running` false)))))
   ; for the tests: how high and how far the car came
   (bind (_x _y _z) (`KismetMathLibrary.BreakVector` (* 0.01 {at}))) (if (> _z (`self.Top`)) (set `self.Top` _z)) (if (> _x (`self.TopX`)) (set `self.TopX` _x)))
-(event `self.ReceiveBeginPlay`
-  (`KismetRenderingLibrary.ClearRenderTarget2D` {RT} (struct :`R` 0 :`G` 0 :`B` 0 :`A` 0)))
 (event `self.ReceiveTick`
   (params (DeltaSeconds))
   (if (not (`KismetSystemLibrary.IsValid` (`self.Niva`))) (set `self.Niva` (cast `{NIVA}` (`GameplayStatics.GetPlayerPawn` 0)))

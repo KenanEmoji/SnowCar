@@ -11,12 +11,8 @@ for kind, cls, names, zero in (('scalar_parameters', unreal.CollectionScalarPara
     for n in names:
         if n not in have: s = cls(); s.set_editor_property('parameter_name', n); s.set_editor_property('default_value', zero); L.append(s)
     if len(L) > len(have): mpc.set_editor_property(kind, L); EAL.save_loaded_asset(mpc, False)
-p = f'{ROOT}/Materials/RT_Tracks'
-if not EAL.does_asset_exist(p):
-    rt = tools.create_asset('RT_Tracks', f'{ROOT}/Materials', unreal.TextureRenderTarget2D, unreal.TextureRenderTargetFactoryNew())
-    for k, v in dict(size_x=2048, size_y=2048, render_target_format=unreal.TextureRenderTargetFormat.RTF_RGBA16F, address_x=unreal.TextureAddress.TA_WRAP, address_y=unreal.TextureAddress.TA_WRAP, clear_color=unreal.LinearColor(0, 0, 0, 0)).items(): rt.set_editor_property(k, v)
-    EAL.save_loaded_asset(rt, False)
-RT = p
+import tracks_mat # the pictures of the wheel marks and the brushes that draw them
+RT, MEMORY = tracks_mat.RT, tracks_mat.MEMORY
 
 # ---- plain surfaces: one master, one instance per game material
 def standard(name, coat=False, translucent=False, textured=False):
@@ -57,13 +53,13 @@ snow('M_Land', False); snow('M_Road', True)
 # ---- frozen lake
 m = Mat('M_Ice', tangent_space_normal=False)
 k = m.code(NOISE + '''struct CR { float2 cell(float2 p, SCN S){ float2 n = floor(p), f = frac(p); float a = 8.0, b = 8.0; for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) { float2 g = float2(i, j), o = float2(S.hash(n + g), S.hash(n + g + 31.7)); float d = length(g + o - f); if (d < a) { b = a; a = d; } else if (d < b) b = d; } return float2(b - a, a); } }; CR R;
-float2 p = P.xy; float road = World.SampleLevel(WorldSampler, p / 1500.0 + 0.5, 0).g; float lane = smoothstep(0.45, 0.72, road), n = S.fbm(p * float2(0.05, 0.09) + 3.0), mm = S.fbm(p * 0.7); float2 t = S.tracks(Tracks, TracksSampler, p, Car.xy);
+float2 p = P.xy; float road = World.SampleLevel(WorldSampler, p / 1500.0 + 0.5, 0).g; float lane = smoothstep(0.45, 0.72, road), n = S.fbm(p * float2(0.05, 0.09) + 3.0), mm = S.fbm(p * 0.7); float2 t = S.tracks(Tracks, TracksSampler, Memory, MemorySampler, p, Car.xy).xy;
 float drift = smoothstep(0.50, 0.66, n + (mm - 0.5) * 0.35 - lane * 0.22), cover = smoothstep(0.004, 0.07, Depth); drift = lerp(drift, 0.93 + 0.07 * mm, cover) * (1.0 - 0.8 * t.x * cover);
 float2 q = p + (float2(S.noise(p * 0.8), S.noise(p * 0.8 + 9.0)) - 0.5) * 1.5; float px = Dist * 0.0011, k1 = R.cell(q * 0.13, S).x / 0.13, k2 = R.cell(q * 0.42 + 4.0, S).x / 0.42, breaks = smoothstep(0.35, 0.6, S.noise(p * 0.31));
 float crack = min(1.0, max(smoothstep(0.045 + px, 0.0, k1) + 0.22 * smoothstep(0.5, 0.0, k1), smoothstep(0.03 + px, 0.0, k2) * breaks * 0.7)) * smoothstep(120.0, 30.0, Dist);
 float3 ice = lerp(float3(0.035, 0.085, 0.125), float3(0.10, 0.19, 0.25), S.fbm(p * 0.22)); ice = lerp(ice, float3(0.55, 0.68, 0.76), crack * 0.55) + smoothstep(0.72, 0.9, S.noise(p * 9.0)) * 0.05;
 float2 b = (Snow.Sample(SnowSampler, p / 5.0).xy * 2.0 - 1.0) * lerp(0.012, 0.4, drift) + (Snow.Sample(SnowSampler, p.yx / 0.9).xy * 2.0 - 1.0) * 0.012; Nrm = normalize(float3(b, 1.0)); Rough = lerp(0.07 + crack * 0.3, 0.92, drift);
-return lerp(ice, float3(0.80, 0.86, 0.94) * (0.86 + 0.2 * mm), drift);''', 3, dict(P=m.metres(), World=m.tex('T_World'), Tracks=m.tex(RT), Car=m.world('Car'), Depth=m.world('SnowDepth'), Dist=m.scaled(m.node('PixelDepth')), Snow=m.tex('T_SnowNormal')), dict(Rough=1, Nrm=3))
+return lerp(ice, float3(0.80, 0.86, 0.94) * (0.86 + 0.2 * mm), drift);''', 3, dict(P=m.metres(), World=m.tex('T_World'), Tracks=m.tex(RT), Memory=m.tex(MEMORY), Car=m.world('Car'), Depth=m.world('SnowDepth'), Dist=m.scaled(m.node('PixelDepth')), Snow=m.tex('T_SnowNormal')), dict(Rough=1, Nrm=3))
 m.set(MP.MP_BASE_COLOR, k, 'return'); m.set(MP.MP_ROUGHNESS, k, 'Rough'); m.set(MP.MP_NORMAL, k, 'Nrm'); m.done()
 
 # ---- houses: one material paints every surface from its kind
@@ -109,13 +105,6 @@ m.set(MP.MP_BASE_COLOR, k, 'return'); m.set(MP.MP_SUBSURFACE_COLOR, k, 'Sub'); m
 m = Mat('M_Rock')
 k = m.code(NOISE + 'float r = S.noise(P.xy * 3.0 + P.z) * 0.6 + S.noise(P.xz * 11.0) * 0.4; float cap = smoothstep(0.42, 0.62, normalize(N).z + (r - 0.5) * 0.5); Rough = 0.92; return lerp(float3(0.09, 0.084, 0.102) * (0.5 + r), float3(0.86, 0.90, 0.96), cap);', 3, dict(P=m.metres(), N=m.node('VertexNormalWS')), dict(Rough=1))
 m.set(MP.MP_BASE_COLOR, k, 'return'); m.set(MP.MP_ROUGHNESS, k, 'Rough'); m.done([U.MATUSAGE_INSTANCED_STATIC_MESHES, U.MATUSAGE_NANITE])
-
-# ---- brushes that draw into the track map. Red: pressed, green: thrown up beside the tyre
-def brush(name, text, colour):
-    m = Mat(name, blend_mode=BM.BLEND_TRANSLUCENT, shading_model=SM.MSM_UNLIT); m.set(MP.MP_EMISSIVE_COLOR, m.vector('Colour', colour)); a = m.scalar('Amount', 1.0); m.set(MP.MP_OPACITY, m.code(text, 1, dict(UV=m.uv(0), A=a))); m.done()
-brush('M_BrushPress', 'float x = abs(UV.x - 0.5) * 2.0; return A * smoothstep(1.0, 0.78, x);', (1, 0, 0, 1))
-brush('M_BrushBerm', 'float x = abs(UV.x - 0.5) * 2.0; return A * smoothstep(1.0, 0.72, x);', (0, 1, 0, 1))
-brush('M_BrushClear', 'return A;', (0, 0, 0, 1))
 
 # ---- instances
 made = 0

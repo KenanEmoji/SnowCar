@@ -1,19 +1,10 @@
 // usage: node climb.mjs [climb|hold|all]. Drives the test build against every ramp of the test ground and prints how far the car came.
 // climb: from a standstill and with a run-up, full throttle. hold: the car stands on the slope with the handbrake pulled. Every frame has the same length, so two runs give the same numbers.
-import { execFileSync } from 'node:child_process';
-import fs from 'node:fs';
+import { num, play } from './play.mjs';
 globalThis.document = { createElement: () => ({ getContext: () => new Proxy({}, { get: () => () => ({}), set: () => true }) }) };
-const { LAYOUT: L } = await import('./testground.js'), mode = process.argv[2] ?? 'all', LOG = (n) => `D:/SnowCarUE/Saved/a_${n}.log`, D = 180 / Math.PI;
+const { LAYOUT: L } = await import('./testground.js'), mode = process.argv[2] ?? 'all', D = 180 / Math.PI;
 const point = (r, share) => { const i = r.path.map((p, k) => [k, p]).filter(([, p]) => Math.abs(p[2] * D - r.angle) < 0.01).map(([k]) => k), a = r.path[i[0]], b = r.path[i.at(-1)]; return [a[0] + (b[0] - a[0]) * share, a[1] + (b[1] - a[1]) * share]; };
-/** Plays `steps`: [frame, command]; asks for `ask` at the given frames; returns { frame: { variable: value } }. */
-function play(name, steps, asks, last) {
-  const q = [...steps, ...asks.flatMap(([f, v]) => v.map((x) => [f, `getall ${x.includes('.') ? x.replace('.', ' ') : `BP_TestGround_C ${x}`}`]))].sort((a, b) => a[0] - b[0]).map(([f, c]) => `${f}:${c}`).join(',');
-  if (q.length > 15500) throw new Error(`${name}: the command line is too long (${q.length})`);
-  execFileSync('bash', ['acts.sh', name, 'scalability 0,r.VSync 0,t.MaxFPS 0', q, String(Math.ceil(last / 60) + 4)], { env: { ...process.env, MAP: 'TestGround', FRAMES: String(last), ARGS: '-UseFixedTimeStep -FPS=60', WIDE: '640', TALL: '360' } });
-  let turn = 0, was = 0; const out = {}; // the log counts frames only up to 999
-  for (const l of fs.readFileSync(LOG(name), 'utf8').split('\n')) { const t = l.match(/^\[[^\]]*\]\[ *(\d+)\]/); if (!t) continue; if (+t[1] < was - 500) turn += 1000; was = +t[1]; const m = l.match(/\]\d+\) .*\.([A-Za-z]+) = (.*?)\r?$/); if (m) (out[turn + was + 1] ??= {})[m[1]] = m[2]; } return out;
-}
-const T0 = 150, num = (v) => (v === undefined ? NaN : +v);
+const T0 = 150;
 if (mode !== 'hold') {
   const cases = L.ramps.flatMap((r) => (r.angle < 20 ? [0] : [0, 30, 60]).map((v) => ({ r, v }))), T = 360, half = Math.ceil(cases.length / 2);
   for (const part of [0, 1]) {

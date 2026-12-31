@@ -4,12 +4,13 @@ DRIVER = f'{ROOT}/Blueprints/BP_Driver'; b = Bp('BP_Niva')
 b.var('Boolean', 'Inside', 'HandOn', 'Braking', 'Flash', 'Hazard', 'WantLeft', 'WantRight', 'MarksReady')
 b.var('Boolean', 'SideLamps', 'ManualGears', 'HeadShadow', 'MapOn', 'Rest', 'Warmed')
 b.var('Float', 'WarmTail', 'WarmStop', 'WarmLeft', 'WarmRight', 'WarmBack', 'Armed', 'ManualTime')
-b.var('Integer', 'WipeMode'); b.var('Boolean', 'HandKey', 'HandLatch', 'KeysJK'); b.var('Float', 'GoalL', 'GoalR', 'WipeDry', 'WinLeft', 'WinRight', 'Pull', 'WipePhase', 'BlinkTime', 'Storm')
+b.var('Integer', 'WipeMode'); b.var('Boolean', 'HandKey', 'HandLatch', 'KeysJK'); b.var('Float', 'CarSnow', 'GoalL', 'GoalR', 'WipeDry', 'WinLeft', 'WinRight', 'Pull', 'WipePhase', 'BlinkTime', 'Storm')
 b.var('Integer', 'Beam', 'Signal', 'CamIndex', 'TileX', 'TileY')
 b.var('Array of Vector Structure', 'LastMark')
-b.var('MaterialInstanceDynamic Object Reference', 'GlowHead', 'GlowTailL', 'GlowTailR', 'GlowAmberL', 'GlowAmberR', *[f'Halo{n}{s}Mid' for n in ('Rear', 'Stop', 'Front', 'Head') for s in 'LR'], 'BrushPress', 'BrushBerm', 'BrushClear')
-b.fn('MoveGears', 'PlaceWheel', 'MoveParts', 'MoveLamps', 'PressSnow', 'MarkWheel', 'ApplyCamera', 'MakeGlow')
-M = f'{ROOT}/Materials'; MPC = f'"{M}/MPC_SnowCar.MPC_SnowCar"'; RT = f'"{M}/RT_Tracks.RT_Tracks"'
+b.var('MaterialInstanceDynamic Object Reference', 'GlowHead', 'GlowTailL', 'GlowTailR', 'GlowAmberL', 'GlowAmberR', *[f'Halo{n}{s}Mid' for n in ('Rear', 'Stop', 'Front', 'Head') for s in 'LR'], 'BrushBerm', 'BrushSave', 'BrushRecall')
+b.var('Array of MaterialInstanceDynamic Object Reference', 'Presses'); b.var('Array of Integer', 'PackKey', 'PackCount', 'WheelCell'); b.var('Array of Float', 'PackFall', 'WheelPack'); b.var('Float', 'Fallen'); b.var('Integer', 'NewX', 'NewY')
+b.fn('MoveGears', 'PlaceWheel', 'MoveParts', 'MoveLamps', 'PressSnow', 'MarkWheel', 'Remember', 'CountPass', 'ApplyCamera', 'MakeGlow')
+M = f'{ROOT}/Materials'; MPC = f'"{M}/MPC_SnowCar.MPC_SnowCar"'; RT = f'"{M}/RT_Tracks.RT_Tracks"'; MEMORY = f'"{M}/RT_Memory.RT_Memory"'; SLOTS = 200003 # places that remember how often a wheel passed
 mv = '(`self.Chaos Wheeled Vehicle Movement Component`)'
 rot = lambda r, p, y: f'(`KismetMathLibrary.MakeRotator` {r} {p} {y})'
 b.write(f'''
@@ -19,7 +20,7 @@ b.write(f'''
   (if (`KismetSystemLibrary.IsValid` _w)
     (`SceneComponent.K2_SetRelativeLocationAndRotation` Part
       (`KismetMathLibrary.MakeVector` X (* 73.0 Side) (+ 38.5 (`ChaosVehicleWheel.GetSuspensionOffset` _w)))
-      {rot('0.0', '(* Side (`ChaosVehicleWheel.GetRotationAngle` _w))', '(+ (`ChaosVehicleWheel.GetSteerAngle` _w) (- 90.0 (* 90.0 Side)))')} false false)))
+      {rot('0.0', '(* Side (+ (`self.SpinTurn`) (`ChaosVehicleWheel.GetRotationAngle` _w)))', '(+ (`ChaosVehicleWheel.GetSteerAngle` _w) (- 90.0 (* 90.0 Side)))')} false false)))
 ''')
 clampf = lambda v, lo, hi: f'(`KismetMathLibrary.FClamp` {v} {lo} {hi})'
 b.write(f'''
@@ -58,9 +59,16 @@ b.write(f'''
   {glow('GlowHead', 'car_bulb')} {glow('GlowTailL', 'ext_0')} {glow('GlowTailR', 'ext_1')} {glow('GlowAmberL', 'car_amber')} {glow('GlowAmberR', 'ext_4')}
 {HALOS}
   (`MaterialInstanceDynamic.SetVectorParameterValue` (links (`self.GlowAmberL`) (`self.GlowAmberR`)) "Emissive" (struct :`R` 1 :`G` 0.24 :`B` 0.01 :`A` 1))
-  (set `self.BrushPress` (`KismetMaterialLibrary.CreateDynamicMaterialInstance` "{M}/M_BrushPress.M_BrushPress"))
+  ; every wheel has its own brush: a brush keeps only the last value it was given in a frame
+  (for _i (range 4) (`KismetArrayLibrary.Array_Add` (`self.Presses`) (`KismetMaterialLibrary.CreateDynamicMaterialInstance` "{M}/M_BrushPress.M_BrushPress")))
   (set `self.BrushBerm` (`KismetMaterialLibrary.CreateDynamicMaterialInstance` "{M}/M_BrushBerm.M_BrushBerm"))
-  (set `self.BrushClear` (`KismetMaterialLibrary.CreateDynamicMaterialInstance` "{M}/M_BrushClear.M_BrushClear"))
+  (set `self.BrushSave` (`KismetMaterialLibrary.CreateDynamicMaterialInstance` "{M}/M_BrushSave.M_BrushSave"))
+  (set `self.BrushRecall` (`KismetMaterialLibrary.CreateDynamicMaterialInstance` "{M}/M_BrushRecall.M_BrushRecall"))
+  (`KismetArrayLibrary.Array_Resize` (`self.PackKey`) {SLOTS}) (`KismetArrayLibrary.Array_Resize` (`self.PackCount`) {SLOTS}) (`KismetArrayLibrary.Array_Resize` (`self.PackFall`) {SLOTS})
+  (`KismetArrayLibrary.Array_Resize` (`self.WheelCell`) 4) (`KismetArrayLibrary.Array_Resize` (`self.WheelPack`) 4)
+  ; a big picture of the whole place, a quarter of it on the lowest quality
+  (bind _dots (select `bool` (> (`GameUserSettings.GetVisualEffectQuality` (`GameUserSettings.GetGameUserSettings`)) 0) :`true` 8192 :`false` 4096)) (`KismetRenderingLibrary.ResizeRenderTarget2D` {MEMORY} _dots _dots)
+  (`KismetRenderingLibrary.ClearRenderTarget2D` {MEMORY} (struct :`R` 0 :`G` 0 :`B` 0 :`A` 0))
   (`KismetRenderingLibrary.ClearRenderTarget2D` {RT} (struct :`R` 0 :`G` 0 :`B` 0 :`A` 0)))
 ''')
 sf = lambda a, c, k: f'(`KismetMathLibrary.SelectFloat` {a} {c} {k})'; par = '`MaterialInstanceDynamic.SetScalarParameterValue`'
@@ -103,7 +111,7 @@ b.write(f'''
   {warm('WarmRight', sf('1.0', '0.0', '(and (`self.Lit`) (or (`self.Hazard`) (== (`self.Signal`) 1)))'))}
   ; a light with no power still costs its shadow map, so it is switched off
   (`SceneComponent.SetVisibility` (links (`self.HeadL`) (`self.HeadR`)) (> _power 0.0) false)
-  (`LightComponent.SetIntensity` (links (`self.HeadL`) (`self.HeadR`)) (* 1.4 _power))
+  (`LightComponent.SetIntensity` (links (`self.HeadL`) (`self.HeadR`)) (* 1.4 _power (- 1.0 (* 0.6 (`self.CarSnow`)))))
   ; headlight shadows move with the car and are drawn anew every frame. Nobody sees them in daylight, and the lowest quality goes without
   (bind _shade (or {WARM} (and (> _power 0.0) (> (`KismetMaterialLibrary.GetScalarParameterValue` {MPC} "Night") 0.3) (> (`GameUserSettings.GetShadowQuality` (`GameUserSettings.GetGameUserSettings`)) 0))))
   (if (!= _shade (`self.HeadShadow`)) (set `self.HeadShadow` _shade) (`LightComponent.SetCastShadows` (`self.HeadL`) _shade))
@@ -143,14 +151,35 @@ b.write(f'''
     (if (< _len 4.0)
       (bind _w (`KismetArrayLibrary.Array_Get` (`ChaosWheeledVehicleMovementComponent.Wheels` {mv}) Index))
       (if (not (`ChaosVehicleWheel.IsInAir` _w))
+        (`self.CountPass` Index _nowx _nowy)
         (bind _yaw (+ 90.0 (`KismetMathLibrary.DegAtan2` _dy _dx)))
         (bind _cx (* {PX:.4f} (- (* 0.5 (+ _nowx _oldx)) (* 96.0 (`KismetMathLibrary.Conv_IntToDouble` (`KismetMathLibrary.FFloor` (/ (* 0.5 (+ _nowx _oldx)) 96.0)))))))
         (bind _cy (* {PX:.4f} (- (* 0.5 (+ _nowy _oldy)) (* 96.0 (`KismetMathLibrary.Conv_IntToDouble` (`KismetMathLibrary.FFloor` (/ (* 0.5 (+ _nowy _oldy)) 96.0)))))))
         (bind _h (* {PX:.4f} (+ _len 0.08)))
         (`Canvas.K2_DrawMaterial` Canvas (`self.BrushBerm`) (`KismetMathLibrary.MakeVector2D` (- _cx {0.29 * PX:.3f}) (- _cy (* 0.5 _h))) (`KismetMathLibrary.MakeVector2D` {0.58 * PX:.3f} _h) (`KismetMathLibrary.MakeVector2D` 0.0 0.0) (`KismetMathLibrary.MakeVector2D` 1.0 1.0) _yaw (`KismetMathLibrary.MakeVector2D` 0.5 0.5))
-        (`Canvas.K2_DrawMaterial` Canvas (`self.BrushPress`) (`KismetMathLibrary.MakeVector2D` (- _cx {0.15 * PX:.3f}) (- _cy (* 0.5 _h))) (`KismetMathLibrary.MakeVector2D` {0.30 * PX:.3f} _h) (`KismetMathLibrary.MakeVector2D` 0.0 0.0) (`KismetMathLibrary.MakeVector2D` 1.0 1.0) _yaw (`KismetMathLibrary.MakeVector2D` 0.5 0.5))))
+        (bind _brush (`KismetArrayLibrary.Array_Get` (`self.Presses`) Index)) (`MaterialInstanceDynamic.SetScalarParameterValue` _brush "Often" (`KismetMathLibrary.FMin` 1.0 (* 0.075 (+ 1.0 (`KismetArrayLibrary.Array_Get` (`self.WheelPack`) Index)))))
+        (`Canvas.K2_DrawMaterial` Canvas _brush (`KismetMathLibrary.MakeVector2D` (- _cx {0.15 * PX:.3f}) (- _cy (* 0.5 _h))) (`KismetMathLibrary.MakeVector2D` {0.30 * PX:.3f} _h) (`KismetMathLibrary.MakeVector2D` 0.0 0.0) (`KismetMathLibrary.MakeVector2D` 1.0 1.0) _yaw (`KismetMathLibrary.MakeVector2D` 0.5 0.5))))
     ; pure values are read again at every use, so the old point must stay until both strips are drawn
     (`KismetArrayLibrary.Array_Set` (`self.LastMark`) Index (`KismetMathLibrary.MakeVector` _nowx _nowy _nowz) true)))
+
+(fn `Remember`
+  ; the eleven sure tiles of the window around the old place go into the picture of the whole place
+  (bind (_mc _ms _mx) (`KismetRenderingLibrary.BeginDrawCanvasToRenderTarget` {MEMORY})) (bind (_mw _mh) (`KismetMathLibrary.BreakVector2D` _ms))
+  (bind _left (* 8.0 (`KismetMathLibrary.Conv_IntToDouble` (- (`self.TileX`) 5)))) (bind _top (* 8.0 (`KismetMathLibrary.Conv_IntToDouble` (- (`self.TileY`) 5))))
+  (`Canvas.K2_DrawMaterial` _mc (`self.BrushSave`) (`KismetMathLibrary.MakeVector2D` (* _mw (+ 0.5 (/ _left 1500.0))) (* _mh (+ 0.5 (/ _top 1500.0)))) (`KismetMathLibrary.MakeVector2D` (* _mw {88 / 1500:.7f}) (* _mh {88 / 1500:.7f})) (`KismetMathLibrary.MakeVector2D` (/ _left 96.0) (/ _top 96.0)) (`KismetMathLibrary.MakeVector2D` {88 / 96:.7f} {88 / 96:.7f}) 0.0 (`KismetMathLibrary.MakeVector2D` 0.5 0.5))
+  (`KismetRenderingLibrary.EndDrawCanvasToRenderTarget` _mx))
+
+(fn `CountPass`
+  (params (Index :type Integer) (X :type Float) (Y :type Float))
+  ; how often a wheel was here before. The ground is cut into squares of 60 cm; a square is forgotten when 4 cm of new snow lie on it
+  (bind _key (+ (* 2600 (`KismetMathLibrary.FFloor` (+ 1300.0 (/ X 0.6)))) (`KismetMathLibrary.FFloor` (+ 1300.0 (/ Y 0.6))))) (bind _slot (mod _key {SLOTS}))
+  (if (!= _key (`KismetArrayLibrary.Array_Get` (`self.WheelCell`) Index))
+    (`KismetArrayLibrary.Array_Set` (`self.WheelCell`) Index _key true)
+    (bind _known (and (== _key (`KismetArrayLibrary.Array_Get` (`self.PackKey`) _slot)) (< (- (`self.Fallen`) (`KismetArrayLibrary.Array_Get` (`self.PackFall`) _slot)) 0.04)))
+    (if (not _known) (`KismetArrayLibrary.Array_Set` (`self.PackCount`) _slot 0 true) (`KismetArrayLibrary.Array_Set` (`self.PackKey`) _slot _key true))
+    (`KismetArrayLibrary.Array_Set` (`self.WheelPack`) Index (`KismetMathLibrary.Conv_IntToDouble` (`KismetArrayLibrary.Array_Get` (`self.PackCount`) _slot)) true)
+    (`KismetArrayLibrary.Array_Set` (`self.PackCount`) _slot (+ 1 (`KismetArrayLibrary.Array_Get` (`self.PackCount`) _slot)) true)
+    (`KismetArrayLibrary.Array_Set` (`self.PackFall`) _slot (`self.Fallen`) true)))
 
 (fn `PressSnow`
   (bind (_roll _pitch _yaw) (`KismetMathLibrary.BreakRotator` (`self.K2_GetActorRotation`)))
@@ -158,12 +187,20 @@ b.write(f'''
   (bind (_vx _vy _vz) (`KismetMathLibrary.BreakVector` (`KismetMathLibrary.Multiply_VectorFloat` (`self.GetVelocity`) 0.01)))
   (`KismetMaterialLibrary.SetVectorParameterValue` {MPC} "Car" (`KismetMathLibrary.MakeColor` _atx _aty _atz (* 0.0174533 _yaw)))
   (`KismetMaterialLibrary.SetVectorParameterValue` {MPC} "Velocity" (`KismetMathLibrary.MakeColor` _vx _vy _vz 1.0))
+  (set `self.NewX` (`KismetMathLibrary.FFloor` (/ _atx 8.0))) (set `self.NewY` (`KismetMathLibrary.FFloor` (/ _aty 8.0)))
+  (bind _dx (- (`self.NewX`) (`self.TileX`))) (bind _dy (- (`self.NewY`) (`self.TileY`)))
+  (if (or (!= _dx 0) (!= _dy 0))
+    (`self.Remember`)
+    (`MaterialInstanceDynamic.SetVectorParameterValue` (`self.BrushRecall`) "Middle" (`KismetMathLibrary.MakeColor` (+ 4.0 (* 8.0 (`KismetMathLibrary.Conv_IntToDouble` (`self.NewX`))) (* 4.0 (`KismetMathLibrary.Conv_IntToDouble` (`KismetMathLibrary.Clamp` _dx -1 1)))) (+ 4.0 (* 8.0 (`KismetMathLibrary.Conv_IntToDouble` (`self.NewY`))) (* 4.0 (`KismetMathLibrary.Conv_IntToDouble` (`KismetMathLibrary.Clamp` _dy -1 1)))) 0.0 0.0)))
   (bind (_canvas _size _context) (`KismetRenderingLibrary.BeginDrawCanvasToRenderTarget` {RT}))
-  (bind _ix (`KismetMathLibrary.FFloor` (/ _atx 8.0))) (bind _iy (`KismetMathLibrary.FFloor` (/ _aty 8.0)))
-  (if (or (!= _ix (`self.TileX`)) (!= _iy (`self.TileY`)))
-    (set `self.TileX` _ix) (set `self.TileY` _iy)
-    (`Canvas.K2_DrawMaterial` _canvas (`self.BrushClear`) (`KismetMathLibrary.MakeVector2D` (* {8 * PX:.4f} (`KismetMathLibrary.Conv_IntToDouble` (mod (+ _ix 1206) 12))) 0.0) (`KismetMathLibrary.MakeVector2D` {8 * PX:.4f} 2048.0) (`KismetMathLibrary.MakeVector2D` 0.0 0.0) (`KismetMathLibrary.MakeVector2D` 1.0 1.0) 0.0 (`KismetMathLibrary.MakeVector2D` 0.5 0.5))
-    (`Canvas.K2_DrawMaterial` _canvas (`self.BrushClear`) (`KismetMathLibrary.MakeVector2D` 0.0 (* {8 * PX:.4f} (`KismetMathLibrary.Conv_IntToDouble` (mod (+ _iy 1206) 12)))) (`KismetMathLibrary.MakeVector2D` 2048.0 {8 * PX:.4f}) (`KismetMathLibrary.MakeVector2D` 0.0 0.0) (`KismetMathLibrary.MakeVector2D` 1.0 1.0) 0.0 (`KismetMathLibrary.MakeVector2D` 0.5 0.5)))
+  (if (or (!= _dx 0) (!= _dy 0))
+    ; one step: the strip that comes into the window is read from the memory. A jump (the R key): the whole window
+    (if (or (> (`KismetMathLibrary.Abs_Int` _dx) 1) (> (`KismetMathLibrary.Abs_Int` _dy) 1))
+      (`Canvas.K2_DrawMaterial` _canvas (`self.BrushRecall`) (`KismetMathLibrary.MakeVector2D` 0.0 0.0) (`KismetMathLibrary.MakeVector2D` 2048.0 2048.0) (`KismetMathLibrary.MakeVector2D` 0.0 0.0) (`KismetMathLibrary.MakeVector2D` 1.0 1.0) 0.0 (`KismetMathLibrary.MakeVector2D` 0.5 0.5))
+      (else
+        (if (!= _dx 0) (bind _sx (/ (`KismetMathLibrary.Conv_IntToDouble` (mod (+ (`self.NewX`) 1206) 12)) 12.0)) (`Canvas.K2_DrawMaterial` _canvas (`self.BrushRecall`) (`KismetMathLibrary.MakeVector2D` (* 2048.0 _sx) 0.0) (`KismetMathLibrary.MakeVector2D` {8 * PX:.4f} 2048.0) (`KismetMathLibrary.MakeVector2D` _sx 0.0) (`KismetMathLibrary.MakeVector2D` {1 / 12:.7f} 1.0) 0.0 (`KismetMathLibrary.MakeVector2D` 0.5 0.5)))
+        (if (!= _dy 0) (bind _sy (/ (`KismetMathLibrary.Conv_IntToDouble` (mod (+ (`self.NewY`) 1206) 12)) 12.0)) (`Canvas.K2_DrawMaterial` _canvas (`self.BrushRecall`) (`KismetMathLibrary.MakeVector2D` 0.0 (* 2048.0 _sy)) (`KismetMathLibrary.MakeVector2D` 2048.0 {8 * PX:.4f}) (`KismetMathLibrary.MakeVector2D` 0.0 _sy) (`KismetMathLibrary.MakeVector2D` 1.0 {1 / 12:.7f}) 0.0 (`KismetMathLibrary.MakeVector2D` 0.5 0.5)))))
+    (set `self.TileX` (`self.NewX`)) (set `self.TileY` (`self.NewY`)))
   (`self.MarkWheel` 0 (`self.WheelFL`) _canvas) (`self.MarkWheel` 1 (`self.WheelFR`) _canvas) (`self.MarkWheel` 2 (`self.WheelRL`) _canvas) (`self.MarkWheel` 3 (`self.WheelRR`) _canvas)
   (`KismetRenderingLibrary.EndDrawCanvasToRenderTarget` _context))
 ''')
@@ -184,7 +221,9 @@ flip = lambda n: f'(set `self.{n}` (not (`self.{n}`)))'
 b.write(f'''
 (event `self.ReceiveBeginPlay`
   (`parent.ReceiveBeginPlay`)
-  (`self.MakeGlow`) (`self.MakePuffs`) (`self.StartDriver`)
+  (`self.MakeGlow`) (`self.MakePuffs`) (`self.MakeSnow`)
+  ; the template keeps its own place for the bonnet camera, which is inside this car: over the bonnet instead
+  (`SceneComponent.K2_SetRelativeLocation` (`self.FrontSpringArm`) (70.0 0.0 139.0) false false) (`self.StartDriver`)
   (set `self.LastMark` (`|MakeArray` (0.0 0.0 -999.0) (0.0 0.0 -999.0) (0.0 0.0 -999.0) (0.0 0.0 -999.0)))
   (set `self.MarksReady` true)
   ; the picture starts black. Behind it the cabin is shown once, so that its first sight later does not stop the game
@@ -193,7 +232,7 @@ b.write(f'''
   (params (DeltaSeconds))
   (`parent.ReceiveTick` DeltaSeconds)
   (if (and (not (`self.Warmed`)) (> (`GameplayStatics.GetTimeSeconds`) 0.45)) (set `self.Warmed` true) (set `self.CamIndex` 0) (`self.ApplyCamera`))
-  (if (`self.MarksReady`) (`self.FeelGround`) (`self.Handling` DeltaSeconds) (`self.MoveParts` DeltaSeconds) (`self.MoveLamps` DeltaSeconds) (`self.MoveGears` DeltaSeconds) (`self.MoveSound` DeltaSeconds) (if (or (> (`KismetMathLibrary.VSize` (`self.GetVelocity`)) 5.0) (< (`GameplayStatics.GetTimeSeconds`) 2.0)) (`self.PressSnow`)) (`self.Spray` DeltaSeconds)))
+  (if (`self.MarksReady`) (`self.FeelGround`) (`self.Handling` DeltaSeconds) (`self.MoveParts` DeltaSeconds) (`self.MoveLamps` DeltaSeconds) (`self.MoveGears` DeltaSeconds) (`self.MoveSound` DeltaSeconds) (if (or (> (`KismetMathLibrary.VSize` (`self.GetVelocity`)) 5.0) (< (`GameplayStatics.GetTimeSeconds`) 2.0)) (`self.PressSnow`)) (`self.Spray` DeltaSeconds) (`self.MoveSnow` DeltaSeconds)))
 (event `BenchLamps`
   ; for measuring the first use of the lamps: only the console command 'ke * BenchLamps' of test builds reaches it
   (`KismetSystemLibrary.Delay` 6.0) (set `self.Hazard` true) (`KismetSystemLibrary.Delay` 3.0) (set `self.HandKey` true) (`KismetSystemLibrary.Delay` 2.0) (set `self.Beam` 2))
@@ -205,4 +244,4 @@ b.write(f'''
  + key('G', flip('ManualGears') + '(set `self.ManualTime` 99.0)')
  + key('LeftShift', f'(set `self.ManualTime` 0.0) (`ChaosVehicleMovementComponent.SetUseAutomaticGears` {mv} false) (`{DRIVER}.AskGear` (`self.Driver`) 1)') + key('F', f'(set `self.ManualTime` 0.0) (`ChaosVehicleMovementComponent.SetUseAutomaticGears` {mv} false) (`{DRIVER}.AskGear` (`self.Driver`) -1)'))
 b.finish(Beam=1)
-rt = EAL.load_asset(f'{M}/RT_Tracks'); rt.set_editor_property('render_target_format', unreal.TextureRenderTargetFormat.RTF_RGBA16F); EAL.save_loaded_asset(rt, False); print('rt', rt.size_x)
+

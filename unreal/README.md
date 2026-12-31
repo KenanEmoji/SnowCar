@@ -6,10 +6,10 @@ Layihənin özü `D:\SnowCarUE` qovluğundadır və bu repoda deyil: içində Ep
 ## Layihəni sıfırdan qurmaq
 
 1. Vehicle (Blueprint) şablonundan `D:\SnowCarUE\SnowCar.uproject` yarat. Qoşmalar: ChaosVehiclesPlugin.
-2. Modelləri çıxar: `node unreal/export.mjs D:\SnowCarUE\Import car`, sonra eyni əmri `driver`, `world`, `clouds`, `map` və `test` ilə. Niva-nın salon kartı: `node unreal/driver/card.mjs niva`. Səslər: `node unreal/sounds.mjs D:\SnowCarUE\Import\snd`.
+2. Modelləri çıxar: `node unreal/export.mjs D:\SnowCarUE\Import car`, sonra eyni əmri `driver`, `world`, `clouds`, `map`, `test` və `snow` ilə. Niva-nın salon kartı: `node unreal/driver/card.mjs niva`. Səslər: `node unreal/sounds.mjs D:\SnowCarUE\Import\snd`.
 3. İdxal: `powershell -File unreal/run.ps1 import_assets.py`
 4. Gizli redaktoru aç (ayrıca pəncərədə): `powershell -File unreal/server.ps1 -Rhi`
-5. Git Bash-də ardıcıl: `unreal/ue.sh materials.py 300`, `clouds.py`, `fixes_mat.py`, `meshes.py`, `car.py`, `cabin.py`, `sounds.py`, `lamps.py`, `car_spray.py`, `car_sound.py`, `car_drive.py`, `driver.py`, `cabin_life.py`, `car_logic.py`, `shots.py`, `level.py`, `weather_logic.py`, `testground.py`, `atlas.py`, `ui.py`. `ui.py` həmişə `atlas.py`-dən sonra: atlas oyunun idarəedicisini silir, ui onu yenidən yaradır
+5. Git Bash-də ardıcıl: `unreal/ue.sh materials.py 300`, `clouds.py`, `fixes_mat.py`, `meshes.py`, `car.py`, `cabin.py`, `sounds.py`, `lamps.py`, `car_spray.py`, `car_sound.py`, `car_drive.py`, `car_snow.py`, `driver.py`, `cabin_life.py`, `car_logic.py`, `shots.py`, `level.py`, `weather_logic.py`, `testground.py`, `atlas.py`, `ui.py`. `ui.py` həmişə `atlas.py`-dən sonra: atlas oyunun idarəedicisini silir, ui onu yenidən yaradır
 
 Ağır addımlar (`cabin.py`, `driver.py`) üçün `unreal/fresh.sh cabin.py:import,surfaces driver.py:logic` hər dəfə redaktoru təmiz yaddaşla açır; iki nöqtədən sonra yalnız lazım olan hissələr yazılır.
 
@@ -36,7 +36,7 @@ Heç nəyi dəyişməməli olan işdən əvvəl və sonra: `drive.sh qovluq`, so
 | Fayl | İş |
 |---|---|
 | `export.js`, `export.mjs` | oyunun öz kodu ilə modelləri qurub GLB, PNG və JSON kimi yazır |
-| `py/materials.py`, `py/snow_mat.py`, `py/mat.py`, `py/clouds.py`, `py/fixes_mat.py` | oyunun GLSL shader-lərinin Unreal qarşılığı |
+| `py/materials.py`, `py/mat.py`, `py/clouds.py`, `py/fixes_mat.py` | oyunun GLSL shader-lərinin Unreal qarşılığı |
 | `py/meshes.py`, `py/reimport.py` | Nanite, toqquşma, material təyini, seçilmiş modeli yeniləmək |
 | `driver/` | sürücü: `hand.js` (əlcəyin forması və sümükləri), `grip.js` (sükanı hər bucaqda tutmaq, dirsək), `poses.js` (ötürücü, əyləc, düymə), `arm.js`, `body.js`, `belt.js` (bədənin üstündə gərilmiş kəmər, dil), `glove-bake.js` (dəri və tikiş şəkilləri), `export.js`; `look.mjs` əlin şəklini redaktorsuz çəkir, `check.mjs` barmaqla sükanın məsafəsini, `steer.mjs` bütün sükan bucaqlarında iki qolun arasındakı boşluğu ölçür, `card.mjs` karta görə hamısını hesablayır; `steer.mjs` barmaqları əsl sükan forması ilə də tutuşdurur, `head.mjs` başın ekranda neçə faiz yelləndiyini oyunun jurnalından oxuyur |
 | `items.js` | telefon, stəkan, kağızlar, düymə işarələri, radio ekranı, fırlanan dəstək |
@@ -46,7 +46,9 @@ Heç nəyi dəyişməməli olan işdən əvvəl və sonra: `drive.sh qovluq`, so
 | `py/cabin_life.py` | Niva-nın öz tərəfi: sürücünü oturtmaq, hər düymənin işi və adı, dəstəklər, radio, qızdırıcı, güzgülər, ekranlar, buz, asılqan və kağızlar |
 | `py/car.py`, `py/car_logic.py` | `BP_Niva`: fizika, hissələr, işıqlar, pəncərələr, qar izləri |
 | `testground.js`, `py/testground.py` | test meydanı: bütün ölçülər `LAYOUT`-dadır (yoxuşlar, qar zolaqları, çala-çuxur yolu, qaranlıq zal); ayrıca səviyyə və maşını ölçən `BP_TestGround` |
-| `climb.mjs` | test oyununda hər yoxuşa çıxır, sonra yoxuşda əl əyləci ilə dayanır, nəticəni rəqəmlə yazır |
+| `snowparts.js`, `py/car_snow.py` | maşının daşıdığı və itələdiyi qar: bamperin qabağındakı topa, iz kənarındakı kəsəklər, uçan topalar, dam, kapot, güzgü və faraların qarı |
+| `py/snow_mat.py`, `py/tracks_mat.py` | qarın materialı (buz, parıltı, küləyin sürüdüyü qar); izlərin iki şəkli: maşının ətrafı (4,7 sm) və bütün yer (18 sm) |
+| `climb.mjs`, `snow.mjs`, `play.mjs` | test oyununda ölçü: yoxuşlar və əl əyləci; 0–60, dayanma yolu, izin buza dönməsi, ilişib çıxmaq |
 | `radio.mjs` | radionun üç musiqisi, notla yazılıb (başqasının mahnısı deyil) |
 | `press.mjs` | test oyununda hər düyməyə baxır, klikləyir, işin görüldüyünü yoxlayır |
 | `sounds.mjs`, `py/sounds.py`, `py/car_sound.py` | mühərrik, külək, qar, sürüşmə, düymə və rele səsləri |

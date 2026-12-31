@@ -112,7 +112,8 @@ b.write(f'''
   ; the heater melts it, best when it blows at the glass
   (bind _warm (* {I('(`self.Fan`)')} {sf('0.25', '0.08', '(`self.AirUp`)')})) (bind _ice (- (* _storm (- 1.0 _warm)) (* 0.7 _warm)))
   (set `self.FrostNow` (`KismetMathLibrary.FInterpTo` (`self.FrostNow`) _ice Dt {sf("0.10", "(+ 0.03 (* 0.12 _warm))", "(> _ice (`self.FrostNow`))")})) (bind _speed (* 0.01 (`KismetMathLibrary.VSize` (`self.GetVelocity`))))
-  (set `self.CarSnow` (`KismetMathLibrary.FInterpTo` (`self.CarSnow`) (* _storm (`KismetMathLibrary.FMax` 0.35 (- 1.0 (* 0.03 _speed)))) Dt 0.06))
+  ; a storm covers the car in half a minute. It stays there while the car stands and flies off from 30 km/h on
+  (set `self.CarSnow` {clamp('(+ (`self.CarSnow`) (* Dt (- (* 0.034 _storm) (* (`self.CarSnow`) (+ 0.0015 (* 0.011 (`KismetMathLibrary.FMax` 0.0 (- _speed 8.0))))))))', '0.0', '1.0')})
   (`KismetMaterialLibrary.SetVectorParameterValue` {MPC} "Frost" (`KismetMathLibrary.MakeColor` (`self.FrostNow`) (`self.CarSnow`) {sf('0.0', sf('1.0', '0.0', '(or (>= (`self.ChimeAge`) 14.0) (<= (`self.ChimeAge`) 0.0) (> (`self.ChimeWait`) 0.45))'), f'(`{DRIVER}.Belted` {D_})')} {I('(`self.Station`)')}))
   ; driving without the belt: a red lamp, and for fourteen seconds a bell with it
   (if (`{DRIVER}.Belted` {D_}) (set `self.ChimeAge` 0.0) (set `self.ChimeWait` 0.0)

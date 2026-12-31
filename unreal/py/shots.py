@@ -18,5 +18,7 @@ for n, L in LISTS.items(): b.write(f'(event `{n}`\n  ; for pictures in test buil
 b.write(f'''(event `BenchCabin`
   ; for measuring the view from the seat while driving, only in test builds
   (`KismetSystemLibrary.Delay` 3.0) {SIT} (`KismetSystemLibrary.Delay` 1.0) {gas(0.7)} {steer(0.25)} (`KismetSystemLibrary.Delay` 4.0) {steer(-0.3)} (`KismetSystemLibrary.Delay` 4.0) {steer(0.2)})''')
+FL = [f'{a}{c}' for a in ('From', 'To') for c in 'XYZ'] + ['Fov']
+b.write('(event `LookFrom`\n  (params ' + ' '.join(f'({n} :type Float)' for n in FL) + f')\n  ; from any place around the car, in its own directions (cm): ke * LookFrom 420 -160 110 150 0 50 50\n  {put("CamIndex", 2)} {call("ApplyCamera")} (`self.Pose` {vec(*FL[:3])} {vec(*FL[3:6])} Fov))')
 b.write('(event `Mirrors`\n  (params (Mode :type Integer))\n  ; 0 all, 2 none: what they cost\n  (set `self.MirrorMode` Mode))')
 b.finish(Beam=1); print({n: sum(a == 'shot' for _, a in L) for n, L in LISTS.items()})

@@ -318,19 +318,38 @@ Menyuda **TEST MEYDANI**. Keçəndə birbaşa sükan arxasındasan, eyni düymə
 - **Vadidə də belədir:** 10°-dən dik yamacda təkər indi yerin real tutumunu alır, 20°-dən dikdə tam. Ralli yolu ən çoxu 8°-dir, orada sürüş əvvəlki ilə eynidir (eyni sürüşün iki yazısı arasında fərq 0,00 sm).
 - 12°-dən dik yerdə dayananda əyləc və ya əl əyləci lazımdır, yoxsa maşın geri gedir.
 
-**Meydanın göstərdiyi, hələ düzəlməyən:** maşın həddindən artıq cəlddir. 0–60 təxminən 3,3 saniyədir, əsl Niva-da bu xeyli uzundur. 60-dan dayanmaq 10 metrdir və qarda da betondakı kimidir. Bunun yeri 7-ci mərhələdir, orada qar maşına təsir edəcək.
+**Meydanın göstərdiyi:** maşın həddindən artıq cəld idi (0–60 3,3 saniyə, 60-dan 10 metrə dayanma, qarda da betondakı kimi). 7-ci mərhələdə düzəldi.
 
-### Mərhələ 7. Qar sistemi 2
+### Mərhələ 7. Qar sistemi 2 (hazırdır)
 
-İndiki sistem qalır, üstünə əlavə olunur:
+![Bamperin qabağında qar, qar bağlamış Niva, çalaya batan təkər, buzlu iz, kəsəklər, boran](plan/qar.jpg)
 
-- **İzlər itmir:** indi təxminən 40 metrdən sonra yox olur. Bütün sürdüyün yol yadda qalacaq, qar yağanda tədricən dolacaq.
-- **Qar maşına təsir edir:** dərin qarda batır, yavaşlayır. Yerində çox qaz versən, təkər özünə çala qazır və ilişirsən.
-- **Qar itələnir:** bamperin qabağında yığılır, təkərin yanında kəsəklər qalır.
-- **Bərkimiş qar:** eyni izdən çox keçəndə buza çevrilir, parıldayır və sürüşkən olur.
-- **Maşının üstü:** dam, kapot, güzgü və faralar qar bağlayır. Sürəndə uçur, silənlər təmizləyir.
+- **İzlər itmir.** Oyun açıq olduqca bütün sürdüyün yol yadda qalır: uzaqdan görünür, qayıdanda yerindədir. Qar yağanda tədricən dolur.
+- **Dərin qar** maşını yavaşladır. Öz izinlə getmək asandır.
+- **İlişmək:** yerində fırlananda təkər 13 sm-ə qədər çala qazır, maşın aşağı düşür. Tək qaz vermək kömək etmir, W və S ilə irəli-geri yelləyəndə çıxır. Ekranda ipucu yazılır.
+- **Buz:** eyni izdən 5–8 dəfə keçəndə iz göyərir, sürüşkən olur.
+- **İtələnən qar:** dərin qarda bamperin qabağında topa yığılır, izin kənarında kəsəklər qalır.
+- **Maşının üstü:** boranda dam, kapot, güzgülər və faralar qar bağlayır, faranın işığı zəifləyir. 30 km/saatdan yuxarı qar uçur.
 - **Tullanan qar:** toz və iri topalar ayrı-ayrı.
-- **Görünüş:** günəşdə parıltı, küləyin sürüdüyü qar.
+- **Görünüş:** günəşdə parıldayan kristallar, yerlə sürünən qar zolaqları.
+
+**Mühərrik və əyləc də reala yaxınlaşdı.** Dik yoxuşda aşağı ötürmə özü qoşulur. Köhnə cəldlik istəsən: Ayarlar → Sürücü və oyun → Mühərrik → Güclü.
+
+Ölçdüm (`snow.mjs`, `climb.mjs`):
+
+| Səth | 0–60 | 60-dan dayanmaq |
+|---|---|---|
+| Beton | 5,0 san (əvvəl 3,3) | 15 m (əvvəl 10) |
+| 5 sm qar | 6,3 san | 23 m |
+| 10 sm qar | 7,7 san | 21 m |
+| 24 sm qar | 9 saniyədə 39 km/saat | 18 m |
+| Buza dönmüş iz | | 48-dən 25 m |
+
+Yoxuşlar mərhələ 6-dakı kimidir, yalnız qarlı 25° və təmiz 45° indi daha çox sürət istəyir (30 km/saat çatmır, 60 çatır).
+
+FPS dəyişməyib: vadidə salon 95, boran 104, qarda sürüş 124, aşağı keyfiyyət 177. İzlərin yaddaşı videokartda 128 MB tutur (aşağı keyfiyyətdə 32 MB).
+
+Kapot kamerası (C) da düzəldi: əvvəl maşının içindən baxırdı.
 
 ### Mərhələ 8. Tam ayarlar
 

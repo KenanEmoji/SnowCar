@@ -20,6 +20,7 @@ import { EYE } from '../src/cockpit.js';
 import { dash, LEVER, mirrorHousing, sideTrim, WHEEL } from '../src/cabin-shapes.js';
 import { driver } from './driver/export.js';
 import { glyphs, items, knob, lamps, M as IM, radio } from './items.js';
+import { cap, heap, lump } from './snowparts.js';
 import { build as buildTest, drawMap, field, forUnreal, isFree } from './testground.js';
 import { buildRocks, buildTrees, ground, LAKE, Obstacles, SPAWN, track, TRAILS, WORLD_SIZE } from '../src/world.js';
 
@@ -243,6 +244,11 @@ async function map() {
   const sheet = document.createElement('canvas'); sheet.width = sheet.height = Q; const L = sheet.getContext('2d'), data = L.createImageData(Q, Q); for (let i = 0; i < Q * Q; i++) data.data.set([255 * Math.sqrt(R[i] / far), 255 * Math.sqrt(G[i] / far), 0, 255], i * 4); L.putImageData(data, 0, 0);
   await save('tex/T_Lines.png', await new Promise((r) => sheet.toBlob(r, 'image/png')));
 }
+/** Snow that the car moves and carries. */
+async function snow() {
+  const m = new T.MeshStandardMaterial(); names.set(m, 'fx_snow');
+  for (const [n, g] of [['SM_Snow_Cap', cap()], ['SM_Snow_Heap', heap()], ['SM_Snow_Lump', lump(3)]]) { const o = new T.Group(); o.add(new T.Mesh(g, m)); await bake(n, o, { weld: n === 'SM_Snow_Lump' }); }
+}
 /** The test ground: its models, where the trees stand, and its own map picture. */
 async function test() {
   const { names: M, meshes } = buildTest(); named(M, 'test'); await describe(); for (const [n, g] of meshes) await bake(n, g, { weld: false });
@@ -261,6 +267,6 @@ const alpha = (d) => { const o = new Uint8ClampedArray(d.length); for (let i = 0
 try {
   await Promise.all(['600 20px', '800 20px', 'italic 800 20px'].map((f) => document.fonts.load(`${f} "Barlow Condensed"`, 'SnowCar ƏİŞĞ 77')));
   const renderer = new T.WebGLRenderer(), part = new URLSearchParams(location.search).get('part');
-  if (part === 'car') await car(); else if (part.startsWith('driver')) await driver(save, out, part.slice(7)); else if (part === 'world') await world(renderer); else if (part === 'map') await map(); else if (part === 'test') await test(); else await clouds();
+  if (part === 'car') await car(); else if (part.startsWith('driver')) await driver(save, out, part.slice(7)); else if (part === 'world') await world(renderer); else if (part === 'map') await map(); else if (part === 'test') await test(); else if (part === 'snow') await snow(); else await clouds();
   await describe(); await save(`layout_${part ?? 'all'}.json`, JSON.stringify(out)); window.done = 'ok';
 } catch (e) { console.error(e.stack); window.done = `failed: ${e.message}`; }

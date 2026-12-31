@@ -1,7 +1,7 @@
 """Snowfall, piling snow, and evening or night. E: snowstorm, T: night."""
 from bp import *
-b = Bp('BP_Weather'); MPC = f'"{ROOT}/Materials/MPC_SnowCar.MPC_SnowCar"'; RT = f'"{ROOT}/Materials/RT_Tracks.RT_Tracks"'
-b.var('Boolean', 'WantStorm', 'WantNight', 'Following'); b.var('Float', 'SkyAge', 'StormNow', 'NightNow', 'Depth', 'FillWait', 'FillAmount'); b.var('MaterialInstanceDynamic Object Reference', 'Fill')
+b = Bp('BP_Weather'); MPC = f'"{ROOT}/Materials/MPC_SnowCar.MPC_SnowCar"'; RT = f'"{ROOT}/Materials/RT_Tracks.RT_Tracks"'; MEMORY = f'"{ROOT}/Materials/RT_Memory.RT_Memory"'
+b.var('Boolean', 'WantStorm', 'WantNight', 'Following'); b.var('Float', 'SkyAge', 'StormNow', 'NightNow', 'Depth', 'FillWait', 'FillAmount', 'FillFar', 'Fallen'); b.var('MaterialInstanceDynamic Object Reference', 'Fill', 'FillBig')
 b.fn('Snowfall', 'Light')
 ss, F = unreal.get_engine_subsystem(unreal.SubobjectDataSubsystem), unreal.SubobjectDataBlueprintFunctionLibrary; bp = EAL.load_asset(f'{ROOT}/Blueprints/BP_Weather')
 for h in ss.k2_gather_subobject_data_for_blueprint(bp):
@@ -25,10 +25,14 @@ b.write(f'''
   ; new snow slowly fills the old wheel marks
   (set `self.FillWait` (+ Dt (`self.FillWait`)))
   (set `self.FillAmount` (+ (`self.FillAmount`) (`KismetMathLibrary.FMax` 0.0 (/ _fall (+ 0.1 (`self.Depth`))))))
+  (set `self.Fallen` (+ (`self.Fallen`) (`KismetMathLibrary.FMax` 0.0 _fall)))
   (if (> (`self.FillWait`) 1.0)
     (set `self.FillWait` 0.0)
     (if (> (`self.FillAmount`) 0.002)
       (`MaterialInstanceDynamic.SetScalarParameterValue` (`self.Fill`) "Amount" (`self.FillAmount`))
+      ; the big picture has only 256 steps, so it is filled rarely and in bigger portions
+      (set `self.FillFar` (+ (`self.FillFar`) (`self.FillAmount`)))
+      (if (> (`self.FillFar`) 0.08) (`MaterialInstanceDynamic.SetScalarParameterValue` (`self.FillBig`) "Amount" (`self.FillFar`)) (`KismetRenderingLibrary.DrawMaterialToRenderTarget` {MEMORY} (`self.FillBig`)) (set `self.FillFar` 0.0))
       (set `self.FillAmount` 0.0)
       (`KismetRenderingLibrary.DrawMaterialToRenderTarget` {RT} (`self.Fill`)))))
 
@@ -57,7 +61,7 @@ b.write(f'''
   (`ExponentialHeightFogComponent.SetFogHeightFalloff` (`self.Fog`) {mix('0.06', '0.012', '_s')}))
 
 (event `self.ReceiveBeginPlay`
-  (set `self.Fill` (`KismetMaterialLibrary.CreateDynamicMaterialInstance` "{ROOT}/Materials/M_BrushClear.M_BrushClear")))
+  (set `self.Fill` (`KismetMaterialLibrary.CreateDynamicMaterialInstance` "{ROOT}/Materials/M_BrushClear.M_BrushClear")) (set `self.FillBig` (`KismetMaterialLibrary.CreateDynamicMaterialInstance` "{ROOT}/Materials/M_BrushClear.M_BrushClear")))
 (event `self.ReceiveTick`
   (params (DeltaSeconds))
   (`self.Snowfall` DeltaSeconds)
