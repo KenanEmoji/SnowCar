@@ -6,10 +6,10 @@ Layihənin özü `D:\SnowCarUE` qovluğundadır və bu repoda deyil: içində Ep
 ## Layihəni sıfırdan qurmaq
 
 1. Vehicle (Blueprint) şablonundan `D:\SnowCarUE\SnowCar.uproject` yarat. Qoşmalar: ChaosVehiclesPlugin.
-2. Modelləri çıxar: `node unreal/export.mjs D:\SnowCarUE\Import car`, sonra eyni əmri `driver`, `world`, `clouds` və `map` ilə. Səslər: `node unreal/sounds.mjs D:\SnowCarUE\Import\snd`.
+2. Modelləri çıxar: `node unreal/export.mjs D:\SnowCarUE\Import car`, sonra eyni əmri `driver`, `world`, `clouds` və `map` ilə. Niva-nın salon kartı: `node unreal/driver/card.mjs niva`. Səslər: `node unreal/sounds.mjs D:\SnowCarUE\Import\snd`.
 3. İdxal: `powershell -File unreal/run.ps1 import_assets.py`
 4. Gizli redaktoru aç (ayrıca pəncərədə): `powershell -File unreal/server.ps1 -Rhi`
-5. Git Bash-də ardıcıl: `unreal/ue.sh materials.py 300`, `clouds.py`, `fixes_mat.py`, `meshes.py`, `car.py`, `cabin.py`, `sounds.py`, `lamps.py`, `car_spray.py`, `car_sound.py`, `car_drive.py`, `driver.py`, `car_logic.py`, `shots.py`, `atlas.py`, `level.py`, `weather_logic.py`, `ui.py`
+5. Git Bash-də ardıcıl: `unreal/ue.sh materials.py 300`, `clouds.py`, `fixes_mat.py`, `meshes.py`, `car.py`, `cabin.py`, `sounds.py`, `lamps.py`, `car_spray.py`, `car_sound.py`, `car_drive.py`, `driver.py`, `cabin_life.py`, `car_logic.py`, `shots.py`, `atlas.py`, `level.py`, `weather_logic.py`, `ui.py`. `ui.py` həmişə `atlas.py`-dən sonra: atlas oyunun idarəedicisini silir, ui onu yenidən yaradır
 
 Ağır addımlar (`cabin.py`, `driver.py`) üçün `unreal/fresh.sh cabin.py:import,surfaces driver.py:logic` hər dəfə redaktoru təmiz yaddaşla açır; iki nöqtədən sonra yalnız lazım olan hissələr yazılır.
 
@@ -21,6 +21,16 @@ Test yığımında `ke * BenchMap` uçuşu ölçmək, `ke * ShotMap 0` (0 arxa, 
 
 Gizli redaktorda oyun 9 GB yaddaş tutur, ona görə salon və əllər yığılmış test oyununda yoxlanır: `package.ps1 -Config Development`, sonra `shots.sh`, `acts.sh`, `passes.sh`.
 
+## Başqa maşın üçün sürücü
+
+1. `unreal/cars/niva.js` faylını köçür, yeni salonun ölçülərini yaz (metr, dərəcə). `cars/test_van.js` sağ sükanlı, avtomat nümunədir, oyunda yoxdur.
+2. `node unreal/driver/card.mjs <ad>`: tutuş cədvəlini hesablayır, qolların toxunmadığını yoxlayır, `card_<ad>.json` yazır.
+3. `node unreal/export.mjs D:\SnowCarUE\Import driver_<ad>`: bu oturacaqda oturan bədən.
+4. `unreal/fresh.sh driver.py:import,materials,card`: `Cards/DA_<Ad>` yaranır.
+5. Maşının öz Blueprint-i `cabin_life.py`-dəki kimi `BP_Driver`-i yaradır, kartı və sükan, qol, əyləc, kamera hissələrini verir, hər kadr `Move` çağırır, basılan düyməni `Done`-dan oxuyur.
+
+Heç nəyi dəyişməməli olan işdən əvvəl və sonra: `drive.sh qovluq`, sonra `node unreal/same.mjs qovluq1 qovluq2`. Test oyununda həqiqi düymə: `Input.+key J`, `Input.-key J`.
+
 ## Fayllar
 
 | Fayl | İş |
@@ -28,10 +38,12 @@ Gizli redaktorda oyun 9 GB yaddaş tutur, ona görə salon və əllər yığılm
 | `export.js`, `export.mjs` | oyunun öz kodu ilə modelləri qurub GLB, PNG və JSON kimi yazır |
 | `py/materials.py`, `py/mat.py`, `py/clouds.py`, `py/fixes_mat.py` | oyunun GLSL shader-lərinin Unreal qarşılığı |
 | `py/meshes.py`, `py/reimport.py` | Nanite, toqquşma, material təyini, seçilmiş modeli yeniləmək |
-| `driver/` | sürücü: `hand.js` (əlcəyin forması və sümükləri), `grip.js` (sükanı hər bucaqda tutmaq, dirsək), `poses.js` (ötürücü, əyləc, düymə), `arm.js`, `body.js`, `glove-bake.js` (dəri və tikiş şəkilləri), `export.js`; `look.mjs` əlin şəklini redaktorsuz çəkir, `check.mjs` barmaqla sükanın məsafəsini, `steer.mjs` bütün sükan bucaqlarında iki qolun arasındakı boşluğu ölçür |
+| `driver/` | sürücü: `hand.js` (əlcəyin forması və sümükləri), `grip.js` (sükanı hər bucaqda tutmaq, dirsək), `poses.js` (ötürücü, əyləc, düymə), `arm.js`, `body.js`, `glove-bake.js` (dəri və tikiş şəkilləri), `export.js`; `look.mjs` əlin şəklini redaktorsuz çəkir, `check.mjs` barmaqla sükanın məsafəsini, `steer.mjs` bütün sükan bucaqlarında iki qolun arasındakı boşluğu ölçür, `card.mjs` karta görə hamısını hesablayır |
 | `items.js` | telefon, stəkan, kağızlar, düymə işarələri, radio ekranı |
 | `py/cabin.py`, `py/bring.py` | salonun materialları, ekranlar, güzgü şəkilləri; seçilmiş modelləri idxal etmək |
-| `py/driver.py` | əllərin işi: döndərmə, sürət atma, düymə növbəsi, qollar, ayaq, əşyalar, güzgülər, siçanla baxmaq |
+| `cars/` | salon kartları: bir maşının sürücü üçün lazım olan bütün ölçüləri |
+| `py/driver.py` | `BP_Driver` və `BP_CabinCard`: döndərmə, sürət atma, düymə növbəsi, qollar, ayaq, siçanla baxmaq; hər şeyi kartdan oxuyur |
+| `py/cabin_life.py` | Niva-nın öz tərəfi: sürücünü oturtmaq, düymələrin işi, güzgülər, ekranlar, buz, asılqan və kağızlar |
 | `py/car.py`, `py/car_logic.py` | `BP_Niva`: fizika, hissələr, işıqlar, pəncərələr, qar izləri |
 | `sounds.mjs`, `py/sounds.py`, `py/car_sound.py` | mühərrik, külək, qar, sürüşmə, düymə və rele səsləri |
 | `py/car_drive.py`, `py/car_spray.py` | brauzerdəki sürüş hissi: əyləc, sürüşmə, drift, dayanma; təkər altından qar tozu |
@@ -43,6 +55,7 @@ Gizli redaktorda oyun 9 GB yaddaş tutur, ona görə salon və əllər yığılm
 | `cam.sh`, `pic.sh`, `sheet.ps1`, `lamps.sh`, `sky.sh`, `py/play.py`, `py/free.py` | gizli redaktorda oyunu açmaq, lampaları və səmanı şəkildə yoxlamaq |
 | `later.sh` | redaktor və oyun bağlanandan sonra oyunu yığmaq |
 | `package.ps1` | redaktorsuz işləyən `SnowCar.exe` (avtomobil fizikası üçün Microsoft C++ kompilyatoru lazımdır) |
+| `drive.sh`, `same.mjs` | eyni sürüşü iki dəfə yazıb rəqəm-rəqəm tutuşdurmaq |
 | `py/shots.py`, `shots.sh`, `acts.sh`, `crop.ps1` | yığılmış oyunda şəkil çəkmək, seçilmiş kadrda əmr vermək, dəyişənləri oxumaq, şəkildən eyni yeri kəsmək |
 | `passes.sh`, `passes.mjs` | bir kadrın vaxtı videokartda hara gedir |
 | `fresh.sh`, `start.sh`, `quit.sh` | gizli redaktoru təmiz yaddaşla açmaq və bağlamaq |

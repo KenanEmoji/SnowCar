@@ -31,6 +31,7 @@ SAVE = f'{ROOT}/Blueprints/BP_Save.BP_Save_C'; NIVA = f'{ROOT}/Blueprints/BP_Niv
 
 WX = f'{ROOT}/Blueprints/BP_Weather.BP_Weather_C'; ATLAS_M = f'{ROOT}/Blueprints/BP_Atlas'
 SAVE_M, NIVA_M, HUD_M, MENU_M, WX_M = (x.split('.')[0] for x in (SAVE, NIVA, HUD, MENU, WX)) # members are named by the asset, classes by the asset and _C
+DRIVER_M = f'{ROOT}/Blueprints/BP_Driver'
 # ---- speed, gear, minimap
 h = Wbp('WBP_Hud'); top = h.add('CanvasPanel', 'Root'); root = h.place(h.add('CanvasPanel', 'Drive', top, True), (0, 0, 1, 1), (0, 0, 0, 0)) # Drive fades out while the camera is over the map
 h.place(h.add('Image', 'MiniMap', root, True, brush=brush_of('M_MiniMap', (236, 236)), visibility=SHOWN), (0, 1), (34, -34), (236, 236))
@@ -211,8 +212,9 @@ c.write(f'''
         (set `{NIVA_M}.ManualGears` _niva (`{MENU_M}.Manual` (`self.Menu`))) (set `{NIVA_M}.ManualTime` _niva 99.0) (set `{MENU_M}.Fresh` (`self.Menu`) false)
         (else (set `{MENU_M}.Manual` (`self.Menu`) (`{NIVA_M}.ManualGears` _niva))))
       (set `{NIVA_M}.SideLamps` _niva (`{MENU_M}.SideLamps` (`self.Menu`)))
-      (set `{NIVA_M}.GripStyle` _niva (`{MENU_M}.Grip` (`self.Menu`)))
-      (if (!= (`{NIVA_M}.GloveColor` _niva) (`{MENU_M}.Glove` (`self.Menu`))) (set `{NIVA_M}.GloveColor` _niva (`{MENU_M}.Glove` (`self.Menu`))) (`{NIVA_M}.ApplyGlove` _niva))
+      (bind _driver (`{NIVA_M}.Driver` _niva))
+      (if (`KismetSystemLibrary.IsValid` _driver) (set `{DRIVER_M}.GripStyle` _driver (`{MENU_M}.Grip` (`self.Menu`)))
+        (if (!= (`{DRIVER_M}.GloveColor` _driver) (`{MENU_M}.Glove` (`self.Menu`))) (set `{DRIVER_M}.GloveColor` _driver (`{MENU_M}.Glove` (`self.Menu`))) (`{DRIVER_M}.ApplyGlove` _driver)))
       (set `{NIVA_M}.Volume` _niva (`{MENU_M}.Volume` (`self.Menu`))))))
 ; the heaviest case for measuring: a full storm at full throttle. Only the console command 'ke * Bench' of test builds reaches it
 (event `Bench`

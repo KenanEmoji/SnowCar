@@ -1,10 +1,10 @@
 """What BP_Niva does every frame: wheels, dials, levers, windows, wipers, lamps and the marks it leaves in the snow."""
 from bp import *
-b = Bp('BP_Niva')
+DRIVER = f'{ROOT}/Blueprints/BP_Driver'; b = Bp('BP_Niva')
 b.var('Boolean', 'Inside', 'HandOn', 'Braking', 'Flash', 'Hazard', 'WantLeft', 'WantRight', 'MarksReady')
 b.var('Boolean', 'SideLamps', 'ManualGears', 'HeadShadow', 'MapOn', 'Rest', 'Warmed')
 b.var('Float', 'WarmTail', 'WarmStop', 'WarmLeft', 'WarmRight', 'WarmBack', 'Armed', 'ManualTime')
-b.var('Float', 'SteerNow', 'WinLeft', 'WinRight', 'Pull', 'LeverRoll', 'LeverPitch', 'WipePhase', 'BlinkTime', 'Storm')
+b.var('Float', 'WinLeft', 'WinRight', 'Pull', 'WipePhase', 'BlinkTime', 'Storm')
 b.var('Integer', 'Beam', 'Signal', 'CamIndex', 'TileX', 'TileY')
 b.var('Array of Vector Structure', 'LastMark')
 b.var('MaterialInstanceDynamic Object Reference', 'GlowHead', 'GlowTailL', 'GlowTailR', 'GlowAmberL', 'GlowAmberR', *[f'Halo{n}{s}Mid' for n in ('Rear', 'Stop', 'Front', 'Head') for s in 'LR'], 'BrushPress', 'BrushBerm', 'BrushClear')
@@ -44,7 +44,7 @@ b.write(f'''
   (bind _wipe (- -5.7 (* 49.3 (- 1.0 (`KismetMathLibrary.Cos` (* 6.28318 (`self.WipePhase`)))))))
   (`SceneComponent.K2_SetRelativeRotation` (`self.Wiper0`) {rot('_wipe', '47.6', '0.0')} false false)
   (`SceneComponent.K2_SetRelativeRotation` (`self.Wiper1`) {rot('_wipe', '47.6', '0.0')} false false)
-  ; hands, wheel, lever, mirrors and loose things: driver.py
+  ; the driver, mirrors and loose things: driver.py and cabin_life.py
   (`self.MoveDriver` Dt))
 ''')
 glow = lambda n, slot: f'(set `self.{n}` (`PrimitiveComponent.CreateDynamicMaterialInstance` (`self.Body`) (`MeshComponent.GetMaterialIndex` (`self.Body`) "{slot}") null "None"))'
@@ -195,10 +195,10 @@ b.write(f'''
   ; for measuring the first use of the lamps: only the console command 'ke * BenchLamps' of test builds reaches it
   (`KismetSystemLibrary.Delay` 6.0) (set `self.Hazard` true) (`KismetSystemLibrary.Delay` 3.0) (set `self.HandOn` true) (`KismetSystemLibrary.Delay` 2.0) (set `self.Beam` 2))
 ''' + key('C', '(set `self.CamIndex` (mod (+ 1 (`self.CamIndex`)) 3)) (`self.ApplyCamera`)') + key('V', '(set `self.CamIndex` (select `bool` (`self.Inside`) :`false` 2 :`true` 0)) (`self.ApplyCamera`)')
- + key('L', '(set `self.Beam` (select `int` (`self.Beam`) :`0` 1 :`1` 2 :`2` 0))' + click('S_Switch')) + key('Q', '(set `self.Flash` true)', '(set `self.Flash` false)') + key('X', '(`self.AskPress` 2)') + key('N', flip('Muted'))
- + key('Z', '(set `self.BlinkTime` 0.0) (set `self.Armed` 0.0) (set `self.Signal` (select `int` (+ 1 (`self.Signal`)) :`0` 1 :`1` -1 :`2` 0))' + click('S_Switch')) + key('J', '(`self.AskPress` 0)') + key('K', '(`self.AskPress` 1)')
+ + key('L', '(set `self.Beam` (select `int` (`self.Beam`) :`0` 1 :`1` 2 :`2` 0))' + click('S_Switch')) + key('Q', '(set `self.Flash` true)', '(set `self.Flash` false)') + key('X', '(`self.AskPress` 0)') + key('N', flip('Muted'))
+ + key('Z', '(set `self.BlinkTime` 0.0) (set `self.Armed` 0.0) (set `self.Signal` (select `int` (+ 1 (`self.Signal`)) :`0` 1 :`1` -1 :`2` 0))' + click('S_Switch')) + key('J', '(`self.AskPress` 1)') + key('K', '(`self.AskPress` 2)')
  + key('SpaceBar', '(set `self.HandOn` true)', '(set `self.HandOn` false)')
  + key('G', flip('ManualGears') + '(set `self.ManualTime` 99.0)')
- + key('LeftShift', f'(set `self.ManualTime` 0.0) (`ChaosVehicleMovementComponent.SetUseAutomaticGears` {mv} false) (`self.AskGear` 1)') + key('F', f'(set `self.ManualTime` 0.0) (`ChaosVehicleMovementComponent.SetUseAutomaticGears` {mv} false) (`self.AskGear` -1)'))
+ + key('LeftShift', f'(set `self.ManualTime` 0.0) (`ChaosVehicleMovementComponent.SetUseAutomaticGears` {mv} false) (`{DRIVER}.AskGear` (`self.Driver`) 1)') + key('F', f'(set `self.ManualTime` 0.0) (`ChaosVehicleMovementComponent.SetUseAutomaticGears` {mv} false) (`{DRIVER}.AskGear` (`self.Driver`) -1)'))
 b.finish(Beam=1)
 rt = EAL.load_asset(f'{M}/RT_Tracks'); rt.set_editor_property('render_target_format', unreal.TextureRenderTargetFormat.RTF_RGBA16F); EAL.save_loaded_asset(rt, False); print('rt', rt.size_x)

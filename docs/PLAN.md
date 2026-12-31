@@ -220,7 +220,25 @@ GitHub-dakı sistemin eynisi, Unreal-ın öz dünyası ilə:
 
 **Bu mərhələdə edilmədi:** əlcəksiz əl. Dəri və dırnaq ayrıca model istəyir, istəsən əlavə edərəm. Radionu, qızdırıcını və qalan düymələri barmaqla basmaq 5-ci mərhələdədir.
 
+### Sürücü hər maşına uyğunlaşır (hazırdır)
+
+Sürücü (əllər, qollar, döndərmə, sürət atma, düymə basma, baş) artıq Niva-nın içində deyil, ayrıca hissədir. Hər maşının **salon kartı** var: içində yalnız ölçülər olur.
+
+| Kartda | Nümunə |
+|---|---|
+| Sükan | yeri, radiusu, qalınlığı, mailliyi, neçə dərəcə dönməsi |
+| Oturacaq | çiyinlərin və gözün yeri, baxış bucağı; sükan sağdadırsa, bütün sürücü güzgü kimi çevrilir |
+| Sürət qutusu | qolun yeri, yuvaları; avtomatda əl yalnız R, N, D dəyişəndə lazımdır |
+| Əl əyləci, pedallar, düymələr | yeri və əlin istiqaməti; qolu olmayan maşın da ola bilər |
+
+- Yeni maşın üçün kart doldurulur (`unreal/cars/niva.js` nümunədir). Tutuş cədvəli, bədən və qolların toqquşma yoxlaması ondan özü hesablanır.
+- Niva birinci kartdır və heç nə dəyişməyib: ayırmadan əvvəl və sonra 462 ölçü eynidir, fərq 0,00 mm.
+- Sınaq üçün uydurma furqon kartı yazıldı: sağ sükan, daha iri və yatıq, avtomat qutu, əyləc qolu yoxdur. Sürücü sağda oturdu, sürəti sol əllə atdı, qolların arasında ən azı 17 sm qaldı. Bu furqon oyunda yoxdur.
+- Yeni maşının öz modeli, güzgüləri və ekranları yenə ayrıca işdir, kart yalnız sürücünü uyğunlaşdırır.
+
 ### Mərhələ 4. Baş hərəkəti və kəmər
+
+Gözün yeri və kəmərin bağlandığı yer də salon kartından oxunacaq.
 
 Baş maşına yapışmır, kürəkdəki yay kimi onun arxasınca gedir:
 
@@ -327,8 +345,8 @@ Ayrıca oyunda (`OYNA.bat`), sənin ekranının ölçüsündə (2560 × 1440):
 |---|---|---|
 | Yüksək, xarici kamera | 113 FPS, pis anlarda 87 | ən azı 100, pis anlarda 80 |
 | Yüksək, boran | 101–104 | ən azı 95 |
-| Yüksək, salon və üç güzgü | 92–93, pis anlarda 79 | ən azı 90 |
-| Aşağı | 174–179, kölgə ilə birlikdə; arxada Roblox açıq olanda 163–165 | ən azı 170 |
+| Yüksək, salon və üç güzgü | 92–94, pis anlarda 79 | ən azı 90 |
+| Aşağı | 178–181, kölgə ilə birlikdə | ən azı 170 |
 | Ultra | 53 | ən azı 60 |
 | Gecəyə keçid (redaktorda) | ən uzun kadr 68 ms | 25 ms-dən qısa |
 

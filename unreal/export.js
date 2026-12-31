@@ -248,6 +248,6 @@ const alpha = (d) => { const o = new Uint8ClampedArray(d.length); for (let i = 0
 try {
   await Promise.all(['600 20px', '800 20px', 'italic 800 20px'].map((f) => document.fonts.load(`${f} "Barlow Condensed"`, 'SnowCar ƏİŞĞ 77')));
   const renderer = new T.WebGLRenderer(), part = new URLSearchParams(location.search).get('part');
-  if (part === 'car') await car(); else if (part === 'driver') await driver(save, out); else if (part === 'world') await world(renderer); else if (part === 'map') await map(); else await clouds();
+  if (part === 'car') await car(); else if (part.startsWith('driver')) await driver(save, out, part.slice(7)); else if (part === 'world') await world(renderer); else if (part === 'map') await map(); else await clouds();
   await describe(); await save(`layout_${part ?? 'all'}.json`, JSON.stringify(out)); window.done = 'ok';
 } catch (e) { console.error(e.stack); window.done = `failed: ${e.message}`; }

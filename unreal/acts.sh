@@ -4,5 +4,5 @@
 # Prints what 'getall' answered as one line per frame. Pictures go to Saved/pics/<name>0.png ...
 ARGS="${ARGS:-}"; H="$(cd "$(dirname "$0")" && pwd)"; L="/d/SnowCarUE/Saved/a_$1.log"; touch "$TEMP/since_$1"
 powershell -NoProfile -ExecutionPolicy Bypass -File "$H/game.ps1" -Built -Seconds "${4:-14}" -Csv 1500 -Name "a_$1" -Exec "$2" -Extra "$ARGS -csvExecCmds=\\\"$3\\\"" | grep -iE "ended|Fatal|Ensure" | cut -c1-60
-grep -oE "\[ *[0-9]+\].*(BP_Niva|WBP_Menu)_C_[0-9]+\.[A-Za-z]+ = .*" "$L" | sed -E 's/^\[ *([0-9]+)\].*\.([A-Za-z]+) = (.*)$/\1 \2=\3/' | awk '{f=$1; $1=""; if(f!=p){if(p!="")print p":"s; p=f; s=""} s=s $0} END{print p":"s}'
+grep -oE "\[ *[0-9]+\].*[A-Za-z]+_[A-Za-z]+_C_[0-9]+\.[A-Za-z]+ = .*" "$L" | sed -E 's/^\[ *([0-9]+)\].*\.([A-Za-z]+) = (.*)$/\1 \2=\3/' | awk '{f=$1; $1=""; if(f!=p){if(p!="")print p":"s; p=f; s=""} s=s $0} END{print p":"s}'
 i=0; while read -r f; do cp "$f" "/d/SnowCarUE/Saved/pics/$1$i.png"; i=$((i + 1)); done < <(find /d/SnowCarUE/Build/Test/Windows/SnowCar/Saved/Screenshots -name "*.png" -newer "$TEMP/since_$1" | sort); echo "$i pictures"

@@ -1,20 +1,19 @@
 // Where the hands go besides the rim, and how the fingers lie there. Right-hand space (the car's space).
 import * as T from 'three';
-import { DRIVER_Z, LEVER } from '../../src/cabin-shapes.js';
 import { FINGERS } from './hand.js';
-import { closeFingers, holdRim, V } from './grip.js';
+import { car, closeFingers, V } from './grip.js';
 export const place = (centre, y, z, hold) => { y = y.clone().normalize(); z = z.clone(); z.addScaledVector(y, -z.dot(y)).normalize(); const quat = new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(y.clone().cross(z), y, z)); return { quat, pos: centre.clone().addScaledVector(y, -hold[0]).addScaledVector(z, -hold[1]) }; };
 const worldOf = (h) => (p) => V(...p).applyQuaternion(h.quat).add(h.pos), flat = (a, b, c) => FINGERS.map((_, i) => [a + i * 0.03, b, c]);
 const seg = (p, a, b) => { const d = b.clone().sub(a), t = Math.min(1, Math.max(0, p.clone().sub(a).dot(d) / d.lengthSq())); return p.distanceTo(a.clone().addScaledVector(d, t)); };
-export const LEVER_REST = new T.Matrix4().compose(V(LEVER.x, LEVER.y, LEVER.z), new T.Quaternion().setFromEuler(new T.Euler(0, 0, 0.13)), V(1, 1, 1));
-export const BRAKE_REST = new T.Matrix4().compose(V(-0.6, 0.695, 0.03), new T.Quaternion().setFromEuler(new T.Euler(0, 0, 0.1)), V(1, 1, 1));
+const rest = (o) => new T.Matrix4().compose(V(...o.at), new T.Quaternion().setFromEuler(new T.Euler(0, 0, o.lean)), V(1, 1, 1));
+export const leverRest = () => rest(car.lever), brakeRest = () => rest(car.handbrake);
 export function lever() { // the palm lies over the knob, fingers down its far side
-  const ball = V(0, LEVER.length, 0).applyMatrix4(LEVER_REST), h = place(ball, V(0.88, -0.05, 0.36), V(0.22, -0.95, 0.06), [0.070, 0.0385]);
-  const f = closeFingers(worldOf(h), (p) => p.distanceTo(ball) - 0.0268, 0.75, [38, 46]); return { ...h, pose: { flex: f.flex, thumb: [[0.70, 0.58, 0.46], [0.20, 0.72, 0.66], [-0.10, 0.72, 0.70]], spread: 0.75 }, degrees: f.degrees, inside: f.inside };
+  const ball = V(0, car.lever.length, 0).applyMatrix4(leverRest()), h = place(ball, V(0.88, -0.05, 0.36), V(0.22, -0.95, 0.06), [0.070, car.lever.knob + 0.0117]);
+  const f = closeFingers(worldOf(h), (p) => p.distanceTo(ball) - car.lever.knob, 0.75, [38, 46]); return { ...h, pose: { flex: f.flex, thumb: [[0.70, 0.58, 0.46], [0.20, 0.72, 0.66], [-0.10, 0.72, 0.70]], spread: 0.75 }, degrees: f.degrees, inside: f.inside };
 }
 export function brake() {
-  const a = V(0.12, 0.010, 0).applyMatrix4(BRAKE_REST), b = V(0.26, 0.012, 0).applyMatrix4(BRAKE_REST), h = place(V(0.2, 0.012, 0).applyMatrix4(BRAKE_REST), V(0.12, -0.10, 1), V(0.08, -1, 0), [0.074, 0.0285]);
-  const f = closeFingers(worldOf(h), (p) => seg(p, a, b) - 0.0157, 0.2); return { ...h, pose: { flex: f.flex, thumb: [[0.62, 0.55, 0.56], [0.34, 0.60, 0.74], [0.02, 0.56, 0.83]], spread: 0.2 }, degrees: f.degrees, inside: f.inside };
+  const o = car.handbrake, at = (p) => V(p[0], p[1], 0).applyMatrix4(brakeRest()), a = at(o.grip[0]), b = at(o.grip[1]), h = place(at(o.hold), V(0.12, -0.10, 1), V(0.08, -1, 0), [0.074, o.thick + 0.0128]);
+  const f = closeFingers(worldOf(h), (p) => seg(p, a, b) - o.thick, 0.2); return { ...h, pose: { flex: f.flex, thumb: [[0.62, 0.55, 0.56], [0.34, 0.60, 0.74], [0.02, 0.56, 0.83]], spread: 0.2 }, degrees: f.degrees, inside: f.inside };
 }
 export const FREE = { // hands in the air
   open: { flex: [[0.20, 0.34, 0.20], [0.26, 0.38, 0.22], [0.30, 0.40, 0.23], [0.34, 0.40, 0.24]], thumb: [[0.72, 0.62, 0.32], [0.60, 0.76, 0.26], [0.52, 0.82, 0.24]], spread: 0.8 },
@@ -22,6 +21,5 @@ export const FREE = { // hands in the air
 };
 /** Fingertip of the pressing finger in hand space: a press target minus this is the hand's place. */
 export function press(target, y, z) { return place(target, y, z, [0, 0]); }
-export { DRIVER_Z, holdRim };
 /** Pressing a button with the forefinger: where the hand is while its tip touches the target. */
 export const touch = (target, y, z, tip) => { const h = place(target, y, z, [0, 0]); h.pos.sub(V(...tip).applyQuaternion(h.quat)); return h; };

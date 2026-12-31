@@ -1,13 +1,21 @@
 // How the hand holds things. Everything is in right-hand space (the car's space, +z passenger side); the left hand is its mirror image.
 import * as T from 'three';
-import { DRIVER_Z, WHEEL } from '../../src/cabin-shapes.js';
+import niva from '../cars/niva.js';
 import { FINGERS, joints, REST, THUMB } from './hand.js';
 export const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), DEG = Math.PI / 180;
-const c = Math.cos(WHEEL.tilt), s = Math.sin(WHEEL.tilt), UP = V(s, c, 0), SIDE = V(0, 0, 1), FACE = V(-c, s, 0); // in the rim's plane: up and to the side; FACE looks at the driver
+const UP = V(), SIDE = V(0, 0, 1), FACE = V(); // in the rim's plane: up and to the side; FACE looks at the driver
+/** The car the driver sits in. Everything here is left-hand drive: a car with its wheel on the right is seen in a mirror (`mirror`). */
+export const car = {};
+export function sitIn(card) {
+  const mirror = card.wheel.at[2] > 0, m = (p) => (mirror ? [p[0], p[1], -p[2]] : [...p]), w = card.wheel, tilt = w.tilt * DEG, L = card.gearbox.lever, B = card.handbrake;
+  UP.set(Math.sin(tilt), Math.cos(tilt), 0); FACE.set(-Math.cos(tilt), Math.sin(tilt), 0);
+  return Object.assign(car, { card, mirror, wheel: { ...w, x: w.at[0], y: w.at[1], z: m(w.at)[2], tilt }, z: m(w.at)[2], shoulders: card.seat.shoulders, pedals: card.pedals,
+    lever: L && { ...L, at: m(L.at), lean: L.lean * DEG }, handbrake: B && { ...B, at: m(B.at), lean: B.lean * DEG }, buttons: card.buttons.map((b) => ({ ...b, at: m(b.at), fingers: m(b.fingers), palm: m(b.palm) })) });
+}
 const LEATHER = 0.0004;
-export const rimPoint = (a, phi = 0, off = 0, zc = DRIVER_Z * -1) => V(WHEEL.x, WHEEL.y, zc).addScaledVector(radial(a), WHEEL.r + off * Math.cos(phi)).addScaledVector(FACE, off * Math.sin(phi));
+export const rimPoint = (a, phi = 0, off = 0, zc = -car.z) => V(car.wheel.x, car.wheel.y, zc).addScaledVector(radial(a), car.wheel.r + off * Math.cos(phi)).addScaledVector(FACE, off * Math.sin(phi));
 const radial = (a) => UP.clone().multiplyScalar(Math.cos(a)).addScaledVector(SIDE, Math.sin(a));
-export const toRim = (p, zc) => { const d = p.clone().sub(V(WHEEL.x, WHEEL.y, zc)), h = d.dot(FACE); return Math.hypot(d.addScaledVector(FACE, -h).length() - WHEEL.r, h); };
+export const toRim = (p, zc) => { const d = p.clone().sub(V(car.wheel.x, car.wheel.y, zc)), h = d.dot(FACE); return Math.hypot(d.addScaledVector(FACE, -h).length() - car.wheel.r, h); };
 
 export const style = { diagonal: 13, bar: [0.0735, 0.0300], elbow: [-0.1, -0.84, 0.60], phi: 1.62, spread: 0.22 };
 export const L1 = 0.31, L2 = 0.275;
@@ -17,14 +25,14 @@ export function solveArm(shoulder, wrist, s2 = 1, hint = style.elbow) {
   const along = (L1 * L1 - L2 * L2 + dist * dist) / (2 * dist), up = Math.sqrt(Math.max(0, L1 * L1 - along * along)), h = V(hint[0], hint[1], s2 * hint[2]);
   h.addScaledVector(d, -h.dot(d)).normalize(); return shoulder.clone().addScaledVector(d, along).addScaledVector(h, up);
 }
-/** The seat is on the left of the car, so in right-hand space the right hand's wheel centre is at DRIVER_Z and the left hand's at -DRIVER_Z. */
-export const SHOULDER = (zc, side) => V(-0.5, 1.15, zc + 0.2 * side);
+/** The seat is on the left of the car, so in right-hand space the right hand's wheel centre is at car.z and the left hand's at -car.z. */
+export const SHOULDER = (zc, side) => V(car.shoulders[0], car.shoulders[1], zc + 0.2 * side);
 export const wristOf = (pos, quat) => V(0.002, -0.05, 0).applyQuaternion(quat).add(pos);
 
 /** Hand on the rim at an angle from twelve o'clock (outwards positive), with its shoulder on the same side. */
 export function onRim(angle, zc) {
   const P = rimPoint(angle, 0, 0, zc), t0 = rimPoint(angle - 0.1, 0, 0, zc).sub(P), t = radial(angle).cross(FACE).normalize(); if (t.dot(t0) < 0) t.negate();
-  const pos = V(), quat = new T.Quaternion(), shoulder = SHOULDER(zc, 1); let e = V(-0.3, 0.92, zc + 0.27), turn = 0;
+  const pos = V(), quat = new T.Quaternion(), shoulder = SHOULDER(zc, 1); let e = shoulder.clone().add(V(0.2, -0.23, 0.07)), turn = 0;
   for (let i = 0; i < 8; i++) {
     const x = t.clone(), d = P.clone().sub(e).normalize(), along = d.dot(x), y = d.addScaledVector(x, -along).normalize(), z = x.clone().cross(y);
     turn = Math.min(style.diagonal * DEG, Math.max(-style.diagonal * DEG, Math.asin(along)));
@@ -46,7 +54,7 @@ export function closeFingers(world, gap, spread = style.spread, first = [58, 66]
 }
 /** The thumb: the smoothest line from its root on to the rim's face, pointing up along it. */
 function layThumb(hand, zc, angle) {
-  const world = (p) => V(...p).applyQuaternion(hand.quat).add(hand.pos), back = hand.quat.clone().invert(), p0 = world(THUMB.base), R = [1, 2, 2].map((k) => WHEEL.tube + THUMB.r[k] * 0.98 + LEATHER), rest = V(0.62, 0.68, 0.38).normalize().applyQuaternion(hand.quat); let best = 1e9, dirs = null;
+  const world = (p) => V(...p).applyQuaternion(hand.quat).add(hand.pos), back = hand.quat.clone().invert(), p0 = world(THUMB.base), R = [1, 2, 2].map((k) => car.wheel.tube + THUMB.r[k] * 0.98 + LEATHER), rest = V(0.62, 0.68, 0.38).normalize().applyQuaternion(hand.quat); let best = 1e9, dirs = null;
   const step = (p, l, phi, off, from) => { let e0 = 1e9, at = null; for (let a = from; a > from - 0.6; a -= 0.01) { const q = rimPoint(a, phi, off, zc), e = Math.abs(q.distanceTo(p) - l); if (e < e0) { e0 = e; at = [q, a]; } } return [at[0].sub(p).normalize(), at[1], e0]; };
   for (let f1 = 1.2; f1 < 2.5; f1 += 0.1) { const A = step(p0, THUMB.len[0], f1, R[0], angle + 0.12), p1 = p0.clone().addScaledVector(A[0], THUMB.len[0]);
     for (let f2 = f1 - 0.4; f2 <= f1 + 0.45; f2 += 0.1) { const B = step(p1, THUMB.len[1], f2, R[1], A[1]), p2 = p1.clone().addScaledVector(B[0], THUMB.len[1]);
@@ -55,7 +63,7 @@ function layThumb(hand, zc, angle) {
   return dirs.map((d) => d.clone().applyQuaternion(back).toArray());
 }
 export function holdRim(angle, zc) {
-  const h = onRim(angle, zc), world = (p) => V(...p).applyQuaternion(h.quat).add(h.pos), f = closeFingers(world, (p) => toRim(p, zc) - WHEEL.tube);
+  const h = onRim(angle, zc), world = (p) => V(...p).applyQuaternion(h.quat).add(h.pos), f = closeFingers(world, (p) => toRim(p, zc) - car.wheel.tube);
   return { ...h, pose: { flex: f.flex, thumb: layThumb(h, zc, angle), spread: style.spread }, degrees: f.degrees, inside: f.inside };
 }
 
@@ -75,3 +83,4 @@ export function bend(g, pose) {
   }
   return { position: P, normal: N, tangent: Q };
 }
+sitIn(niva);
