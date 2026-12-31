@@ -9,11 +9,13 @@ Layihənin özü `D:\SnowCarUE` qovluğundadır və bu repoda deyil: içində Ep
 2. Modelləri çıxar: `node unreal/export.mjs D:\SnowCarUE\Import car`, sonra eyni əmri `world`, `clouds` və `map` ilə. Səslər: `node unreal/sounds.mjs D:\SnowCarUE\Import\snd`.
 3. İdxal: `powershell -File unreal/run.ps1 import_assets.py`
 4. Gizli redaktoru aç (ayrıca pəncərədə): `powershell -File unreal/server.ps1 -Rhi`
-5. Git Bash-də ardıcıl: `unreal/ue.sh materials.py 300`, `clouds.py`, `fixes_mat.py`, `meshes.py`, `car.py`, `sounds.py`, `lamps.py`, `car_spray.py`, `car_sound.py`, `car_drive.py`, `car_logic.py`, `level.py`, `weather_logic.py`, `ui.py`
+5. Git Bash-də ardıcıl: `unreal/ue.sh materials.py 300`, `clouds.py`, `fixes_mat.py`, `meshes.py`, `car.py`, `sounds.py`, `lamps.py`, `car_spray.py`, `car_sound.py`, `car_drive.py`, `car_logic.py`, `atlas.py`, `level.py`, `weather_logic.py`, `ui.py`
 
 Layihənin öz ayarları: `Config/DefaultScalability.ini` (aşağı keyfiyyətdə də sadə kölgə) və `Config/DefaultEditorSettings.ini` (redaktorda dayandırmaq Shift+Esc, çünki Esc oyunun menyusudur).
 
-`run.ps1` və `server.ps1` yaddaş bitmək üzrə olanda yalnız öz proseslərini dayandırır.
+`run.ps1` və `server.ps1` yaddaş bitmək üzrə olanda yalnız öz proseslərini dayandırır. Gizli redaktorun ayrıca, yüngül qrafika ayarı var (`Saved/hidden/GameUserSettings.ini`), ona görə testlər oyunçunun seçimlərinə toxunmur.
+
+Test yığımında `ke * BenchMap` uçuşu ölçmək, `ke * ShotMap 0` (0 arxa, 1 qabaq, 2 salon) onu şəkillərə çəkmək üçündür. Gizli redaktorda oyun 8 GB yaddaş tutur, ona görə uzun yığımdan sonra redaktoru bağlayıb təzədən açmaq yaxşıdır.
 
 ## Fayllar
 
@@ -25,7 +27,9 @@ Layihənin öz ayarları: `Config/DefaultScalability.ini` (aşağı keyfiyyətd�
 | `py/car.py`, `py/car_logic.py` | `BP_Niva`: fizika, hissələr, işıqlar, pəncərələr, qar izləri |
 | `sounds.mjs`, `py/sounds.py`, `py/car_sound.py` | mühərrik, külək, qar, sürüşmə, düymə və rele səsləri |
 | `py/car_drive.py`, `py/car_spray.py` | brauzerdəki sürüş hissi: əyləc, sürüşmə, drift, dayanma; təkər altından qar tozu |
-| `py/ui.py` | menyu, qrafika ayarları, sürət göstəricisi, mini xəritə və böyük xəritə |
+| `py/ui.py`, `py/wbp.py` | menyu, qrafika ayarları, sürət göstəricisi və mini xəritə; widget-ləri mətndən quran köməkçi |
+| `py/atlas.py` | M: kameranın göyə uçuşu, zum, sürükləmə, hədəf, yolun və cığırların xətləri |
+| `py/keys.py`, `py/mouse.py`, `py/way.py`, `py/flight.py` | uçuşu gizli redaktorda yoxlamaq: vaxtlı düymələr və kameranın izi, əsl siçan hadisələri, 24 yerdə yolun təmizliyi, uçuşun seçilmiş anlarının şəkli |
 | `py/lamps.py` | arxa lampanın dörd hissəsi (gabarit, stop, dönmə, geri), lampaların parıltısı, qarın üstünə düşən işıq |
 | `py/level.py`, `py/weather_logic.py` | vadi, səma, boran, gecə |
 | `cam.sh`, `pic.sh`, `sheet.ps1`, `lamps.sh`, `sky.sh`, `py/play.py`, `py/free.py` | gizli redaktorda oyunu açmaq, lampaları və səmanı şəkildə yoxlamaq |

@@ -20,8 +20,8 @@ b.write(f'''
 b.write(f'''
 (fn `MoveSound`
   (params (Dt :type Float))
-  ; 0.5 as in the browser, times 2.84: a recording showed that Unreal's headroom and mono panning take 9 dB
-  (set `self.Level` (* (`self.Volume`) {sf('0.0', '1.42', '(`self.Muted`)')}))
+  ; far up over the map the car is quiet. 0.5 as in the browser, times 2.84: a recording showed that Unreal's headroom and mono panning take 9 dB
+  (set `self.Level` (* (`self.Volume`) {sf('0.0', '1.42', '(`self.Muted`)')} (- 1.0 (* 0.8 (`KismetMaterialLibrary.GetScalarParameterValue` "{M}/MPC_SnowCar.MPC_SnowCar" "Flight")))))
   (bind _gas (`ChaosVehicleMovementComponent.GetThrottleInput` {mv}))
   (set `self.LoadNow` (`KismetMathLibrary.FInterpTo` (`self.LoadNow`) {sf('0.1', clamp('_gas', '0.0', '1.0'), f'(== {gear} 0)')} Dt 14.0))
   ; engine: the idle loop hands over to the pulling loop between 1050 and 2600 rpm

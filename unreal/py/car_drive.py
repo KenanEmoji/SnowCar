@@ -2,12 +2,14 @@
 Run after car_sound.py (it needs FeelGround) and before car_logic.py, which calls Handling every frame. The numbers are editable on BP_Niva."""
 from bp import *
 b = Bp('BP_Niva'); mv = '(`self.Chaos Wheeled Vehicle Movement Component`)'
-b.var('Boolean', 'Grounded', 'Held'); b.var('Float', 'GroundDamping', 'AirDamping', 'BrakeForce', 'TurnForce', 'TurnGrip', 'SnowDrag', 'StopTime', 'RearSlide', 'DriftSlide', 'FrontGrip'); b.fn('Handling')
+b.var('Boolean', 'Grounded', 'Held', 'Rest'); b.var('Float', 'GroundDamping', 'AirDamping', 'BrakeForce', 'TurnForce', 'TurnGrip', 'SnowDrag', 'StopTime', 'RearSlide', 'DriftSlide', 'FrontGrip'); b.fn('Handling')
 air = ' '.join(f'(`ChaosVehicleWheel.IsInAir` (`KismetArrayLibrary.Array_Get` (`ChaosWheeledVehicleMovementComponent.Wheels` {mv}) {i}))' for i in range(4))
 clamp = lambda v, lo, hi: f'(`KismetMathLibrary.FClamp` {v} {lo} {hi})'; sf = lambda a, c, k: f'(`KismetMathLibrary.SelectFloat` {a} {c} {k})'; ab = lambda v: f'(`KismetMathLibrary.Abs` {v})'
 b.write(f'''
 (fn `Handling`
   (params (Dt :type Float))
+  ; while the player looks at the map nobody drives: the pedals are released and the car rolls to a stop
+  (if (`self.Rest`) (`ChaosVehicleMovementComponent.SetThrottleInput` {mv} 0.0) (`ChaosVehicleMovementComponent.SetBrakeInput` {mv} 0.0) (`ChaosVehicleMovementComponent.SetSteeringInput` {mv} 0.0) (`ChaosVehicleMovementComponent.SetHandbrakeInput` {mv} false))
   (set `self.Grounded` (not (and {air})))
   (bind _gas (`ChaosVehicleMovementComponent.GetThrottleInput` {mv}))
   (bind _brake (`ChaosVehicleMovementComponent.GetBrakeInput` {mv}))
@@ -21,7 +23,7 @@ b.write(f'''
   (`ChaosWheeledVehicleMovementComponent.SetWheelFrictionMultiplier` {mv} 2 {sf('(`self.DriftSlide`)', '(`self.RearSlide`)', '_hand')}) (`ChaosWheeledVehicleMovementComponent.SetWheelFrictionMultiplier` {mv} 3 {sf('(`self.DriftSlide`)', '(`self.RearSlide`)', '_hand')})
   (if (`self.Grounded`)
     ; brakes and the drag of loose snow, in metres per second squared
-    (bind _slow (+ (* (`self.BrakeForce`) _brake {clamp('_v', '0.0', '1.0')} {sf('0.55', '1.0', '(< (`self.Ground`) 0.1)')}) (* _v (+ {sf('0.0', '0.06', '(> (+ _gas _brake) 0.05)')} (* (`self.SnowDrag`) (`self.Ground`))))))
+    (bind _slow (+ {sf('(* 3.2 ' + clamp('_v', '-1.0', '1.0') + ')', '0.0', '(`self.Rest`)')} (* (`self.BrakeForce`) _brake {clamp('_v', '0.0', '1.0')} {sf('0.55', '1.0', '(< (`self.Ground`) 0.1)')}) (* _v (+ {sf('0.0', '0.06', '(> (+ _gas _brake) 0.05)')} (* (`self.SnowDrag`) (`self.Ground`))))))
     (`PrimitiveComponent.AddForce` (`self.Mesh`) (* (`self.GetActorForwardVector`) (* -100.0 _slow)) "None" true)
     ; turning: the yaw the steering asks for, as far as the ground can give it
     (bind _angle (* _steer {clamp(f'(- 0.6 (* 0.01265 {ab("_v")}))', '0.17', '0.6')}))

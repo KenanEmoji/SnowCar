@@ -217,7 +217,7 @@ async function clouds() {
   let k = 7; const rand = () => { k = (k * 16807) % 2147483647; return k / 2147483647; }, tops = chimneys(), mat = new T.MeshBasicMaterial(); names.set(mat, 'fx_cloud');
   for (const [name, g] of [['SM_Flakes', cloud(14000, () => [rand(), rand(), rand(), rand()], () => [0, 0, 0])], ['SM_Smoke', cloud(tops.length * 22, (i) => [(i % 22) / 22, rand(), 0, 0], (i) => tops[Math.floor(i / 22)])]]) { const o = new T.Group(); o.add(new T.Mesh(g, mat)); await bake(name, o, { weld: false }); }
 }
-/** Top view of the valley for the minimap and the big map, with the place names on a separate clear sheet. */
+/** Top view of the valley for the minimap, and the distances to its roads for the lines of the big map. */
 async function map() {
   const S = 2048, k = S / WORLD_SIZE, to = (v) => (v + WORLD_SIZE / 2) * k, H = new Float32Array(512 * 512), c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d');
   for (let j = 0; j < 512; j++) for (let i = 0; i < 512; i++) H[j * 512 + i] = ground((i + 0.5) * WORLD_SIZE / 512 - WORLD_SIZE / 2, (j + 0.5) * WORLD_SIZE / 512 - WORLD_SIZE / 2).y;
@@ -234,9 +234,14 @@ async function map() {
   for (const p of paths) { stroke(7, 'rgba(60,72,88,.75)', p); stroke(4, '#cdd6de', p); } stroke(17, '#2b3442', road, true); stroke(11, '#f6b74e', road, true);
   for (const h of HOUSES) { g.save(); g.translate(to(h.x), to(h.z)); g.rotate(-h.angle); g.fillStyle = '#1d2530'; g.fillRect(-h.L * k * 0.5 - 3, -h.D * k * 0.5 - 3, h.L * k + 6, h.D * k + 6); g.fillStyle = '#e2573a'; g.fillRect(-h.L * k * 0.5, -h.D * k * 0.5, h.L * k, h.D * k); g.restore(); }
   await save('tex/T_Map.png', await new Promise((r) => c.toBlob(r, 'image/png')));
-  g.clearRect(0, 0, S, S); g.textAlign = 'center'; g.textBaseline = 'middle';
-  for (const [name, x, z, size] of [['Böyük göl', 35, -200, 46], ['Dağ keçidi', -410, -375, 46], ['Ralli yolu', -392, -150, 46], ['Qar kəndi', 147, 214, 46], ['Şamlıq', 387, 60, 46], ['Start', track.x[0], track.z[0] - 26, 38]]) { g.font = `800 ${size}px "Barlow Condensed"`; g.lineWidth = 10; g.strokeStyle = 'rgba(14,20,30,.85)'; g.strokeText(name, to(x), to(z)); g.fillStyle = '#fff'; g.fillText(name, to(x), to(z)); }
-  await save('tex/T_MapNames.png', await new Promise((r) => c.toBlob(r, 'image/png')));
+  // how far every point is from the rally road (red) and the trails (green), as a square root so that the first metres are exact: the big map draws its lines from this
+  const Q = 1024, m = WORLD_SIZE / Q, far = 64, R = new Float32Array(Q * Q).fill(far), G = new Float32Array(Q * Q).fill(far), spread = (D, [ax, az], [bx, bz]) => {
+    const len = (bx - ax) ** 2 + (bz - az) ** 2 || 1, cell = (v) => Math.floor((v + WORLD_SIZE / 2) / m), lim = (v) => Math.min(Q - 1, Math.max(0, v));
+    for (let j = lim(cell(Math.min(az, bz) - far)); j <= lim(cell(Math.max(az, bz) + far)); j++) for (let i = lim(cell(Math.min(ax, bx) - far)); i <= lim(cell(Math.max(ax, bx) + far)); i++) {
+      const x = (i + 0.5) * m - WORLD_SIZE / 2, z = (j + 0.5) * m - WORLD_SIZE / 2, t = Math.min(1, Math.max(0, ((x - ax) * (bx - ax) + (z - az) * (bz - az)) / len)), d = Math.hypot(x - ax - t * (bx - ax), z - az - t * (bz - az)); if (d < D[j * Q + i]) D[j * Q + i] = d; } };
+  for (const p of paths) for (let i = 1; i < p.length; i++) spread(G, p[i - 1], p[i]); for (let i = 0; i < road.length; i += 2) spread(R, road[i], road[(i + 2) % road.length]);
+  const sheet = document.createElement('canvas'); sheet.width = sheet.height = Q; const L = sheet.getContext('2d'), data = L.createImageData(Q, Q); for (let i = 0; i < Q * Q; i++) data.data.set([255 * Math.sqrt(R[i] / far), 255 * Math.sqrt(G[i] / far), 0, 255], i * 4); L.putImageData(data, 0, 0);
+  await save('tex/T_Lines.png', await new Promise((r) => sheet.toBlob(r, 'image/png')));
 }
 const opaque = (d) => { const o = new Uint8ClampedArray(d); for (let i = 3; i < o.length; i += 4) o[i] = 255; return o; };
 const alpha = (d) => { const o = new Uint8ClampedArray(d.length); for (let i = 0; i < o.length; i += 4) { o[i] = o[i + 1] = o[i + 2] = d[i + 3]; o[i + 3] = 255; } return o; };

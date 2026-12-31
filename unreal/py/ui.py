@@ -1,7 +1,6 @@
-"""Menu, graphics settings, speed display, minimap and big map. Run after car_logic.py; level.py must have made the game mode."""
-from mat import *
-from bp import *
-tools = unreal.AssetToolsHelpers.get_asset_tools(); UMG = 'UMGEditor.WidgetBlueprintEditorSubsystem'; UI = f'{ROOT}/UI'
+"""Menu, graphics settings, speed display and minimap. Run after atlas.py; level.py must have made the game mode."""
+from wbp import *
+tools = unreal.AssetToolsHelpers.get_asset_tools()
 # made anew every time. The order matters: whatever uses an asset goes before it
 if EAL.does_asset_exist(f'{ROOT}/Blueprints/BP_NivaController'):
     g = EAL.load_asset(f'{ROOT}/Blueprints/BP_SnowCarGameMode'); unreal.get_default_object(unreal.load_object(None, g.get_path_name() + '_C')).set_editor_property('player_controller_class', unreal.load_object(None, '/Game/VehicleTemplate/Blueprints/BP_VehicleAdvPlayerController.BP_VehicleAdvPlayerController_C')); EAL.save_loaded_asset(g, False)
@@ -9,24 +8,18 @@ if EAL.does_asset_exist(f'{ROOT}/Blueprints/BP_NivaController'):
 for n in ('WBP_T', 'WBP_Menu', 'WBP_Hud'):
     if EAL.does_asset_exist(f'{UI}/{n}'): EAL.delete_asset(f'{UI}/{n}')
 unreal.SystemLibrary.collect_garbage()
-# ---- pictures and the two map materials
+# ---- the minimap
 tasks = []
-for n in ('T_Map', 'T_MapNames'):
+for n in ('T_Map',):
     t = unreal.AssetImportTask()
     for k, v in dict(filename=f'{IMPORT}/tex/{n}.png', destination_path=f'{ROOT}/Textures', destination_name=n, automated=True, replace_existing=True, save=False).items(): t.set_editor_property(k, v)
     tasks.append(t)
 tools.import_asset_tasks(tasks)
-for n in ('T_Map', 'T_MapNames'): o = EAL.load_asset(f'{ROOT}/Textures/{n}'); o.set_editor_property('compression_settings', unreal.TextureCompressionSettings.TC_BC7); o.set_editor_property('lod_group', unreal.TextureGroup.TEXTUREGROUP_UI); o.set_editor_property('mip_gen_settings', unreal.TextureMipGenSettings.TMGS_SIMPLE_AVERAGE); EAL.save_loaded_asset(o, False)
-ARROW = 'float arrow(float2 a){ float w = (1.0 - a.y) * 0.42; float t = w - abs(a.x); float notch = a.y + 1.0 - 0.55 * (1.0 - abs(a.x) / 0.84); return min(t, notch); }'
-def ui_mat(name, text, **more):
-    m = Mat(name, material_domain=unreal.MaterialDomain.MD_UI, blend_mode=unreal.BlendMode.BLEND_TRANSLUCENT)
-    k = m.code('struct AR { ' + ARROW + ' }; AR R;\n' + text, 3, dict(UV0=m.uv(0), Car=m.world('Car'), Map=m.tex('T_Map'), Time=m.node('Time'), **{a: m.tex(b) for a, b in more.items()}), dict(Alpha=1)); m.set(MP.MP_EMISSIVE_COLOR, k, 'return'); m.set(MP.MP_OPACITY, k, 'Alpha'); m.done()
+for n in ('T_Map',): o = EAL.load_asset(f'{ROOT}/Textures/{n}'); o.set_editor_property('compression_settings', unreal.TextureCompressionSettings.TC_BC7); o.set_editor_property('lod_group', unreal.TextureGroup.TEXTUREGROUP_UI); o.set_editor_property('mip_gen_settings', unreal.TextureMipGenSettings.TMGS_SIMPLE_AVERAGE); EAL.save_loaded_asset(o, False)
 ui_mat('M_MiniMap', '''float2 q = UV0 * 2.0 - 1.0; float r = length(q), px = fwidth(r); float2 f = float2(cos(Car.w), sin(Car.w)), s = float2(-f.y, f.x); float2 w = Car.xy + s * q.x * 135.0 - f * q.y * 135.0;
 float3 c = Map.SampleLevel(MapSampler, w / 1500.0 + 0.5, 0.6).rgb * 0.92; c *= 1.0 - 0.35 * smoothstep(0.7, 0.97, r); c = lerp(c, 1.0, smoothstep(0.93, 0.945, r)); float a = R.arrow(float2(q.x, -q.y) / 0.11); c = lerp(c, float3(0.03, 0.05, 0.09), smoothstep(-0.28, -0.2, a)); c = lerp(c, float3(1.0, 0.25, 0.06), smoothstep(-0.03, 0.05, a));
-Alpha = 0.96 * (1.0 - smoothstep(0.985 - px, 0.985, r)); return c;''')
-ui_mat('M_BigMap', '''float2 w = (UV0 - 0.5) * 1500.0, d = w - Car.xy, f = float2(cos(Car.w), sin(Car.w)), s = float2(-f.y, f.x); float3 c = Map.SampleLevel(MapSampler, UV0, 0).rgb; float4 n = Names.SampleLevel(NamesSampler, UV0, 0); c = lerp(c, n.rgb, n.a);
-float ring = length(d) / (24.0 + 26.0 * frac(Time * 0.7)); c = lerp(c, float3(1.0, 0.25, 0.06), (1.0 - smoothstep(0.02, 0.09, abs(ring - 1.0))) * (1.0 - frac(Time * 0.7))); float a = R.arrow(float2(dot(d, s), dot(d, f)) / 19.0); c = lerp(c, 1.0, smoothstep(-0.26, -0.18, a)); c = lerp(c, float3(1.0, 0.25, 0.06), smoothstep(-0.03, 0.05, a));
-float2 e = abs(UV0 - 0.5) * 2.0; Alpha = 0.97 * (1.0 - smoothstep(0.992, 1.0, max(e.x, e.y))); return c;''', Names='T_MapNames')
+if (Goal.w > 0.5) { float2 g = Goal.xy - Car.xy; float2 o = float2(dot(g, s), -dot(g, f)) / 135.0; o *= min(1.0, 0.84 / max(length(o), 0.001)); float k = length(q - o); c = lerp(c, float3(0.01, 0.03, 0.05), 1.0 - smoothstep(0.085, 0.085 + px, k)); c = lerp(c, float3(0.06, 0.82, 0.90), 1.0 - smoothstep(0.06, 0.06 + px, k)); }
+Alpha = 0.96 * (1.0 - smoothstep(0.985 - px, 0.985, r)); return c;''', Map='T_Map')
 
 # ---- saved choices that Unreal does not keep by itself
 def blueprint(name, parent, folder='Blueprints'):
@@ -36,56 +29,19 @@ def blueprint(name, parent, folder='Blueprints'):
 blueprint('BP_Save', unreal.SaveGame); b = Bp('BP_Save'); b.var('Float', 'Volume'); b.var('Boolean', 'ShowFps', 'Manual', 'SideLamps'); b.finish(Volume=1.0, ShowFps=False, Manual=False, SideLamps=False)
 SAVE = f'{ROOT}/Blueprints/BP_Save.BP_Save_C'; NIVA = f'{ROOT}/Blueprints/BP_Niva.BP_Niva_C'; HUD = f'{UI}/WBP_Hud.WBP_Hud_C'; MENU = f'{UI}/WBP_Menu.WBP_Menu_C'
 
-WX = f'{ROOT}/Blueprints/BP_Weather.BP_Weather_C'
+WX = f'{ROOT}/Blueprints/BP_Weather.BP_Weather_C'; ATLAS_M = f'{ROOT}/Blueprints/BP_Atlas'
 SAVE_M, NIVA_M, HUD_M, MENU_M, WX_M = (x.split('.')[0] for x in (SAVE, NIVA, HUD, MENU, WX)) # members are named by the asset, classes by the asset and _C
-# ---- widget helpers
-WHITE, DIM, ORANGE, INK = (1, 1, 1, 1), (0.62, 0.70, 0.80, 1), (1.0, 0.20, 0.035, 1), (0.008, 0.013, 0.024, 0.86)
-col = lambda c: unreal.LinearColor(*c); slate = lambda c: unreal.SlateColor(specified_color=col(c))
-FONT = unreal.load_object(None, '/Engine/EngineFonts/Roboto.Roboto')
-class Wbp:
-    def __init__(self, name):
-        self.path = f'{UI}/{name}.{name}'; self.ref = {'refPath': self.path}
-        tool(UMG, 'CreateWidgetBlueprint', folderPath=UI, assetName=name, parentClass={'refPath': '/Script/UMG.UserWidget'})
-    def add(self, kind, name, parent=None, var=False, **k):
-        r = tool(UMG, 'CreateAndAddWidget', widgetBlueprint=self.ref, widgetClass={'refPath': f'/Script/UMG.{kind}'}, widgetDisplayName=name, childIndex=-1, **({'parentWidget': {'refPath': parent.get_path_name()}} if parent else {}))
-        o = unreal.load_object(None, r['returnValue']['widget']['refPath'])
-        if var: tool(UMG, 'ToggleWidgetAsVariable', widgetBlueprint=self.ref, widget={'refPath': o.get_path_name()}, bIsVariable=True, bMarkBlueprintModified=True)
-        for a, v in k.items(): o.set_editor_property(a, v)
-        return o
-    def text(self, name, parent, s, size, c=WHITE, face='Bold', var=False, **k):
-        f = unreal.SlateFontInfo(); f.set_editor_property('font_object', FONT); f.set_editor_property('typeface_font_name', face); f.set_editor_property('size', size)
-        return self.add('TextBlock', name, parent, var, text=unreal.Text(s), font=f, color_and_opacity=slate(c), **k)
-    def button(self, name, parent, s, size, fill=(1, 1, 1, 0.0), hover=ORANGE, align='LEFT', pad=(22, 9, 22, 9), var=True):
-        def brush(c): x = unreal.SlateBrush(); x.set_editor_property('draw_as', unreal.SlateBrushDrawType.ROUNDED_BOX); x.set_editor_property('tint_color', slate(c)); o = unreal.SlateBrushOutlineSettings(); o.set_editor_property('corner_radii', unreal.Vector4(6, 6, 6, 6)); o.set_editor_property('rounding_type', unreal.SlateBrushRoundingType.FIXED_RADIUS); x.set_editor_property('outline_settings', o); return x
-        st = unreal.ButtonStyle()
-        for a, c in dict(normal=fill, hovered=hover, pressed=(hover[0] * 0.6, hover[1] * 0.6, hover[2] * 0.6, 1)).items(): st.set_editor_property(a, brush(c))
-        w = self.add('Button', name, parent, var, widget_style=st); t = self.text(name + 'Text', w, s, size)
-        t.slot.set_editor_property('horizontal_alignment', getattr(unreal.HorizontalAlignment, f'H_ALIGN_{align}')); t.slot.set_editor_property('padding', unreal.Margin(*pad)); return w
-    def place(self, w, anchor, pos_, size=None, pivot=None, auto=False):
-        s = w.slot; s.set_anchors(unreal.Anchors(minimum=unreal.Vector2D(*anchor[:2]), maximum=unreal.Vector2D(*anchor[-2:]))); s.set_alignment(unreal.Vector2D(*(pivot or anchor[:2])))
-        if len(anchor) == 4: s.set_offsets(unreal.Margin(*pos_))
-        else: s.set_position(unreal.Vector2D(*pos_)); s.set_size(unreal.Vector2D(*(size or (100, 40)))); s.set_auto_size(auto)
-        return w
-    def write(self, text):
-        r = tool(D, 'Write', AssetPath=self.path, Dsl=text); r = r.get('returnValue', r)
-        for x in r.get('warnings') or []:
-            if 'it was kept' not in str(x): print('  warn', str(x)[:400])
-    def done(self): print(self.path.split('.')[-1], 'compile', str(tool(UMG, 'CompileWidgetBlueprint', widgetBlueprint=self.ref))[:400]); EAL.save_loaded_asset(EAL.load_asset(self.path), False)
-def bpcall(w, f, **k): return tool(B, f, blueprint=w.ref, **k)
-def brush_of(material, size): x = unreal.SlateBrush(); x.set_editor_property('resource_object', EAL.load_asset(f'{ROOT}/Materials/{material}')); x.set_editor_property('image_size', unreal.DeprecateSlateVector2D(*size) if hasattr(unreal, 'DeprecateSlateVector2D') else unreal.Vector2D(*size)); return x
-COLLAPSED, SHOWN = unreal.SlateVisibility.COLLAPSED, unreal.SlateVisibility.HIT_TEST_INVISIBLE
-
 # ---- speed, gear, minimap
-h = Wbp('WBP_Hud'); root = h.add('CanvasPanel', 'Root')
+h = Wbp('WBP_Hud'); top = h.add('CanvasPanel', 'Root'); root = h.place(h.add('CanvasPanel', 'Drive', top, True), (0, 0, 1, 1), (0, 0, 0, 0)) # Drive fades out while the camera is over the map
 h.place(h.add('Image', 'MiniMap', root, True, brush=brush_of('M_MiniMap', (236, 236)), visibility=SHOWN), (0, 1), (34, -34), (236, 236))
 h.place(h.text('Speed', root, '0', 74, var=True, justification=unreal.TextJustify.RIGHT, shadow_offset=unreal.Vector2D(0, 2), shadow_color_and_opacity=col((0, 0, 0, 0.55))), (1, 1), (-122, -34), auto=True)
 h.place(h.text('Unit', root, 'km/s', 17, DIM), (1, 1), (-52, -50), auto=True); h.place(h.text('Gear', root, 'N', 40, ORANGE, var=True, shadow_offset=unreal.Vector2D(0, 2), shadow_color_and_opacity=col((0, 0, 0, 0.55))), (1, 1), (-54, -78), auto=True)
 h.place(h.text('Mode', root, 'A', 19, (1, 1, 1, 0.92), var=True, shadow_offset=unreal.Vector2D(0, 2), shadow_color_and_opacity=col((0, 0, 0, 0.55))), (1, 1), (-34, -88), auto=True)
-h.place(h.text('Fps', root, '', 17, (0.55, 1.0, 0.6, 1), var=True), (0, 0), (20, 14), auto=True)
+h.place(h.text('Goal', root, '', 20, (0.35, 0.93, 1.0, 1), var=True, justification=unreal.TextJustify.CENTER, shadow_offset=unreal.Vector2D(0, 2), shadow_color_and_opacity=col((0, 0, 0, 0.7))), (0, 1), (152, -278), pivot=(0.5, 1), auto=True)
+h.place(h.text('Fps', top, '', 17, (0.55, 1.0, 0.6, 1), var=True), (0, 0), (20, 14), auto=True)
 h.place(h.text('Hint', root, 'Esc / P  menyu     M  xəritə     C  kamera     G  avtomat / mexanika     E  boran     T  gecə     H  göstəriciləri gizlət', 15, (0.85, 0.90, 0.96, 0.9), 'Regular', True, shadow_offset=unreal.Vector2D(0, 1), shadow_color_and_opacity=col((0, 0, 0, 0.7))), (0.5, 1), (0, -30), auto=True)
-h.place(h.add('Image', 'BigMap', root, True, brush=brush_of('M_BigMap', (920, 920)), visibility=COLLAPSED), (0.5, 0.5), (0, 0), (920, 920))
-for g in ('Refresh', 'ToggleMap'): bpcall(h, 'AddFunctionGraph', graphName=g)
-bpcall(h, 'AddVariable', variableName='FpsNow', typeName='Float'); bpcall(h, 'AddVariable', variableName='MapOpen', typeName='Boolean')
+for g in ('Refresh', 'ShowGoal'): bpcall(h, 'AddFunctionGraph', graphName=g)
+bpcall(h, 'AddVariable', variableName='FpsNow', typeName='Float')
 vis = lambda c: f'(select `bool` {c} :`false` "Collapsed" :`true` "HitTestInvisible" :!type `ESlateVisibility Enum`)'; num = lambda v: f'(`KismetTextLibrary.Conv_IntToText` (`KismetMathLibrary.Round` {v}))'
 h.write(f'''
 (fn `Refresh`
@@ -97,10 +53,11 @@ h.write(f'''
   (set `self.FpsNow` (`KismetMathLibrary.FInterpTo` (`self.FpsNow`) (/ 1.0 (`KismetMathLibrary.FMax` 0.001 Dt)) Dt 3.0))
   (`TextBlock.SetText` (`self.Fps`) (`KismetTextLibrary.Conv_StringToText` (`KismetStringLibrary.Concat_StrStr` (`KismetStringLibrary.Conv_IntToString` (`KismetMathLibrary.Round` (`self.FpsNow`))) " FPS")))
   (`Widget.SetVisibility` (`self.Fps`) {vis('ShowFps')}))
-(fn `ToggleMap`
-  (set `self.MapOpen` (not (`self.MapOpen`)))
-  (`Widget.SetVisibility` (`self.BigMap`) {vis('(`self.MapOpen`)')})
-  (`Widget.SetVisibility` (`self.MiniMap`) {vis('(not (`self.MapOpen`))')}))
+(fn `ShowGoal`
+  (params (Has :type Boolean) (Metres :type Float) (Seen :type Float))
+  (`Widget.SetRenderOpacity` (`self.Drive`) Seen)
+  (`Widget.SetVisibility` (`self.Goal`) {vis('Has')})
+  (if Has (`TextBlock.SetText` (`self.Goal`) (`KismetTextLibrary.Conv_StringToText` (`KismetStringLibrary.Concat_StrStr` (`KismetStringLibrary.Conv_IntToString` (`KismetMathLibrary.Round` Metres)) " m")))))
 '''); h.done()
 
 # ---- menu. Every settings row: name, label, how to read it as text, what a step does
@@ -200,17 +157,19 @@ m.write('(event `UserWidget.Construct`\n  (`self.LoadMine`)\n  (`self.ShowAll`))
 
 # ---- controller: opens the menu, feeds the display
 blueprint('BP_NivaController', unreal.load_object(None, '/Game/VehicleTemplate/Blueprints/BP_VehicleAdvPlayerController.BP_VehicleAdvPlayerController_C'))
-c = Bp('BP_NivaController'); c.var(f'{UI}/WBP_Hud Object Reference', 'Hud'); c.var(f'{UI}/WBP_Menu Object Reference', 'Menu'); c.var('Boolean', 'Ready', 'Hidden'); c.fn('ToggleMenu')
+c = Bp('BP_NivaController'); c.var(f'{UI}/WBP_Hud Object Reference', 'Hud'); c.var(f'{UI}/WBP_Menu Object Reference', 'Menu'); c.var(f'{ATLAS_M} Object Reference', 'Atlas'); c.var('Boolean', 'Ready', 'Hidden'); c.fn('ToggleMenu')
 c.write(f'''
 (fn `ToggleMenu`
   (if (`Widget.IsVisible` (`self.Menu`))
     (`{MENU_M}.CloseMenu` (`self.Menu`))
+    ; over the map Esc only flies back to the car, and the menu waits until the camera has landed
+    (elif (> (`{ATLAS_M}.T` (`self.Atlas`)) 0.0) (if (`{ATLAS_M}.Open` (`self.Atlas`)) (`{ATLAS_M}.Toggle` (`self.Atlas`)))
     (else
       (`{MENU_M}.ShowAll` (`self.Menu`))
       (`Widget.SetVisibility` (`self.Menu`) "Visible")
       (`WidgetBlueprintLibrary.SetInputMode_GameAndUIEx` self (`self.Menu`) "DoNotLock" false false)
       (set `PlayerController.bShowMouseCursor` self true)
-      (`GameplayStatics.SetGamePaused` true))))
+      (`GameplayStatics.SetGamePaused` true)))))
 (event `self.ReceiveBeginPlay`
   (`parent.ReceiveBeginPlay`)
   ; the first moments are black: lights and lamps are prepared behind it
@@ -219,6 +178,7 @@ c.write(f'''
   (`UserWidget.AddToPlayerScreen` (`self.Hud`) 5)
   (set `self.Menu` (cast `{MENU_M}` (`|CreateWidget` "{MENU}" self)))
   (`UserWidget.AddToPlayerScreen` (`self.Menu`) 20)
+  (set `self.Atlas` (`|SpawnActorFromClass` :`Class` "{ATLAS_M}.BP_Atlas_C" :`SpawnTransform` (`KismetMathLibrary.MakeTransform` (0.0 0.0 0.0) (struct :`Yaw` 0) (1.0 1.0 1.0))))
   ; first start: high quality with a slightly lower render size, sharp and fast on a 1440p screen
   (if (not (`GameplayStatics.DoesSaveGameExist` "SnowCar" 0))
     (`GameUserSettings.SetOverallScalabilityLevel` {S} 2) (`GameUserSettings.SetResolutionScaleValueEx` {S} 70.0) (`GameUserSettings.SetVSyncEnabled` {S} false)
@@ -242,6 +202,8 @@ c.write(f'''
     (if _isniva
       (bind _move (`{NIVA_M}.Chaos Wheeled Vehicle Movement Component` _niva))
       (`{HUD_M}.Refresh` (`self.Hud`) (* 0.036 (`ChaosVehicleMovementComponent.GetForwardSpeed` _move)) (`ChaosVehicleMovementComponent.GetCurrentGear` _move) (`{MENU_M}.ShowFps` (`self.Menu`)) DeltaSeconds (`ChaosVehicleMovementComponent.GetUseAutoGears` _move))
+      (bind _atlas (`self.Atlas`))
+      (`{HUD_M}.ShowGoal` (`self.Hud`) (`{ATLAS_M}.HasGoal` _atlas) (`KismetMathLibrary.VSize` (* (- (`{ATLAS_M}.Goal` _atlas) (* 0.01 (`Actor.K2_GetActorLocation` _niva))) (1.0 1.0 0.0))) (`KismetMathLibrary.FMax` 0.0 (- 1.0 (* 4.0 (`{ATLAS_M}.T` _atlas)))))
       ; the menu sets the gearbox when it was just changed there, otherwise it follows the G key
       (if (`{MENU_M}.Fresh` (`self.Menu`))
         (set `{NIVA_M}.ManualGears` _niva (`{MENU_M}.Manual` (`self.Menu`))) (set `{NIVA_M}.ManualTime` _niva 99.0) (set `{MENU_M}.Fresh` (`self.Menu`) false)
@@ -261,7 +223,7 @@ c.write(f'''
   (`KismetSystemLibrary.ExecuteConsoleCommand` "Shot showui" self))
 (event `Key|Escape` :paused true (:`Pressed` (`self.ToggleMenu`)))
 (event `Key|P` :paused true (:`Pressed` (`self.ToggleMenu`)))
-(event `Key|M` (:`Pressed` (`{HUD_M}.ToggleMap` (`self.Hud`))))
+(event `Key|M` (:`Pressed` (`{ATLAS_M}.Toggle` (`self.Atlas`))))
 (event `Key|H` (:`Pressed` (set `self.Hidden` (not (`self.Hidden`))) (`Widget.SetVisibility` (`self.Hud`) (select `bool` (`self.Hidden`) :`true` "Collapsed" :`false` "HitTestInvisible" :!type `ESlateVisibility Enum`))))
 '''); c.finish()
 g = EAL.load_asset(f'{ROOT}/Blueprints/BP_SnowCarGameMode'); d = unreal.get_default_object(unreal.load_object(None, g.get_path_name() + '_C')); d.set_editor_property('player_controller_class', unreal.load_object(None, f'{ROOT}/Blueprints/BP_NivaController.BP_NivaController_C')); EAL.save_loaded_asset(g, False)

@@ -4,7 +4,7 @@
 
 30 dekabr 2026. Unreal versiyası üçün.
 
-**Vəziyyət:** 1-ci mərhələ hazırdır. Qalanları plandır.
+**Vəziyyət:** 1-ci və 2-ci mərhələ hazırdır. Qalanları plandır.
 
 **Oyunu haradan açmalı:** `D:\SnowCarUE\OYNA.bat`. Son testi Unreal redaktorunun içində etmisən. Orada oyun ağır işləyir və Esc oyunu bağlayır.
 
@@ -123,7 +123,7 @@ Hər mərhələnin sonunda yeni `OYNA.bat` hazır olur, sən yoxlayırsan, sonra
 
 **Yoxlanıb:** hər lampanın yanmış və sönmüş şəkli fərqlidir, həm gündüz, həm gecə. Gecəyə keçiddə ən uzun kadr 13 ms-dir (əvvəl 86). Aşağı qrafikada divardan işıq sızmır, kölgə FPS-in təxminən 10 %-ni aparır.
 
-### Mərhələ 2. M: kamera göyə qalxır
+### Mərhələ 2. M: kamera göyə qalxır (hazırdır)
 
 GitHub-dakı sistemin eynisi, Unreal-ın öz dünyası ilə:
 
@@ -134,7 +134,15 @@ GitHub-dakı sistemin eynisi, Unreal-ın öz dünyası ilə:
 5. Yenə M: kamera eyni yolla maşına enir və əvvəlki baxışa qayıdır, salonda idinsə, salona.
 6. Uçuşun ortasında M bassan, oradan geri dönür. Uçuş vaxtı maşın özü yavaşlayıb dayanır.
 
-**Hazırdır:** heç bir an kəskin keçid yoxdur, qalxma və enmə vaxtı FPS 60-dan aşağı düşmür.
+Əlavə olaraq:
+- Salondan kamera ön şüşədən çıxır, arxadan isə evə və ya ağaca dəyməsin deyə yolu əvvəlcədən yoxlayır, lazım olsa daha dik qalxır.
+- Gecə xəritə də gecədir, boranda duman seyrəlir ki, yer görünsün.
+- Esc də xəritədən maşına qaytarır, sağ klik hədəfi silir.
+- Ən aşağı keyfiyyətdə qarın üstündəki zolaqlı kölgələr düzəldi.
+
+**Yoxlanıb:** kamera maşından ayrılanda və qayıdanda atılma yoxdur (ən çoxu 2 sm). Uçuş vaxtı heç bir saniyə 102 FPS-dən aşağı düşmür, ən uzun tək kadr 23 ms (yüksək keyfiyyət, 2560 × 1440).
+
+![M basanda uçuş, xəritə, yaxınlaşdırma və gecə](plan/xerite.jpg)
 
 ### Mərhələ 3. Salon və əllər (ən vacibi)
 
@@ -305,10 +313,10 @@ Ayrıca oyunda (`OYNA.bat`), sənin ekranının ölçüsündə (2560 × 1440):
 
 | Vəziyyət | İndi | Hədəf |
 |---|---|---|
-| Yüksək, xarici kamera | 109 FPS, pis anlarda 94 | ən azı 100, pis anlarda 80 |
-| Yüksək, boran | 106 | ən azı 95 |
+| Yüksək, xarici kamera | 113 FPS, pis anlarda 87 | ən azı 100, pis anlarda 80 |
+| Yüksək, boran | 101–104 | ən azı 95 |
 | Yüksək, salon və üç güzgü | ölçülməyib, güzgülər hələ yoxdur | ən azı 90 |
-| Aşağı | 185 | ən azı 170, kölgə ilə birlikdə |
+| Aşağı | 174–179, kölgə ilə birlikdə | ən azı 170 |
 | Ultra | 53 | ən azı 60 |
 | Gecəyə keçid (redaktorda) | ən uzun kadr 68 ms | 25 ms-dən qısa |
 

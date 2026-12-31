@@ -2,7 +2,7 @@
 from bp import *
 b = Bp('BP_Niva')
 b.var('Boolean', 'Inside', 'HandOn', 'Braking', 'Flash', 'Hazard', 'WantLeft', 'WantRight', 'MarksReady')
-b.var('Boolean', 'SideLamps', 'ManualGears', 'HeadShadow')
+b.var('Boolean', 'SideLamps', 'ManualGears', 'HeadShadow', 'MapOn', 'Rest')
 b.var('Float', 'WarmTail', 'WarmStop', 'WarmLeft', 'WarmRight', 'WarmBack', 'Armed', 'ManualTime')
 b.var('Float', 'SteerNow', 'WinLeft', 'WinRight', 'Pull', 'LeverRoll', 'LeverPitch', 'WipePhase', 'BlinkTime', 'Storm')
 b.var('Integer', 'Beam', 'Signal', 'CamIndex', 'TileX', 'TileY')
@@ -52,7 +52,8 @@ b.write(f'''
   (bind _wipe (- -5.7 (* 49.3 (- 1.0 (`KismetMathLibrary.Cos` (* 6.28318 (`self.WipePhase`)))))))
   (`SceneComponent.K2_SetRelativeRotation` (`self.Wiper0`) {rot('_wipe', '47.6', '0.0')} false false)
   (`SceneComponent.K2_SetRelativeRotation` (`self.Wiper1`) {rot('_wipe', '47.6', '0.0')} false false)
-  (`SceneComponent.SetVisibility` (`self.Driver`) (`self.Inside`) false)
+  ; the arms stay while the camera flies out through the windscreen
+  (`SceneComponent.SetVisibility` (`self.Driver`) (or (`self.Inside`) (and (`self.MapOn`) (== (`self.CamIndex`) 2))) false)
   (if (`self.Inside`) (`self.MoveDriver`)))
 ''')
 # the arms: neighbouring steering poses are blended
@@ -94,7 +95,7 @@ b.write(f'''
   (params (Dt :type Float))
   ; rolling backwards the gas pedal brakes, and S from a standstill means reverse, not brakes
   (bind _back (< (`ChaosVehicleMovementComponent.GetForwardSpeed` {mv}) -40.0))
-  (set `self.Braking` (or (`self.HandOn`) (> {sf(gas, sf(brake, '0.0', f'(>= {gear} 0)'), '_back')} 0.05)))
+  (set `self.Braking` (or (`self.HandOn`) (and (`self.Rest`) (> (`KismetMathLibrary.Abs` (`ChaosVehicleMovementComponent.GetForwardSpeed` {mv})) 60.0)) (> {sf(gas, sf(brake, '0.0', f'(>= {gear} 0)'), '_back')} 0.05)))
   ; the indicator switches itself off when the wheel comes back after a turn
   (bind _turn (* (`ChaosVehicleMovementComponent.GetSteeringInput` {mv}) (`KismetMathLibrary.Conv_IntToDouble` (`self.Signal`))))
   (if (> _turn 0.45) (set `self.Armed` (+ (`self.Armed`) Dt))
@@ -132,9 +133,11 @@ b.write(f'''
 
 (fn `ApplyCamera`
   (set `self.Inside` (== (`self.CamIndex`) 2))
-  (`ActorComponent.SetActive` (`self.BackCamera`) (== (`self.CamIndex`) 0) false)
-  (`ActorComponent.SetActive` (`self.FrontCamera`) (== (`self.CamIndex`) 1) false)
-  (`ActorComponent.SetActive` (`self.CabinCamera`) (`self.Inside`) false)
+  ; the map has its own camera in the car. Changing the view to another actor would count as a cut and flicker
+  (`ActorComponent.SetActive` (`self.MapCamera`) (`self.MapOn`) false)
+  (`ActorComponent.SetActive` (`self.BackCamera`) (and (== (`self.CamIndex`) 0) (not (`self.MapOn`))) false)
+  (`ActorComponent.SetActive` (`self.FrontCamera`) (and (== (`self.CamIndex`) 1) (not (`self.MapOn`))) false)
+  (`ActorComponent.SetActive` (`self.CabinCamera`) (and (`self.Inside`) (not (`self.MapOn`))) false)
   (`KismetMaterialLibrary.SetScalarParameterValue` {MPC} "Inside" {sf('1.0', '0.0', '(`self.Inside`)')}))
 ''')
 # track map: 96 m that repeats, 2048 px. Each wheel draws the strip it rolled over; the far row and column are wiped as the car moves on

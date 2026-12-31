@@ -6,12 +6,11 @@ tools = unreal.AssetToolsHelpers.get_asset_tools()
 # shared state: written by the game blueprint every frame
 p = f'{ROOT}/Materials/MPC_SnowCar'
 mpc = EAL.load_asset(p) if EAL.does_asset_exist(p) else tools.create_asset('MPC_SnowCar', f'{ROOT}/Materials', unreal.MaterialParameterCollection, unreal.MaterialParameterCollectionFactoryNew())
-if not mpc.get_editor_property('scalar_parameters'):
-    S = []
-    for n, v in dict(SnowDepth=0.0, Storm=0.0, Night=0.0, Inside=0.0).items(): s = unreal.CollectionScalarParameter(); s.set_editor_property('parameter_name', n); s.set_editor_property('default_value', v); S.append(s)
-    V = []
-    for n in ('Car', 'Velocity'): s = unreal.CollectionVectorParameter(); s.set_editor_property('parameter_name', n); s.set_editor_property('default_value', unreal.LinearColor(0, 0, 0, 0)); V.append(s)
-    mpc.set_editor_property('scalar_parameters', S); mpc.set_editor_property('vector_parameters', V); EAL.save_loaded_asset(mpc, False)
+for kind, cls, names, zero in (('scalar_parameters', unreal.CollectionScalarParameter, ('SnowDepth', 'Storm', 'Night', 'Inside', 'Flight', 'Chart'), 0.0), ('vector_parameters', unreal.CollectionVectorParameter, ('Car', 'Velocity', 'Goal'), unreal.LinearColor(0, 0, 0, 0))):
+    L = list(mpc.get_editor_property(kind)); have = [str(s.get_editor_property('parameter_name')) for s in L]
+    for n in names:
+        if n not in have: s = cls(); s.set_editor_property('parameter_name', n); s.set_editor_property('default_value', zero); L.append(s)
+    if len(L) > len(have): mpc.set_editor_property(kind, L); EAL.save_loaded_asset(mpc, False)
 p = f'{ROOT}/Materials/RT_Tracks'
 if not EAL.does_asset_exist(p):
     rt = tools.create_asset('RT_Tracks', f'{ROOT}/Materials', unreal.TextureRenderTarget2D, unreal.TextureRenderTargetFactoryNew())
@@ -62,7 +61,7 @@ float2 t = S.tracks(Tracks, TracksSampler, p, Car.xy); float loose = S.loose(p, 
 float3 wn = normalize(N); float fresh = smoothstep(0.004, 0.07, Depth) * (1.0 - t.x), n1 = S.fbm(p * 0.09), n2 = S.fbm(p * 0.85 + n1 * 3.0), grain = lerp(0.5, S.noise(p * 38.0), smoothstep(26.0, 6.0, Dist)), rut = 0.0;
 float3 c = lerp(float3(0.70, 0.78, 0.90), float3(0.93, 0.95, 0.98), smoothstep(0.25, 0.7, n2 * 0.7 + n1 * 0.4)) * (0.91 + 0.14 * grain);
 float path = trail * (1.0 - fresh), pack = path; c *= 1.0 - path * (0.73 + 0.22 * n2) * 0.6; rut = smoothstep(0.46, 0.78, path);
-float2 d = (Snow.Sample(SnowSampler, p / 7.3).xy * 2.0 - 1.0) * 0.75 + (Snow.Sample(SnowSampler, p.yx / 1.9 + 0.3).xy * 2.0 - 1.0) * 0.42 * smoothstep(60.0, 12.0, Dist);
+float2 d = (Snow.Sample(SnowSampler, p / 7.3).xy * 2.0 - 1.0) * 0.75 * lerp(0.15, 1.0, smoothstep(420.0, 110.0, Dist)) + (Snow.Sample(SnowSampler, p.yx / 1.9 + 0.3).xy * 2.0 - 1.0) * 0.42 * smoothstep(60.0, 12.0, Dist);
 #if {int(road)}
  float2 R = UV0; float a = abs(R.x), wander = (S.noise(float2(R.y * 0.05, 3.0)) - 0.5) * 0.7, l1 = R.x + wander, l2 = R.x - wander * 2.2 + 0.5, r1 = abs(abs(l1) - 0.76), r2 = abs(abs(l2) - 0.8);
  rut = max(smoothstep(0.24, 0.12, r1), 0.72 * smoothstep(0.2, 0.1, r2)) * (1.0 - fresh); pack = smoothstep(5.3, 3.6, a + (n2 - 0.5) * 1.8) * (1.0 - fresh);

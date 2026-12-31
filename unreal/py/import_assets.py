@@ -16,7 +16,7 @@ for n, i in info.items():
     t = EAL.load_asset(f'{ROOT}/Textures/{n}')
     if not t: say('MISSING texture', n); continue
     t.set_editor_property('srgb', bool(i['srgb'])); t.set_editor_property('compression_settings', unreal.TextureCompressionSettings.TC_BC7 if i['w'] % 4 == 0 and i['h'] % 4 == 0 else unreal.TextureCompressionSettings.TC_EDITOR_ICON)
-    if n.startswith(('T_SnowNormal', 'T_TreadNormal', 'T_CabinGrain', 'T_World', 'T_Body')): t.set_editor_property('virtual_texture_streaming', False)
+    if n.startswith(('T_SnowNormal', 'T_TreadNormal', 'T_CabinGrain', 'T_World', 'T_Body')): t.set_editor_property('virtual_texture_streaming', False); t.set_editor_property('never_stream', True) # the shaders read them by place, so from high above Unreal would load only a few pixels of them
     t.set_editor_property('mip_gen_settings', unreal.TextureMipGenSettings.TMGS_FROM_TEXTURE_GROUP)
 say('textures', len(tasks))
 

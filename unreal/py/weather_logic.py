@@ -51,7 +51,9 @@ b.write(f'''
   (`LightComponent.SetIntensity` (`self.Sun`) (* 9.0 (* _sun (- 1.0 (* 0.88 _s)))))
   (`LightComponent.SetIntensity` (`self.Moon`) (`KismetMathLibrary.FMax` {sf('0.05', '0.0', WARM)} (* 0.055 (* _moon (- 1.0 (* 0.8 _s))))))
   (`SkyLightComponent.SetIntensity` (`self.SkyFill`) {mix('1.0', '1.6', '_n')})
-  (`ExponentialHeightFogComponent.SetFogDensity` (`self.Fog`) {mix('0.010', '0.075', '_s')})
+  ; the higher the camera flies over the map, the thinner the fog
+  (bind _clear (- 1.0 (* {mix('0.55', '0.94', '_s')} (`KismetMaterialLibrary.GetScalarParameterValue` {MPC} "Flight"))))
+  (`ExponentialHeightFogComponent.SetFogDensity` (`self.Fog`) (* _clear {mix('0.010', '0.075', '_s')}))
   (`ExponentialHeightFogComponent.SetFogHeightFalloff` (`self.Fog`) {mix('0.06', '0.012', '_s')}))
 
 (event `self.ReceiveBeginPlay`

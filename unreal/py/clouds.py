@@ -12,7 +12,7 @@ for n in ('SM_Flakes', 'SM_Smoke'):
 def cloud(name, move, colour, extra):
     m = Mat(name, blend_mode=BM.BLEND_TRANSLUCENT, shading_model=SM.MSM_UNLIT, two_sided=True)
     m.m.set_editor_property('used_with_nanite', False) if hasattr(m.m, 'used_with_nanite') else None
-    base = dict(UV0=m.uv(0), UV1=m.uv(1), UV2=m.uv(2), Time=m.node('Time'), Storm=m.world('Storm'), Night=m.world('Night'), Vel=m.world('Velocity'), Inside=m.world('Inside'))
+    base = dict(UV0=m.uv(0), UV1=m.uv(1), UV2=m.uv(2), Time=m.node('Time'), Storm=m.world('Storm'), Night=m.world('Night'), Vel=m.world('Velocity'), Inside=m.world('Inside'), Flight=m.world('Flight'))
     cam = m.node('CameraPositionWS'); tc = m.node('TruncateLWC'); m.link(cam, tc, ''); base['Eye'] = m.scaled(tc); base['P'] = m.metres()
     for k, v in dict(Right=(1, 0, 0), Up=(0, 1, 0), Fwd=(0, 0, 1)).items():
         c = m.node('Constant3Vector', constant=unreal.LinearColor(*v, 1)); t = m.node('Transform', transform_source_type=unreal.MaterialVectorCoordTransformSource.TRANSFORMSOURCE_VIEW, transform_type=unreal.MaterialVectorCoordTransform.TRANSFORM_WORLD); m.link(c, t, ''); base[k] = t
@@ -25,7 +25,7 @@ float3 wind = float3(10.0 + seed.y * 5.0, 3.0 + 2.0 * seed.w, -2.0 - seed.x * 4.
 float3 p = seed.xzy * box + wind * Time + float3(1.8 * gust, gust, 0.45 * cos(Time * 2.0 + seed.z * 40.0)) - Eye + box * 0.5; p -= floor(p / box) * box; p -= box * 0.5;
 float dist = length(p); float3 path = wind - Vel.xyz; float2 c = float2(dot(p, Right), dot(p, Up)); float depth = max(dot(p, Fwd), 0.2); float2 motion = float2(dot(path, Right), dot(path, Up)) - dot(path, Fwd) * c / depth; float2 dir = normalize(motion + 0.001);
 float size = 0.006 + 0.018 * seed.w * seed.w + 0.0009 * dist; float2 o = dir * q.y * (size + min(0.24, length(motion) * 0.004)) + float2(-dir.y, dir.x) * q.x * size; float eye = Inside * 0.9;
-Alpha = saturate(Storm * 1.2) * step(seed.z, 0.35 + Storm) * (1.0 - smoothstep(12.0, 20.0, dist)) * smoothstep(0.22 + eye, 0.9 + eye, dist); return (Eye + p + Right * o.x + Up * o.y - P) * 100.0;''',
+Alpha = saturate(Storm * 1.2) * (1.0 - smoothstep(0.02, 0.35, Flight)) * step(seed.z, 0.35 + Storm) * (1.0 - smoothstep(12.0, 20.0, dist)) * smoothstep(0.22 + eye, 0.9 + eye, dist); return (Eye + p + Right * o.x + Up * o.y - P) * 100.0;''',
       'return float3(0.86, 0.93, 1.0) * lerp(1.6, 0.05, Night);', None)
 cloud('M_Smoke', '''float2 q = UV0 * 2.0 - 1.0; float t = frac(UV1.x + Time * 0.16); float3 o = float3(t * t * (4.0 + Storm * 13.0) + t * sin(UV1.y * 73.0 + Time), t * (1.0 + sin(UV1.y * 34.0)), t * (8.0 - 4.0 * Storm)); float r = 0.5 + t * 1.9; float dist = length(P - Eye);
 Alpha = 0.22 * (1.0 - t) * smoothstep(0.0, 0.08, t) * (1.0 - smoothstep(110.0, 220.0, dist)); return (o + Right * q.x * r + Up * q.y * r) * 100.0;''', 'return float3(0.54, 0.57, 0.61) * lerp(1.0, 0.03, Night);', None)
