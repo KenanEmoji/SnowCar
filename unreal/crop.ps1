@@ -1,0 +1,5 @@
+# usage: crop.ps1 out.png columns x y w h width a b c ... Cuts the same piece out of pictures in Saved/pics and lays them side by side.
+param([string]$Out, [int]$Cols, [int]$X, [int]$Y, [int]$W, [int]$H, [int]$To, [Parameter(ValueFromRemainingArguments = $true)][string[]]$Names)
+Add-Type -AssemblyName System.Drawing; $th = [int]($To * $H / $W); $rows = [math]::Ceiling($Names.Count / $Cols); $s = New-Object Drawing.Bitmap ($To * $Cols), ($th * $rows); $g = [Drawing.Graphics]::FromImage($s); $g.InterpolationMode = 'HighQualityBicubic'; $f = New-Object Drawing.Font 'Arial', 13
+for ($i = 0; $i -lt $Names.Count; $i++) { $b = [Drawing.Image]::FromFile("D:\SnowCarUE\Saved\pics\$($Names[$i]).png"); $px = ($i % $Cols) * $To; $py = [math]::Floor($i / $Cols) * $th; $g.DrawImage($b, (New-Object Drawing.Rectangle $px, $py, $To, $th), (New-Object Drawing.Rectangle $X, $Y, $W, $H), 'Pixel'); $g.DrawString($Names[$i], $f, [Drawing.Brushes]::Yellow, $px + 4, $py + 4); $b.Dispose() }
+$s.Save($Out); $g.Dispose(); $s.Dispose()

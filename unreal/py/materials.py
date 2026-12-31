@@ -6,7 +6,7 @@ tools = unreal.AssetToolsHelpers.get_asset_tools()
 # shared state: written by the game blueprint every frame
 p = f'{ROOT}/Materials/MPC_SnowCar'
 mpc = EAL.load_asset(p) if EAL.does_asset_exist(p) else tools.create_asset('MPC_SnowCar', f'{ROOT}/Materials', unreal.MaterialParameterCollection, unreal.MaterialParameterCollectionFactoryNew())
-for kind, cls, names, zero in (('scalar_parameters', unreal.CollectionScalarParameter, ('SnowDepth', 'Storm', 'Night', 'Inside', 'Flight', 'Chart'), 0.0), ('vector_parameters', unreal.CollectionVectorParameter, ('Car', 'Velocity', 'Goal'), unreal.LinearColor(0, 0, 0, 0))):
+for kind, cls, names, zero in (('scalar_parameters', unreal.CollectionScalarParameter, ('SnowDepth', 'Storm', 'Night', 'Inside', 'Flight', 'Chart'), 0.0), ('vector_parameters', unreal.CollectionVectorParameter, ('Car', 'Velocity', 'Goal', 'Dash', 'Lamps', 'Lamps2', 'Frost'), unreal.LinearColor(0, 0, 0, 0))):
     L = list(mpc.get_editor_property(kind)); have = [str(s.get_editor_property('parameter_name')) for s in L]
     for n in names:
         if n not in have: s = cls(); s.set_editor_property('parameter_name', n); s.set_editor_property('default_value', zero); L.append(s)
@@ -45,8 +45,9 @@ float low = smoothstep(0.98, 0.42, o.y), behind = max(smoothstep(0.75, 0.1, leng
 float g = low * 0.62 + behind * 0.34, grit = 0.35 + 0.65 * smoothstep(0.3, 0.75, fine); g = 0.62 * smoothstep(0.62, 1.25, g + f * 0.7) * grit + 0.5 * smoothstep(0.7, 0.86, fine) * smoothstep(0.42, 0.95, g + f * 0.4);
 g = saturate(g + smoothstep(0.8, 1.0, n.y) * smoothstep(0.5, 0.75, f) * (0.16 + 0.5 * Storm) * grit) * (1.0 - inside);
 float3 c = lerp(C.rgb, float3(0.66, 0.70, 0.76), g); c = lerp(c, float3(0.62, 0.64, 0.66), d.g * (1.0 - g)); c = lerp(c, 0.0025, max(d.r, d.b) * 0.96); c = lerp(c, o.y > 1.19 ? float3(0.36, 0.365, 0.375) : float3(0.024, 0.026, 0.029), inside);
-float trim = max(max(d.r, d.b), inside); Rough = lerp(lerp(0.32, 0.92, g), 0.95, trim); Metal = 0.35 * (1.0 - trim) * (1.0 - g); Coat = (1.0 - g) * (1.0 - trim); return c;''', 3,
-    dict(L=loc, N=n, UV1=m.uv(1), C=m.vector('Color', (0.002, 0.003, 0.008, 1)), Storm=m.world('Storm'), **{a: m.tex(f'T_Body_{a}') for a in ('Side', 'TextR', 'TextL', 'Top', 'Rear', 'Front')}), dict(Rough=1, Metal=1, Coat=1))
+float trim = max(max(d.r, d.b), inside); Rough = lerp(lerp(0.32, 0.92, g), 0.95, trim); Metal = 0.35 * (1.0 - trim) * (1.0 - g); Coat = (1.0 - g) * (1.0 - trim);
+float sn = smoothstep(0.50, 0.86, n.y + 0.30 * (f - 0.5)) * smoothstep(0.10, 0.50, Frost.y * 1.5 + (f - 0.5) * 0.9 + (fine - 0.5) * 0.3 - 0.12) * (1.0 - inside); c = lerp(c, float3(0.84, 0.89, 0.96) * (0.86 + 0.2 * fine), sn); Rough = lerp(Rough, 0.95, sn); Metal *= 1.0 - sn; Coat *= 1.0 - sn; return c; // snow that settled on the car''', 3,
+    dict(Frost=m.world('Frost'), L=loc, N=n, UV1=m.uv(1), C=m.vector('Color', (0.002, 0.003, 0.008, 1)), Storm=m.world('Storm'), **{a: m.tex(f'T_Body_{a}') for a in ('Side', 'TextR', 'TextL', 'Top', 'Rear', 'Front')}), dict(Rough=1, Metal=1, Coat=1))
 m.set(MP.MP_BASE_COLOR, k, 'return'); m.set(MP.MP_ROUGHNESS, k, 'Rough'); m.set(MP.MP_METALLIC, k, 'Metal'); m.set(MP.MP_CUSTOM_DATA0, k, 'Coat'); m.set(MP.MP_CUSTOM_DATA1, m.scalar('CoatRough', 0.035)); m.done([U.MATUSAGE_NANITE])
 
 # ---- snow: land and road. Fallen snow is real displacement and the tyres press it down

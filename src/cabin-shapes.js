@@ -124,11 +124,11 @@ export const SIDE_MIRROR = { x: 0.3, y: 1.248, z: 0.9, w: 0.196, h: 0.138 };
 export function mirrorHousing(x, y, z) {
   const u = x - SIDE_MIRROR.x, v = y - SIDE_MIRROR.y, w = z - SIDE_MIRROR.z;
   const dome = clamp((u + 0.01) / 0.085, 0, 1), k = 1 - 0.42 * dome * dome;
-  let d = Math.max(rrect(w, v, 0.112 * k, 0.083 * k, 0.045 * k), -u - 0.012);
+  let d = smax(rrect(w, v, 0.112 * k, 0.083 * k, 0.045 * k), -u - 0.012, 0.007);
   d = smax(d, u - 0.072, 0.045);
   const base = capsule(x, y, z, [0.33, 1.178, 0.82], [0.31, 1.168, 0.735], 0.021, 0.026);
   d = smin(smin(d, capsule(x, y, z, [0.345, 1.19, 0.868], [0.34, 1.178, 0.82], 0.019), 0.03), base, 0.02);
-  return smax(d, -Math.max(rrect(w, v, 0.1025, 0.0735, 0.036), u - 0.03), 0.004);
+  return smax(d, -Math.max(rrect(w, v, 0.1025, 0.0735, 0.036), u - 0.03), 0.0065);
 }
 
 // ---------- gloved right hand in a relaxed pose. +y towards the fingertips, +z out of the palm, +x thumb side

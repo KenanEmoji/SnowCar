@@ -26,7 +26,7 @@ def blueprint(name, parent, folder='Blueprints'):
     p = f'{ROOT}/{folder}/{name}'
     if EAL.does_asset_exist(p): return EAL.load_asset(p)
     f = unreal.BlueprintFactory(); f.set_editor_property('parent_class', parent); return tools.create_asset(name, f'{ROOT}/{folder}', unreal.Blueprint, f)
-blueprint('BP_Save', unreal.SaveGame); b = Bp('BP_Save'); b.var('Float', 'Volume'); b.var('Boolean', 'ShowFps', 'Manual', 'SideLamps'); b.finish(Volume=1.0, ShowFps=False, Manual=False, SideLamps=False)
+blueprint('BP_Save', unreal.SaveGame); b = Bp('BP_Save'); b.var('Float', 'Volume'); b.var('Boolean', 'ShowFps', 'Manual', 'SideLamps'); b.var('Integer', 'Glove', 'Grip'); b.finish(Volume=1.0, Glove=0, Grip=0, ShowFps=False, Manual=False, SideLamps=False)
 SAVE = f'{ROOT}/Blueprints/BP_Save.BP_Save_C'; NIVA = f'{ROOT}/Blueprints/BP_Niva.BP_Niva_C'; HUD = f'{UI}/WBP_Hud.WBP_Hud_C'; MENU = f'{UI}/WBP_Menu.WBP_Menu_C'
 
 WX = f'{ROOT}/Blueprints/BP_Weather.BP_Weather_C'; ATLAS_M = f'{ROOT}/Blueprints/BP_Atlas'
@@ -74,6 +74,8 @@ ROWS = [('Preset', 'Ümumi keyfiyyət', f'(select `int` (+ 1 {clampi(f"(`GameUse
   ('Sync', 'V-Sync', f'(select `bool` (`GameUserSettings.IsVSyncEnabled` {S}) :`true` "Açıq" :`false` "Bağlı")', f'(`GameUserSettings.SetVSyncEnabled` {S} (not (`GameUserSettings.IsVSyncEnabled` {S})))'),
   ('Gearbox', 'Sürət qutusu', '(select `bool` (`self.Manual`) :`true` "Mexanika" :`false` "Avtomat")', '(set `self.Manual` (not (`self.Manual`))) (set `self.Fresh` true)'),
   ('SideLamps', 'Gabarit işıqları', '(select `bool` (`self.SideLamps`) :`true` "Açıq" :`false` "Bağlı")', '(set `self.SideLamps` (not (`self.SideLamps`)))'),
+  ('Grip', 'Sükanı tutmaq', '(select `int` (`self.Grip`) :`0` "9 və 3" :`1` "10 və 2" :`2` "Bir əllə")', '(set `self.Grip` (mod (+ 3 Dir (`self.Grip`)) 3))'),
+  ('Glove', 'Əlcəyin rəngi', '(select `int` (`self.Glove`) :`0` "Qəhvəyi" :`1` "Qara" :`2` "Boz")', '(set `self.Glove` (mod (+ 3 Dir (`self.Glove`)) 3))'),
   ('Fps', 'FPS göstər', '(select `bool` (`self.ShowFps`) :`true` "Açıq" :`false` "Bağlı")', '(set `self.ShowFps` (not (`self.ShowFps`)))'),
   ('Volume', 'Səs', '(`KismetStringLibrary.Concat_StrStr` (`KismetStringLibrary.Conv_IntToString` (`KismetMathLibrary.Round` (* 100.0 (`self.Volume`)))) " %")', '(set `self.Volume` (`KismetMathLibrary.FClamp` (+ (`self.Volume`) (* 0.1 (`KismetMathLibrary.Conv_IntToDouble` Dir))) 0.0 1.5))')]
 m = Wbp('WBP_Menu'); root = m.add('CanvasPanel', 'Root')
@@ -91,19 +93,19 @@ for key, label, _, _ in ROWS:
     sb = m.add('SizeBox', f'Box{key}', line); sb.set_width_override(186); sb.slot.set_editor_property('vertical_alignment', mid); m.text(f'Value{key}', sb, '', 18, var=True, justification=unreal.TextJustify.CENTER)
     m.button(f'More{key}', line, '›', 21, (1, 1, 1, 0.06), align='CENTER', pad=(15, 1, 15, 3)).slot.set_editor_property('vertical_alignment', mid)
 foot = m.add('HorizontalBox', 'Foot', rows); foot.slot.set_editor_property('padding', unreal.Margin(0, 18, 0, 0)); m.button('Auto', foot, 'Kompüterə görə seç', 18, (1, 1, 1, 0.10)); x = m.button('Back', foot, 'Bağla', 18, (1, 1, 1, 0.10)); x.slot.set_editor_property('padding', unreal.Margin(12, 0, 0, 0))
-for k, v in dict(ShowFps='Boolean', Manual='Boolean', SideLamps='Boolean', Fresh='Boolean', Volume='Float', ScaleNow='Integer', SizeX='Integer', SizeY='Integer', SizeIndex='Integer').items(): bpcall(m, 'AddVariable', variableName=k, typeName=v)
+for k, v in dict(ShowFps='Boolean', Manual='Boolean', SideLamps='Boolean', Fresh='Boolean', Volume='Float', ScaleNow='Integer', Glove='Integer', Grip='Integer', SizeX='Integer', SizeY='Integer', SizeIndex='Integer').items(): bpcall(m, 'AddVariable', variableName=k, typeName=v)
 for g in ('ShowAll', 'Step', 'StepWindow', 'StepSize', 'StepLimit', 'LoadMine', 'SaveMine', 'CloseMenu'): bpcall(m, 'AddFunctionGraph', graphName=g)
 say_ = lambda v: f'(`KismetTextLibrary.Conv_StringToText` {v})'; PC = '(`GameplayStatics.GetPlayerController` 0)'
 m.write(f'''
 (fn `LoadMine`
   (if (`GameplayStatics.DoesSaveGameExist` "SnowCar" 0)
     (bind _save (cast `{SAVE_M}` (`GameplayStatics.LoadGameFromSlot` "SnowCar" 0)))
-    (set `self.Volume` (`{SAVE_M}.Volume` _save)) (set `self.ShowFps` (`{SAVE_M}.ShowFps` _save)) (set `self.Manual` (`{SAVE_M}.Manual` _save)) (set `self.SideLamps` (`{SAVE_M}.SideLamps` _save))
-    (else (set `self.Volume` 1.0) (set `self.ShowFps` false) (set `self.Manual` false) (set `self.SideLamps` false)))
+    (set `self.Volume` (`{SAVE_M}.Volume` _save)) (set `self.ShowFps` (`{SAVE_M}.ShowFps` _save)) (set `self.Manual` (`{SAVE_M}.Manual` _save)) (set `self.SideLamps` (`{SAVE_M}.SideLamps` _save)) (set `self.Glove` (`{SAVE_M}.Glove` _save)) (set `self.Grip` (`{SAVE_M}.Grip` _save))
+    (else (set `self.Glove` 0) (set `self.Grip` 0) (set `self.Volume` 1.0) (set `self.ShowFps` false) (set `self.Manual` false) (set `self.SideLamps` false)))
   (set `self.Fresh` true))
 (fn `SaveMine`
   (bind _new (cast `{SAVE_M}` (`GameplayStatics.CreateSaveGameObject` "{SAVE}")))
-  (set `{SAVE_M}.Volume` _new (`self.Volume`)) (set `{SAVE_M}.ShowFps` _new (`self.ShowFps`)) (set `{SAVE_M}.Manual` _new (`self.Manual`)) (set `{SAVE_M}.SideLamps` _new (`self.SideLamps`))
+  (set `{SAVE_M}.Volume` _new (`self.Volume`)) (set `{SAVE_M}.ShowFps` _new (`self.ShowFps`)) (set `{SAVE_M}.Manual` _new (`self.Manual`)) (set `{SAVE_M}.SideLamps` _new (`self.SideLamps`)) (set `{SAVE_M}.Glove` _new (`self.Glove`)) (set `{SAVE_M}.Grip` _new (`self.Grip`))
   (`GameplayStatics.SaveGameToSlot` _new "SnowCar" 0))
 (fn `StepWindow`
   (params (Dir :type Integer))
@@ -209,6 +211,8 @@ c.write(f'''
         (set `{NIVA_M}.ManualGears` _niva (`{MENU_M}.Manual` (`self.Menu`))) (set `{NIVA_M}.ManualTime` _niva 99.0) (set `{MENU_M}.Fresh` (`self.Menu`) false)
         (else (set `{MENU_M}.Manual` (`self.Menu`) (`{NIVA_M}.ManualGears` _niva))))
       (set `{NIVA_M}.SideLamps` _niva (`{MENU_M}.SideLamps` (`self.Menu`)))
+      (set `{NIVA_M}.GripStyle` _niva (`{MENU_M}.Grip` (`self.Menu`)))
+      (if (!= (`{NIVA_M}.GloveColor` _niva) (`{MENU_M}.Glove` (`self.Menu`))) (set `{NIVA_M}.GloveColor` _niva (`{MENU_M}.Glove` (`self.Menu`))) (`{NIVA_M}.ApplyGlove` _niva))
       (set `{NIVA_M}.Volume` _niva (`{MENU_M}.Volume` (`self.Menu`))))))
 ; the heaviest case for measuring: a full storm at full throttle. Only the console command 'ke * Bench' of test builds reaches it
 (event `Bench`

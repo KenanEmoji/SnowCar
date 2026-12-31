@@ -8,14 +8,18 @@ import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { buildForest, buildProps, buildRockMeshes, cabinSpots, villagePasses } from '../src/forest.js';
 import { buildHouses, HOUSES, chimneys } from '../src/houses.js';
-import { buildNiva, loadCabin, loadShell, WHEEL_R } from '../src/niva.js';
+import { buildNiva, loadCabin, WHEEL_R } from '../src/niva.js';
+import { meshShell } from '../src/niva-shell.js';
+import { surfaceNets } from '../src/sdf.js';
 import { Car } from '../src/physics.js';
 import { createMirrors } from '../src/mirrors.js';
 import { buildSettlement } from '../src/settlement.js';
 import { SUN } from '../src/sky.js';
 import { buildGround } from '../src/snow.js';
 import { EYE } from '../src/cockpit.js';
-import { LEVER, WHEEL } from '../src/cabin-shapes.js';
+import { dash, LEVER, mirrorHousing, sideTrim, WHEEL } from '../src/cabin-shapes.js';
+import { driver } from './driver/export.js';
+import { glyphs, items, lamps, M as IM, radio } from './items.js';
 import { buildRocks, buildTrees, ground, LAKE, Obstacles, SPAWN, track, TRAILS, WORLD_SIZE } from '../src/world.js';
 
 const save = async (name, body) => { const r = await fetch(`/__save?name=${encodeURIComponent(name)}`, { method: 'POST', body }); if (!r.ok) throw new Error(`${name}: ${await r.text()}`); };
@@ -57,6 +61,7 @@ function pack(g, matrix) {
     uv[i * 2] = f32(g, 'uv', i, 0); uv[i * 2 + 1] = f32(g, 'uv', i, 1);
     if (g.attributes.tint) { a[i * 2] = f32(g, 'tint', i, 0); a[i * 2 + 1] = f32(g, 'tint', i, 1); b[i * 2] = f32(g, 'tint', i, 2); b[i * 2 + 1] = f32(g, 'tint', i, 3); }
     else if (g.attributes.road) { uv[i * 2] = f32(g, 'road', i, 0); uv[i * 2 + 1] = f32(g, 'road', i, 1); a[i * 2] = f32(g, 'road', i, 2); a[i * 2 + 1] = f32(g, 'road', i, 3); }
+    else if (g.attributes.extra) { a[i * 2] = f32(g, 'ao', i, 0); a[i * 2 + 1] = f32(g, 'extra', i, 0); b[i * 2] = f32(g, 'extra', i, 1); b[i * 2 + 1] = f32(g, 'extra', i, 2); } // seats: which panel, and the place on it
     else { a[i * 2] = g.attributes.ao ? f32(g, 'ao', i, 0) : 1; a[i * 2 + 1] = f32(g, 'inside', i, 0); }
   }
   o.setAttribute('position', new T.BufferAttribute(new Float32Array(g.attributes.position.array), 3)); o.setAttribute('normal', new T.BufferAttribute(new Float32Array(g.attributes.normal.array), 3));
@@ -65,20 +70,6 @@ function pack(g, matrix) {
   if (matrix) { o.applyMatrix4(matrix); if (matrix.determinant() < 0) { const x = o.index.array; for (let i = 0; i < x.length; i += 3) [x[i + 1], x[i + 2]] = [x[i + 2], x[i + 1]]; } }
   return o;
 }
-/** Posed copy of a skinned mesh, in world space. */
-function skinned(m) {
-  const g = m.geometry.clone(), p = g.attributes.position, n = g.attributes.normal, v = new T.Vector3(), w = new T.Vector3(), e = new T.Vector3();
-  const P = new Float32Array(p.count * 3), N = new Float32Array(p.count * 3);
-  for (let i = 0; i < p.count; i++) {
-    v.fromBufferAttribute(p, i); w.copy(v).addScaledVector(e.fromBufferAttribute(n, i), 0.001);
-    m.applyBoneTransform(i, v); m.applyBoneTransform(i, w); v.applyMatrix4(m.matrixWorld); w.applyMatrix4(m.matrixWorld).sub(v).normalize();
-    P.set(V(v), i * 3); N.set(V(w), i * 3);
-  }
-  g.setAttribute('position', new T.BufferAttribute(P, 3)); g.setAttribute('normal', new T.BufferAttribute(N, 3));
-  if (m.matrixWorld.determinant() < 0) { g.setIndex([...g.index.array]); const x = g.index.array; for (let i = 0; i < x.length; i += 3) [x[i + 1], x[i + 2]] = [x[i + 2], x[i + 1]]; }
-  return g;
-}
-
 /** Bakes all visible meshes below `root` into one mesh with a slot per material, relative to `origin`. */
 async function bake(name, root, { origin = new T.Matrix4(), skip = () => false, hint = 'mat', weld = true, only = null } = {}) {
   root.updateWorldMatrix(true, true);
@@ -90,7 +81,7 @@ async function bake(name, root, { origin = new T.Matrix4(), skip = () => false, 
   })(root);
   for (const o of jobs) {
     if (o.material.isShaderMaterial) continue;
-    const slot = await material(o.material, hint), g = o.isSkinnedMesh ? pack(skinned(o), inv) : pack(o.geometry, inv.clone().multiply(o.matrixWorld));
+    const slot = await material(o.material, hint), g = pack(o.geometry, inv.clone().multiply(o.matrixWorld));
     if (!buckets.has(slot)) buckets.set(slot, []); buckets.get(slot).push(g);
   }
   if (!buckets.size) throw new Error(`${name} is empty`);
@@ -128,9 +119,16 @@ async function chassis(niva) {
 }
 const pose = (o, parent) => { o.updateWorldMatrix(true, false); const m = parent.matrixWorld.clone().invert().multiply(o.matrixWorld), p = new T.Vector3(), q = new T.Quaternion(), s = new T.Vector3(); m.decompose(p, q, s); return { p: V(p), q: [q.x, q.y, q.z, q.w], s: V(s) }; };
 
+/** The game's shapes in smaller steps: from the seat and in shadows the coarse ones show teeth along the window edges. */
+async function fine() {
+  const cabin = await loadCabin(); cabin.dash = surfaceNets(dash, [0.17, 0.75, -0.76], [0.64, 1.25, 0.76], 0.005); cabin.trim = surfaceNets(sideTrim, [-1.39, 0.59, 0.55], [0.49, 1.21, 0.81], 0.006); cabin.mirror = surfaceNets(mirrorHousing, [0.27, 1.13, 0.7], [0.39, 1.35, 1.03], 0.003);
+  return [meshShell(0.0105, 2), cabin];
+}
 async function car() {
-  const niva = buildNiva(...await Promise.all([loadShell(), loadCabin()])), body = niva.body, C = niva.cockpit;
-  createMirrors(niva, EYE); body.traverse((o) => { if (o.isMesh && o.material.map?.isRenderTargetTexture) o.material = niva.materials.mirror; }); // Unreal reflects by itself
+  const niva = buildNiva(...await fine()), body = niva.body, C = niva.cockpit;
+  const early = new Set(C.root.children), panes = []; createMirrors(niva, EYE); body.traverse((o) => { if (o.isMesh && o.material.map?.isRenderTargetTexture) { o.material = niva.materials.mirror; panes.push(o); } }); // inside, left, right: Unreal draws what they show
+  const stalk = new Set(C.root.children.filter((o) => !early.has(o) && !panes.includes(o)));
+  body.traverse((o) => { const i = o.material?.map?.image; if (i?.width === 420 && i.height === 900) names.set(o.material, 'cab_lcd'); if (i?.width === 1024 && i.height === 300) names.set(o.material, 'cab_radio'); });
   named(niva.materials, 'car'); named(C.materials, 'cab');
   const sim = new Car(new Obstacles([])); sim.reset(0);
   const L = { left: false, right: false, beam: 1, high: false, hazard: false, lit: false, signal: 0, flashing: false }, st = { snow: 0, time: 0, inside: true, lights: L, handbrake: false };
@@ -149,7 +147,7 @@ async function car() {
   const glass = new Set([niva.materials.glass, niva.materials.doorGlass, niva.materials.glassEdge]);
   const inCabin = new Set(); C.root.traverse((o) => inCabin.add(o)); const doors = body.children.filter((o) => o.material === niva.materials.doorGlass);
   const wipers = body.children.filter((o) => o.isGroup && Math.abs(o.rotation.z - 0.831) < 1e-6);
-  const special = new Set([...moving, driver, ...wipers, ...body.children.filter((o) => o.material?.isShaderMaterial)]);
+  const special = new Set([...panes, ...stalk, niva.housings, ...moving, driver, ...wipers, ...body.children.filter((o) => o.material?.isShaderMaterial)]);
   await bake('SM_Niva_Body', body, { skip: (o) => special.has(o) || inCabin.has(o) || glass.has(o.material) || o.material === niva.materials.lens, hint: 'ext' });
   await bake('SM_Niva_Axles', niva.axles, { hint: 'ext' });
   await bake('SM_Niva_Glass', body, { skip: (o) => special.has(o) || inCabin.has(o), only: (o) => (glass.has(o.material) || o.material === niva.materials.lens) && !doors.includes(o), hint: 'ext' });
@@ -158,16 +156,17 @@ async function car() {
   for (const [n, o] of [['Wheel', rim], ['Lever', lever], ['Handbrake', brake], ['Charm', C.charm], ...needles.map((o, i) => [`Needle${i}`, o]), ...wipers.map((o, i) => [`Wiper${i}`, o.children[0]])]) {
     await bake(`SM_Niva_${n}`, o, { origin: o.matrixWorld.clone(), hint: 'cabx', skip: (q) => q !== o && special.has(q) }); out.nodes[n] = pose(o, body);
   }
+  for (const [i, o] of panes.entries()) { await bake(`SM_Niva_Mirror${i}`, o, { origin: o.matrixWorld.clone(), hint: 'cabx' }); out.nodes[`Mirror${i}`] = pose(o, body); }
+  await bake('SM_Niva_MirrorStalk', C.root, { skip: (o) => o.parent === C.root && !stalk.has(o), hint: 'cabx' }); await bake('SM_Niva_MirrorPods', niva.housings, { hint: 'cabx' });
+  { const film = body.children.find((o) => o.material?.isShaderMaterial), old = film.material; film.material = new T.MeshStandardMaterial(); names.set(film.material, 'cab_film'); const was = film.visible; film.visible = true; await bake('SM_Niva_Film', film, { hint: 'cabx' }); film.material = old; film.visible = was; }
+  { const I = items(); named(IM, 'item'); for (const [n, { group, at, turn }] of Object.entries(I)) { await bake(`SM_Item_${n}`, group, { hint: 'item' }); group.position.set(...at); group.rotation.set(turn[2], turn[1], turn[0], 'YZX'); group.updateMatrixWorld(true); out.nodes[`Item${n}`] = pose(group, group); const p = new T.Vector3(), q = new T.Quaternion(), s = new T.Vector3(); group.matrixWorld.decompose(p, q, s); out.nodes[`Item${n}`] = { p: V(p), q: [q.x, q.y, q.z, q.w], s: V(s) }; } }
+  await picture('T_Glyphs', glyphs(), false); await picture('T_Lamps', lamps(), true); await picture('T_Radio', radio(), true);
   for (const [n, o] of [['Lever', lever], ['Handbrake', brake], ['Wheel', rim]]) out.nodes[n].euler = [o.rotation.x, o.rotation.y, o.rotation.z];
-  // driver: the same mesh in nine wheel positions, joined later as morph targets
-  const frames = [], angles = [-1.5, -1.1, -0.7, -0.35, 0, 0.35, 0.7, 1.1, 1.5];
-  for (const [i, a] of angles.entries()) { for (let k = 0; k < 40; k++) { sim.steer = a / 3.1; C.update(sim, 1 / 30, { ...st }); } niva.group.updateWorldMatrix(true, true); frames.push(await bake(null, driver, { hint: 'drv', weld: false })); }
-  await rigged('SK_Niva_Driver', frames[4], [['Root', null, [0, 0, 0]]], null, frames.map((f, i) => [`Steer${i}`, f]).filter((_, i) => i !== 4));
   await chassis(niva);
   show(0);
   // wheel: right-hand side; the left one is turned around
   const spin = niva.wheels[1].spin; await bake('SM_Niva_WheelTire', spin, { origin: spin.matrixWorld.clone(), hint: 'ext' });
-  out.car = { wheels: niva.wheels.map((w) => [w.x, WHEEL_R, w.z]), radius: WHEEL_R, eye: V(EYE), headlights: niva.headlights.map(V), driverAngles: angles };
+  out.car = { wheels: niva.wheels.map((w) => [w.x, WHEEL_R, w.z]), radius: WHEEL_R, eye: V(EYE), headlights: niva.headlights.map(V) };
   // hand-drawn body details and grain
   const s = { uniforms: {}, vertexShader: '', fragmentShader: '' }; niva.materials.body.onBeforeCompile(s);
   for (const k of ['tSide', 'tTextR', 'tTextL', 'tTop', 'tRear', 'tFront']) await picture(`T_Body_${k.slice(1)}`, s.uniforms[k].value, false);
@@ -249,6 +248,6 @@ const alpha = (d) => { const o = new Uint8ClampedArray(d.length); for (let i = 0
 try {
   await Promise.all(['600 20px', '800 20px', 'italic 800 20px'].map((f) => document.fonts.load(`${f} "Barlow Condensed"`, 'SnowCar ƏİŞĞ 77')));
   const renderer = new T.WebGLRenderer(), part = new URLSearchParams(location.search).get('part');
-  if (part === 'car') await car(); else if (part === 'world') await world(renderer); else if (part === 'map') await map(); else await clouds();
+  if (part === 'car') await car(); else if (part === 'driver') await driver(save, out); else if (part === 'world') await world(renderer); else if (part === 'map') await map(); else await clouds();
   await describe(); await save(`layout_${part ?? 'all'}.json`, JSON.stringify(out)); window.done = 'ok';
 } catch (e) { console.error(e.stack); window.done = `failed: ${e.message}`; }

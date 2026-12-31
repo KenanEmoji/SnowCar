@@ -29,7 +29,7 @@ async function run(part) {
     s.onmessage = (e) => { const m = JSON.parse(e.data); if (m.id) wait.get(m.id)?.(m); else if (m.method === 'Runtime.consoleAPICalled' && m.params.type !== 'debug') console.log(`[${part}]`, m.params.args.map((a) => a.value ?? a.description).join(' ').slice(0, 900)); else if (m.method === 'Runtime.exceptionThrown') console.log(`[${part}] exception`, m.params.exceptionDetails.exception?.description); };
     const send = (method, params = {}) => new Promise((r) => { const i = ++id; wait.set(i, r); s.send(JSON.stringify({ id: i, method, params })); });
     await send('Runtime.enable'); await send('Page.enable'); await send('Page.navigate', { url: `http://127.0.0.1:${port}/unreal/export.html?part=${part}` });
-    for (let i = 0; i < 600; i++) { const v = (await send('Runtime.evaluate', { expression: 'window.done', returnByValue: true })).result?.result?.value; if (v) return v; await new Promise((r) => setTimeout(r, 250)); }
+    for (let i = 0; i < 1600; i++) { const v = (await send('Runtime.evaluate', { expression: 'window.done', returnByValue: true })).result?.result?.value; if (v) return v; await new Promise((r) => setTimeout(r, 250)); }
     return 'timeout';
   } finally { p.kill(); await new Promise((r) => setTimeout(r, 600)); try { fs.rmSync(profile, { recursive: true, force: true }); } catch { /* the browser may still hold it */ } }
 }

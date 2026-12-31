@@ -144,7 +144,9 @@ GitHub-dakı sistemin eynisi, Unreal-ın öz dünyası ilə:
 
 ![M basanda uçuş, xəritə, yaxınlaşdırma və gecə](plan/xerite.jpg)
 
-### Mərhələ 3. Salon və əllər (ən vacibi)
+### Mərhələ 3. Salon və əllər (hazırdır)
+
+![Salon: tutuş, sürət atmaq, əl-əl üstündən döndərmə, əlcək yaxından, gecə, boran](plan/salon.jpg)
 
 **Əl modeli.** Üç yol var:
 
@@ -206,7 +208,13 @@ GitHub-dakı sistemin eynisi, Unreal-ın öz dünyası ilə:
 - Günəş salona girəndə işıq qolların və panelin üstü ilə sürüşür. Gecə cihazlar əlləri yüngülcə işıqlandırır.
 - Sürücünün bədəni: aşağı baxanda kurtka və ayaqlar görünür, ayaq pedala basır.
 
-**Hazırdır:** 8 sükan bucağında yaxın şəkil çəkirəm, heç birində barmaq sükanın içinə girmir. Tikiş və dəri məsaməsi yaxından aydın görünür, əlcək FPS-i 2-dən çox azaltmır. Sürət atma videodakı ilə yan-yana müqayisə olunur. Salon baxışı 90 FPS-dən yuxarıdır.
+**Yoxlanıb:**
+- 8 sükan bucağında yaxın şəkil: heç birində barmaq sükanın içinə girmir, çarpazlaşanda qollar bir-birinin içindən keçmir.
+- Sürət atarkən X, J və K birlikdə basılanda əl əvvəl sürəti keçirir, sonra üç düyməni sıra ilə basır.
+- Salon üç güzgü ilə 93 FPS, pis anlarda 79 (yüksək keyfiyyət, 2560 × 1440).
+- Ayarlarda: əlcəyin rəngi (qəhvəyi, qara, boz) və tutuş (9 və 3, 10 və 2, bir əllə).
+
+**Bu mərhələdə edilmədi:** əlcəksiz əl. Dəri və dırnaq ayrıca model istəyir, istəsən əlavə edərəm. Radionu, qızdırıcını və qalan düymələri barmaqla basmaq 5-ci mərhələdədir.
 
 ### Mərhələ 4. Baş hərəkəti və kəmər
 
@@ -315,13 +323,14 @@ Ayrıca oyunda (`OYNA.bat`), sənin ekranının ölçüsündə (2560 × 1440):
 |---|---|---|
 | Yüksək, xarici kamera | 113 FPS, pis anlarda 87 | ən azı 100, pis anlarda 80 |
 | Yüksək, boran | 101–104 | ən azı 95 |
-| Yüksək, salon və üç güzgü | ölçülməyib, güzgülər hələ yoxdur | ən azı 90 |
+| Yüksək, salon və üç güzgü | 93, pis anlarda 79 | ən azı 90 |
 | Aşağı | 174–179, kölgə ilə birlikdə | ən azı 170 |
 | Ultra | 53 | ən azı 60 |
 | Gecəyə keçid (redaktorda) | ən uzun kadr 68 ms | 25 ms-dən qısa |
 
 Bahalı hissələr və tədbir:
-- **Güzgülər:** hər kadrda üçü yox, növbə ilə biri çəkilir, xarici kamerada tam sönür.
+- **Güzgülər:** hər iki kadrdan birində bir güzgü çəkilir, yalnız sürücünün gördükləri, xarici kamerada tam sönür. Bir güzgü 3,6 ms aparır.
+- **Kölgə:** salonda kölgənin kənarı dişli görünürdü. Kölgə xəritəsini böyütmək 20 FPS aparırdı, süzgəcli kölgə isə dişləri pulsuz götürdü.
 - **Qar izləri:** yalnız maşının ətrafı tam detalda.
 - **Salon:** yalnız içəridə olanda tam detal.
 

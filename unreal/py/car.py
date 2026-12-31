@@ -56,12 +56,15 @@ static('Lever', 'Lever', loc=at('Lever'), rot=(0, deg(0.13), 0)); static('Handbr
 static('Charm', 'Charm', loc=(14.5, 0, 144) if C['nodes']['Charm']['p'] == [0, 0, 0] else at('Charm'))
 for i in (0, 1): static(f'Needle{i}', f'Needle{i}', loc=at(f'Needle{i}')); static(f'Wiper{i}', f'Wiper{i}', loc=at(f'Wiper{i}'), rot=(deg(-0.1), deg(0.831), 0))
 for k, w in zip(('FL', 'FR', 'RL', 'RR'), C['car']['wheels']): static(f'Wheel{k}', 'WheelTire', loc=pos(w).to_tuple(), rot=(0, 0, 180 if w[2] < 0 else 0))
-d = add('Driver', unreal.SkeletalMeshComponent, skeletal_mesh_asset=EAL.load_asset(f'{ROOT}/Meshes/SK_Niva_Driver')); d.set_collision_enabled(unreal.CollisionEnabled.NO_COLLISION); d.set_editor_property('cast_shadow', False)
 eye = pos(C['car']['eye']).to_tuple()
-add('CabinCamera', unreal.CameraComponent, relative_location=unreal.Vector(*eye), relative_rotation=unreal.Rotator(0, -6, 0), field_of_view=78.0, auto_activate=False)
+add('CabinCamera', unreal.CameraComponent, relative_location=unreal.Vector(*eye), relative_rotation=unreal.Rotator(0, -13.5, 0), field_of_view=92.0, auto_activate=False)
 mc = add('MapCamera', unreal.CameraComponent, field_of_view=78.0, auto_activate=False); s = mc.get_editor_property('post_process_settings') # flies up to the map, moved by BP_Atlas. The eye gets used to the light faster than in the car
 for k, v in dict(auto_exposure_speed_up=8.0, auto_exposure_speed_down=7.0).items(): s.set_editor_property('override_' + k, True); s.set_editor_property(k, v)
 mc.set_editor_property('post_process_settings', s)
+# in the seat the eye sees into the shade while the snow outside is bright
+cc = P['CabinCamera'][1]; s = cc.get_editor_property('post_process_settings')
+for k, v in dict(local_exposure_shadow_contrast_scale=0.62, local_exposure_highlight_contrast_scale=0.80, auto_exposure_bias=1.05).items(): s.set_editor_property('override_' + k, True); s.set_editor_property(k, v)
+cc.set_editor_property('post_process_settings', s)
 for s, p in zip('LR', C['car']['headlights']):
     x, y, z = pos(p).to_tuple(); add(f'Head{s}', unreal.SpotLightComponent, relative_location=unreal.Vector(x + 6, y, z), relative_rotation=unreal.Rotator(0, -3.5, 0), intensity=0.0, attenuation_radius=9000.0, outer_cone_angle=34.0, inner_cone_angle=12.0, light_color=unreal.Color(r=255, g=226, b=184, a=255), cast_shadows=s == 'L', volumetric_scattering_intensity=1.5)
     if f'Tail{s}' in P: ss.delete_subobject(P['Mesh'][0], P[f'Tail{s}'][0], niva); P.pop(f'Tail{s}')

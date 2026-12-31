@@ -121,7 +121,7 @@ export function project(axis, x, y, z, from, dir) {
 }
 
 /** Surface nets. Returns flat arrays ready for a BufferGeometry. */
-export function meshShell(h = 0.0125) {
+export function meshShell(h = 0.0125, splits = 0) {
   const min = [-1.82, 0.4, -0.86], n = [Math.ceil(3.48 / h), Math.ceil(1.32 / h), Math.ceil(1.72 / h)];
   const [nx, ny, nz] = n, sx = nx + 1, sy = ny + 1, sz = nz + 1;
   const grid = new Float32Array(sx * sy * sz);
@@ -141,7 +141,7 @@ export function meshShell(h = 0.0125) {
   }
   const vert = new Int32Array(nx * ny * nz).fill(-1);
   const vid = (i, j, k) => (i * ny + j) * nz + k;
-  const pos = [], index = [];
+  const pos = []; let index = [];
   const cv = new Float32Array(8);
   for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) for (let k = 0; k < nz; k++) {
     let mask = 0;
@@ -186,5 +186,26 @@ export function meshShell(h = 0.0125) {
     normal.set(g, v * 3);
     inside[v] = smoothstep(-0.012, -0.024, outerAt(x, y, z));
   }
-  return { position: new Float32Array(pos), normal, inside, index: new Uint32Array(index) };
+  if (!splits) return { position: new Float32Array(pos), normal, inside, index: new Uint32Array(index) };
+  // Halve every triangle side that bends round an edge and put the new point on the exact surface: low sun turns a step of one millimetre into a long tooth of shadow.
+  const N = Array.from(normal), I = Array.from(inside);
+  for (let s = 0; s < splits; s++) {
+    const made = new Map(), next = [];
+    const middle = (a, b) => {
+      if (N[a * 3] * N[b * 3] + N[a * 3 + 1] * N[b * 3 + 1] + N[a * 3 + 2] * N[b * 3 + 2] > 0.985) return -1;
+      const key = Math.min(a, b) * 67108864 + Math.max(a, b), old = made.get(key); if (old !== undefined) return old;
+      const p = [0, 1, 2].map((q) => (pos[a * 3 + q] + pos[b * 3 + q]) / 2); let g = [0, 0, 0];
+      for (let r = 0; r < 3; r++) { g = grad(...p); const d = clamp(shellAt(...p), -h, h); for (let q = 0; q < 3; q++) p[q] -= g[q] * d; }
+      g = grad(...p); const v = pos.length / 3; pos.push(...p); N.push(...g); I.push(smoothstep(-0.012, -0.024, outerAt(...p))); made.set(key, v); return v;
+    };
+    for (let t = 0; t < index.length; t += 3) {
+      const c = [index[t], index[t + 1], index[t + 2]], m = [middle(c[0], c[1]), middle(c[1], c[2]), middle(c[2], c[0])], n = m.filter((v) => v >= 0).length;
+      if (n === 0) next.push(...c);
+      else if (n === 3) next.push(c[0], m[0], m[2], m[0], c[1], m[1], m[2], m[1], c[2], m[0], m[1], m[2]);
+      else if (n === 1) { const k = m.findIndex((v) => v >= 0), a = c[k], b = c[(k + 1) % 3], e2 = c[(k + 2) % 3]; next.push(a, m[k], e2, m[k], b, e2); }
+      else { const k = m.findIndex((v) => v < 0), a = c[k], b = c[(k + 1) % 3], e2 = c[(k + 2) % 3], x = m[(k + 1) % 3], y = m[(k + 2) % 3]; next.push(x, e2, y, a, b, x, a, x, y); }
+    }
+    index = next;
+  }
+  return { position: new Float32Array(pos), normal: new Float32Array(N), inside: new Float32Array(I), index: new Uint32Array(index) };
 }

@@ -2,13 +2,13 @@
 from bp import *
 b = Bp('BP_Niva')
 b.var('Boolean', 'Inside', 'HandOn', 'Braking', 'Flash', 'Hazard', 'WantLeft', 'WantRight', 'MarksReady')
-b.var('Boolean', 'SideLamps', 'ManualGears', 'HeadShadow', 'MapOn', 'Rest')
+b.var('Boolean', 'SideLamps', 'ManualGears', 'HeadShadow', 'MapOn', 'Rest', 'Warmed')
 b.var('Float', 'WarmTail', 'WarmStop', 'WarmLeft', 'WarmRight', 'WarmBack', 'Armed', 'ManualTime')
 b.var('Float', 'SteerNow', 'WinLeft', 'WinRight', 'Pull', 'LeverRoll', 'LeverPitch', 'WipePhase', 'BlinkTime', 'Storm')
 b.var('Integer', 'Beam', 'Signal', 'CamIndex', 'TileX', 'TileY')
 b.var('Array of Vector Structure', 'LastMark')
 b.var('MaterialInstanceDynamic Object Reference', 'GlowHead', 'GlowTailL', 'GlowTailR', 'GlowAmberL', 'GlowAmberR', *[f'Halo{n}{s}Mid' for n in ('Rear', 'Stop', 'Front', 'Head') for s in 'LR'], 'BrushPress', 'BrushBerm', 'BrushClear')
-b.fn('MoveGears', 'PlaceWheel', 'MoveParts', 'MoveDriver', 'MoveLamps', 'PressSnow', 'MarkWheel', 'ApplyCamera', 'MakeGlow')
+b.fn('MoveGears', 'PlaceWheel', 'MoveParts', 'MoveLamps', 'PressSnow', 'MarkWheel', 'ApplyCamera', 'MakeGlow')
 M = f'{ROOT}/Materials'; MPC = f'"{M}/MPC_SnowCar.MPC_SnowCar"'; RT = f'"{M}/RT_Tracks.RT_Tracks"'
 mv = '(`self.Chaos Wheeled Vehicle Movement Component`)'
 rot = lambda r, p, y: f'(`KismetMathLibrary.MakeRotator` {r} {p} {y})'
@@ -29,16 +29,8 @@ b.write(f'''
   (`self.PlaceWheel` 1 (`self.WheelFR`) 1.0 110.0)
   (`self.PlaceWheel` 2 (`self.WheelRL`) -1.0 -110.0)
   (`self.PlaceWheel` 3 (`self.WheelRR`) 1.0 -110.0)
-  (bind _front (`KismetArrayLibrary.Array_Get` (`ChaosWheeledVehicleMovementComponent.Wheels` {mv}) 0))
-  (if (`KismetSystemLibrary.IsValid` _front)
-    (set `self.SteerNow` (`KismetMathLibrary.FInterpTo` (`self.SteerNow`) {clampf('(* (`ChaosVehicleWheel.GetSteerAngle` _front) 0.0541)', '-1.5', '1.5')} Dt 12.0)))
-  (`SceneComponent.K2_SetRelativeRotation` (`self.SteeringWheel`) {rot('(* (`self.SteerNow`) 57.2958)', '0.0', '0.0')} false false)
   (`SceneComponent.K2_SetRelativeRotation` (`self.Needle0`) {rot('(+ -130.6 (* 0.03266 ' + clampf(f'(`ChaosWheeledVehicleMovementComponent.GetEngineRotationSpeed` {mv})', '0.0', '8000.0') + '))', '0.0', '0.0')} false false)
   (`SceneComponent.K2_SetRelativeRotation` (`self.Needle1`) {rot('(+ -130.6 (* 1.4517 ' + clampf(f'(* 0.036 (`KismetMathLibrary.Abs` (`ChaosVehicleMovementComponent.GetForwardSpeed` {mv})))', '0.0', '180.0') + '))', '0.0', '0.0')} false false)
-  (bind _gear (+ 1 (`KismetMathLibrary.Clamp` (`ChaosVehicleMovementComponent.GetCurrentGear` {mv}) -1 5)))
-  (set `self.LeverRoll` (`KismetMathLibrary.FInterpTo` (`self.LeverRoll`) (select `int` _gear :`0` 11.5 :`1` 0.0 :`2` -11.5 :`3` -11.5 :`4` 0.0 :`5` 0.0 :`6` 11.5) Dt 11.0))
-  (set `self.LeverPitch` (`KismetMathLibrary.FInterpTo` (`self.LeverPitch`) (select `int` _gear :`0` 17.2 :`1` 7.4 :`2` -2.3 :`3` 17.2 :`4` -2.3 :`5` 17.2 :`6` -2.3) Dt 11.0))
-  (`SceneComponent.K2_SetRelativeRotation` (`self.Lever`) {rot('(`self.LeverRoll`)', '(`self.LeverPitch`)', '0.0')} false false)
   (set `self.Pull` (`KismetMathLibrary.FInterpTo` (`self.Pull`) (`KismetMathLibrary.SelectFloat` 1.0 0.0 (`self.HandOn`)) Dt 14.0))
   (`SceneComponent.K2_SetRelativeRotation` (`self.HandbrakeLever`) {rot('0.0', '(+ 5.7 (* 24.0 (`self.Pull`)))', '0.0')} false false)
   (set `self.WinLeft` (`KismetMathLibrary.FInterpTo_Constant` (`self.WinLeft`) (`KismetMathLibrary.SelectFloat` 1.0 0.0 (`self.WantLeft`)) Dt 0.55))
@@ -52,14 +44,9 @@ b.write(f'''
   (bind _wipe (- -5.7 (* 49.3 (- 1.0 (`KismetMathLibrary.Cos` (* 6.28318 (`self.WipePhase`)))))))
   (`SceneComponent.K2_SetRelativeRotation` (`self.Wiper0`) {rot('_wipe', '47.6', '0.0')} false false)
   (`SceneComponent.K2_SetRelativeRotation` (`self.Wiper1`) {rot('_wipe', '47.6', '0.0')} false false)
-  ; the arms stay while the camera flies out through the windscreen
-  (`SceneComponent.SetVisibility` (`self.Driver`) (or (`self.Inside`) (and (`self.MapOn`) (== (`self.CamIndex`) 2))) false)
-  (if (`self.Inside`) (`self.MoveDriver`)))
+  ; hands, wheel, lever, mirrors and loose things: driver.py
+  (`self.MoveDriver` Dt))
 ''')
-# the arms: neighbouring steering poses are blended
-A, N = [-1.5, -1.1, -0.7, -0.35, 0.35, 0.7, 1.1, 1.5], [0, 1, 2, 3, 5, 6, 7, 8]; L, G = [9, .4, .4, .35, .35, .35, .4, .4], [.4, .4, .35, .35, .35, .4, .4, 9]
-rows = ''.join(f'\n  (`SkeletalMeshComponent.SetMorphTarget` (`self.Driver`) "Steer{n}" (`KismetMathLibrary.FClamp` (- 1.0 (`KismetMathLibrary.FMax` (/ (- {a} _s) {l}) (/ (- _s {a}) {g}))) 0.0 1.0) false)' for a, n, l, g in zip(A, N, L, G))
-b.write(f'(fn `MoveDriver`\n  (bind _s (`self.SteerNow`)){rows})')
 glow = lambda n, slot: f'(set `self.{n}` (`PrimitiveComponent.CreateDynamicMaterialInstance` (`self.Body`) (`MeshComponent.GetMaterialIndex` (`self.Body`) "{slot}") null "None"))'
 HALO = dict(Rear=((1, 0.27, 0.02), 34, -1), Stop=((1, 0.03, 0.012), 42, -1), Front=((1, 0.27, 0.02), 32, 1), Head=((1, 0.80, 0.52), 62, 1))
 HALOS = ''.join(f'  (set `self.Halo{n}{s}Mid` (`PrimitiveComponent.CreateDynamicMaterialInstance` (`self.Halo{n}{s}`) 0 null "None")) (`MaterialInstanceDynamic.SetVectorParameterValue` (`self.Halo{n}{s}Mid`) "Color" (struct :`R` {c[0]} :`G` {c[1]} :`B` {c[2]} :`A` 1)) (`MaterialInstanceDynamic.SetScalarParameterValue` (`self.Halo{n}{s}Mid`) "Size" {float(size)}) (`MaterialInstanceDynamic.SetScalarParameterValue` (`self.Halo{n}{s}Mid`) "Side" {float(side)})\n' for n, (c, size, side) in HALO.items() for s in 'LR')
@@ -194,23 +181,24 @@ flip = lambda n: f'(set `self.{n}` (not (`self.{n}`)))'
 b.write(f'''
 (event `self.ReceiveBeginPlay`
   (`parent.ReceiveBeginPlay`)
-  (`self.MakeGlow`) (`self.MakePuffs`)
+  (`self.MakeGlow`) (`self.MakePuffs`) (`self.StartDriver`)
   (set `self.LastMark` (`|MakeArray` (0.0 0.0 -999.0) (0.0 0.0 -999.0) (0.0 0.0 -999.0) (0.0 0.0 -999.0)))
   (set `self.MarksReady` true)
-  (`self.ApplyCamera`))
+  ; the picture starts black. Behind it the cabin is shown once, so that its first sight later does not stop the game
+  (set `self.CamIndex` 2) (`self.ApplyCamera`))
 (event `self.ReceiveTick`
   (params (DeltaSeconds))
   (`parent.ReceiveTick` DeltaSeconds)
+  (if (and (not (`self.Warmed`)) (> (`GameplayStatics.GetTimeSeconds`) 0.45)) (set `self.Warmed` true) (set `self.CamIndex` 0) (`self.ApplyCamera`))
   (if (`self.MarksReady`) (`self.FeelGround`) (`self.Handling` DeltaSeconds) (`self.MoveParts` DeltaSeconds) (`self.MoveLamps` DeltaSeconds) (`self.MoveGears` DeltaSeconds) (`self.MoveSound` DeltaSeconds) (if (or (> (`KismetMathLibrary.VSize` (`self.GetVelocity`)) 5.0) (< (`GameplayStatics.GetTimeSeconds`) 2.0)) (`self.PressSnow`)) (`self.Spray` DeltaSeconds)))
 (event `BenchLamps`
   ; for measuring the first use of the lamps: only the console command 'ke * BenchLamps' of test builds reaches it
   (`KismetSystemLibrary.Delay` 6.0) (set `self.Hazard` true) (`KismetSystemLibrary.Delay` 3.0) (set `self.HandOn` true) (`KismetSystemLibrary.Delay` 2.0) (set `self.Beam` 2))
 ''' + key('C', '(set `self.CamIndex` (mod (+ 1 (`self.CamIndex`)) 3)) (`self.ApplyCamera`)') + key('V', '(set `self.CamIndex` (select `bool` (`self.Inside`) :`false` 2 :`true` 0)) (`self.ApplyCamera`)')
- + key('L', '(set `self.Beam` (select `int` (`self.Beam`) :`0` 1 :`1` 2 :`2` 0))' + click('S_Switch')) + key('Q', '(set `self.Flash` true)', '(set `self.Flash` false)') + key('X', flip('Hazard') + click('S_Hazard')) + key('N', flip('Muted'))
- + key('Z', '(set `self.BlinkTime` 0.0) (set `self.Armed` 0.0) (set `self.Signal` (select `int` (+ 1 (`self.Signal`)) :`0` 1 :`1` -1 :`2` 0))' + click('S_Switch')) + key('J', flip('WantLeft') + click('S_WindowKey')) + key('K', flip('WantRight') + click('S_WindowKey'))
+ + key('L', '(set `self.Beam` (select `int` (`self.Beam`) :`0` 1 :`1` 2 :`2` 0))' + click('S_Switch')) + key('Q', '(set `self.Flash` true)', '(set `self.Flash` false)') + key('X', '(`self.AskPress` 2)') + key('N', flip('Muted'))
+ + key('Z', '(set `self.BlinkTime` 0.0) (set `self.Armed` 0.0) (set `self.Signal` (select `int` (+ 1 (`self.Signal`)) :`0` 1 :`1` -1 :`2` 0))' + click('S_Switch')) + key('J', '(`self.AskPress` 0)') + key('K', '(`self.AskPress` 1)')
  + key('SpaceBar', '(set `self.HandOn` true)', '(set `self.HandOn` false)')
  + key('G', flip('ManualGears') + '(set `self.ManualTime` 99.0)')
- + key('LeftShift', f'(if (>= (`ChaosVehicleMovementComponent.GetTargetGear` {mv}) 5) {click("S_NoShift")}) (set `self.ManualTime` 0.0) (`ChaosVehicleMovementComponent.SetUseAutomaticGears` {mv} false) (`ChaosVehicleMovementComponent.SetTargetGear` {mv} (`KismetMathLibrary.Clamp` (+ 1 (`ChaosVehicleMovementComponent.GetTargetGear` {mv})) 0 5) false)')
- + key('F', f'(set `self.ManualTime` 0.0) (`ChaosVehicleMovementComponent.SetUseAutomaticGears` {mv} false) (`ChaosVehicleMovementComponent.SetTargetGear` {mv} (`KismetMathLibrary.Clamp` (- (`ChaosVehicleMovementComponent.GetTargetGear` {mv}) 1) -1 5) false)'))
+ + key('LeftShift', f'(set `self.ManualTime` 0.0) (`ChaosVehicleMovementComponent.SetUseAutomaticGears` {mv} false) (`self.AskGear` 1)') + key('F', f'(set `self.ManualTime` 0.0) (`ChaosVehicleMovementComponent.SetUseAutomaticGears` {mv} false) (`self.AskGear` -1)'))
 b.finish(Beam=1)
 rt = EAL.load_asset(f'{M}/RT_Tracks'); rt.set_editor_property('render_target_format', unreal.TextureRenderTargetFormat.RTF_RGBA16F); EAL.save_loaded_asset(rt, False); print('rt', rt.size_x)

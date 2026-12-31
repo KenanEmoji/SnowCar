@@ -40,3 +40,6 @@ docs/plan/img/*
 !docs/plan/img/menu_6.jpg
 !docs/plan/img/menu_7.jpg
 !docs/plan/img/ue_glove.jpg
+
+# Written by unreal/fresh.sh for each step
+unreal/py/_step.py
