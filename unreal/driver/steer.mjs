@@ -1,0 +1,81 @@
+// usage: node unreal/driver/steer.mjs [frames per second = 90]. The hands at the wheel without the game: the same rules and numbers as TurnL/R, HoldL/R and SleeveL/R in py/driver.py. RULES='{"home":0.92}' tries others.
+// Turns the wheel to every angle and back, throws it from side to side and shifts gears meanwhile, and measures the gap between the two arms. Below zero they go through each other.
+import * as T from 'three';
+import { onRim, SHOULDER, solveArm, V, wristOf, style, L2 } from './grip.js';
+import { DRIVER_Z } from '../../src/cabin-shapes.js';
+import { BRAKE_REST, LEVER_REST } from './poses.js';
+import fs from 'node:fs';
+const FPS = +(process.argv[2] ?? 90), DT = 1 / FPS, D = JSON.parse(fs.readFileSync(process.env.LAYOUT ?? 'D:/SnowCarUE/Import/layout_driver.json', 'utf8')).driver;
+const clamp = (x, a, b) => Math.min(b, Math.max(a, x)), to = (a, b, k) => a + (b - a) * clamp(DT * k, 0, 1), ease = (t) => (t < 0.5 ? 2 * t * t : 1 - 2 * (1 - t) ** 2);
+const put = (r, m) => { const q = new T.Matrix4().compose(V(r[0], r[1], r[2]), new T.Quaternion(r[3], r[4], r[5], r[6]), V(1, 1, 1)); if (m) q.premultiply(m); const p = V(), u = new T.Quaternion(); q.decompose(p, u, V()); return { pos: p, quat: u }; };
+const JOBS = [null, put(D.lever.hand, LEVER_REST), put(D.brake.hand, BRAKE_REST), put(D.press.hazard), put(D.press.left)];
+const table = []; for (let i = 0; i <= 44; i++) table.push(onRim(-1.4 + i * 0.1, DRIVER_Z));
+const rim = (a) => { const x = clamp((a + 1.4) / 0.1, 0, 43.999), i = Math.floor(x), p = table[i], q = table[i + 1]; return { pos: p.pos.clone().lerp(q.pos, x - i), quat: p.quat.clone().slerp(q.quat, x - i) }; };
+const THICK = [[0, 0.036], [0.034, 0.048], [0.06, 0.050], [0.13, 0.0525], [0.22, 0.058], [L2, 0.062]], thick = (d) => { for (let i = 1; i < THICK.length; i++) if (d <= THICK[i][0]) { const [a, b] = [THICK[i - 1], THICK[i]]; return a[1] + (b[1] - a[1]) * (d - a[0]) / (b[0] - a[0]); } return 0.062; };
+const text = fs.readFileSync(new URL('../py/driver.py', import.meta.url), 'utf8').match(/RULES = dict\((.*?)\)/)[1]; // the game's own numbers
+export const RULES = { ...Object.fromEntries(text.split(',').map((p) => p.split('=')).map(([k, v]) => [k.trim(), +v])), ...JSON.parse(process.env.RULES ?? '{}') };
+/** One hand. `a` is its place on the rim from twelve o'clock towards its own side, so both hands obey the same rules. */
+class Hand {
+  constructor(side) { Object.assign(this, { side, a: RULES.home, go: 1, time: 0.3, job: 0, loose: 0 }); this.now = rim(this.a); this.from = this.now; }
+  send(job, a, time) { this.from = { pos: this.now.pos.clone(), quat: this.now.quat.clone() }; this.job = job; this.go = 0; this.time = time; if (job === 0) this.a = a; }
+  turn(dw, o, w) {
+    if (this.job !== 0 || this.go < 1) return;
+    const da = this.side * dw, alone = o.job !== 0 || o.go < 1, R = RULES;
+    // the other hand is back on the wheel: the top is no longer free
+    if (!alone && this.a < R.top - 0.06) { this.send(0, R.home, 0.30); return; }
+    // never both hands high up: the higher one goes down
+    if (!alone && this.a < R.side && o.a < R.side && this.a <= o.a) { this.send(0, da < 0 && Math.abs(w.target - w.now) > 0.45 ? R.drop : R.home, 0.27); return; }
+    if (Math.abs(w.target) < 0.25 && Math.abs(w.now) > 0.12) { this.loose = to(this.loose, 1, 14); this.a = to(this.a, R.home, 5); return; }
+    this.loose = to(this.loose, 0, 10); const far = R.low, near = o.job !== 0 ? R.alone : o.go < 1 && o.a < R.side ? R.wait : R.top, next = this.a + da;
+    if ((da > 0 && next > far) || (da < 0 && next < near)) {
+      if (!alone && (da < 0 || o.a > R.free) && Math.abs(w.target - w.now) > 0.45) this.send(0, da > 0 ? R.reach : R.drop, 0.27);
+      else { this.a = to(this.a, clamp(this.a, near, far), 12); this.loose = to(this.loose, 1, 20); }
+    } else { this.a = next; if (w.steady > (this.side > 0 ? 0.45 : 0.75) && Math.abs(this.a - R.home) > 0.3 && !alone) this.send(0, R.home, 0.42); }
+  }
+  hold() {
+    this.go = Math.min(1, this.go + DT / Math.max(0.05, this.time)); let aim = this.job ? JOBS[this.job] : rim(this.a); aim = { pos: aim.pos.clone(), quat: aim.quat.clone() };
+    if (this.go < 1) { const t = ease(this.go), lift = Math.sin(Math.PI * t); aim.pos.lerpVectors(this.from.pos, aim.pos, t); aim.quat.slerpQuaternions(this.from.quat, aim.quat, t); aim.pos.addScaledVector(this.job ? V(-0.03, 0.05, 0) : V(-0.11, 0.06, 0), lift); }
+    this.now = aim; this.points = arm(aim, this.side);
+  }
+}
+/** Points along the hand and the arm with their thickness. */
+function arm(aim, side) {
+    const wrist = wristOf(aim.pos, aim.quat), shoulder = SHOULDER(DRIVER_Z, 1), elbow = solveArm(shoulder, wrist, 1, style.elbow), P = [];
+    const flip = (v) => (side > 0 ? v : V(v.x, v.y, 2 * DRIVER_Z - v.z)); // the left arm is the mirror image in the plane of the wheel's middle
+    for (let i = 0; i <= 4; i++) P.push([flip(V(0, -0.05 + 0.12 * i / 4, 0.012).applyQuaternion(aim.quat).add(aim.pos)), 0.040, 'hand']);
+    for (let i = 1; i <= 12; i++) P.push([flip(wrist.clone().lerp(elbow, i / 12)), thick(L2 * i / 12), 'forearm']); for (let i = 1; i <= 8; i++) P.push([flip(elbow.clone().lerp(shoulder, i / 8)), 0.064 + 0.014 * i / 8, 'upper arm']); return P;
+}
+const gap = (L, R) => { let best = [9]; for (const p of L.points) for (const q of R.points) { const d = p[0].distanceTo(q[0]) - p[1] - q[1]; if (d < best[0]) best = [d, p[2], q[2]]; } return best; };
+/** path(t) is where the front wheels want the steering wheel; jobs is a list of [time, job, how long] for the right hand. */
+export function run(path, seconds, jobs = []) {
+  const L = new Hand(-1), R = new Hand(1), w = { target: 0, soft: 0, now: 0, steady: 0 }; let worst = [9], covered = 0, both = 0, n = 0, jump = 0; const queue = jobs.map((j) => [...j]); let back = 0;
+  for (let t = 0; t < seconds; t += DT, n++) {
+    if (queue.length && t >= queue[0][0] && R.go >= 1) { const [, job, wait] = queue.shift(); R.send(job, 0, 0.3); back = t + 0.3 + wait; }
+    if (R.job && t > back && R.go >= 1) R.send(0, RULES.home, 0.36);
+    w.target += clamp(path(t) - w.target, -14 * DT, 14 * DT); w.soft = to(w.soft, w.target, 11); const was = w.now; w.now += clamp(w.soft - w.now, -8 * DT, 8 * DT); const dw = w.now - was; w.steady = Math.abs(dw) < 0.35 * DT ? w.steady + DT : 0;
+    const pl = L.now.pos.clone(), pr = R.now.pos.clone(); L.turn(dw, R, w); R.turn(dw, L, w); L.hold(); R.hold();
+    jump = Math.max(jump, pl.distanceTo(L.now.pos) / DT, pr.distanceTo(R.now.pos) / DT); const g = gap(L, R); if (g[0] < worst[0]) worst = [...g, t, w.now, -L.a, R.a, L.job, R.job, L.go, R.go]; if (Math.min(L.a, R.a) < 0.35) covered++; const h = (o) => o.job === 0 && o.now.pos.distanceTo(rim(0).pos) < 0.155; if (h(L) && h(R)) both++;
+  }
+  return { worst, covered: covered / n, both: both / n, jump };
+}
+// node steer.mjs log=file: the same measurement on the hands of the real game, from 'getall BP_Niva_C NowL' and NowR in a log of acts.sh
+const log = process.argv.find((a) => a.startsWith('log='))?.slice(4);
+if (log) {
+  const F = new Map(); for (const m of fs.readFileSync(log, 'utf8').matchAll(/\[ *(\d+)\][^\n]*\.(NowL|NowR|SteerNow|JobR|WheelTurn) = ([^\r\n]*)/g)) { if (!F.has(+m[1])) F.set(+m[1], {}); F.get(+m[1])[m[2]] = m[3]; }
+  const read = (x, shift = 0) => { const n = (k) => { const m = x.match(new RegExp(`${k}=\\(([^)]*)\\)`)); return m[1].match(/-?[\d.]+(?:e-?\d+)?/gi).map(Number); }, q = n('Rotation'), p = n('Translation'); return { pos: V(p[0] / 100, p[2] / 100, p[1] / 100 + shift), quat: new T.Quaternion(-q[0], -q[2], -q[1], q[3]) }; };
+  { const r = [...F.values()].find((o) => o.NowL && o.NowR), off = Math.max(read(r.NowL, 2 * DRIVER_Z).pos.distanceTo(rim(RULES.home).pos), read(r.NowR).pos.distanceTo(rim(RULES.home).pos)); console.log(`at rest the hands are ${(off * 1000).toFixed(1)} mm from where they should be`); } // the left hand lives in a mirrored car: shifted to the driver's wheel
+  let worst = [9], most = 0; for (const [k, r] of F) { if (!r.NowL || !r.NowR) continue; most = Math.max(most, Math.abs(+r.SteerNow)); const g = gap({ points: arm(read(r.NowL, 2 * DRIVER_Z), -1) }, { points: arm(read(r.NowR), 1) }); if (g[0] < worst[0]) worst = [...g, k, r.SteerNow]; if (process.argv.includes('all')) console.log(k, r.SteerNow, r.JobR, (g[0] * 100).toFixed(1)); }
+  console.log(`${F.size} frames, wheel up to ${most.toFixed(2)}: least gap ${(worst[0] * 100).toFixed(1)} cm, ${worst[1]}/${worst[2]} at frame ${worst[3]}, wheel ${worst[4]}`); process.exit(worst[0] > 0 ? 0 : 1);
+}
+let seed = 7; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+const show = (name, r) => { const [g, p, q, t, w, a, b, ja, jb] = r.worst; console.log(`${name.padEnd(34)} gap ${(g * 100).toFixed(1).padStart(5)} cm  ${p}/${q} at ${t.toFixed(2)} s, wheel ${w.toFixed(2)}, hands ${a.toFixed(2)} ${b.toFixed(2)}${ja || jb ? ` job ${jb}` : ''}  over the gauges ${(r.covered * 100).toFixed(0)} %, both hands on top ${(r.both * 100).toFixed(0)} %  fastest hand ${r.jump.toFixed(1)} m/s`); return g; };
+let low = 9; const keep = (g) => { low = Math.min(low, g); };
+const angles = [], swings = [], drives = [], shifts = []; for (let x = -3.4; x <= 3.41; x += 0.2) if (Math.abs(x) > 0.05) angles.push(x);
+const worstOf = (name, list) => { const r = list.reduce((p, q) => (q.worst[0] < p.worst[0] ? q : p)); r.jump = Math.max(...list.map((q) => q.jump)); r.covered = Math.max(...list.map((q) => q.covered)); r.both = Math.max(...list.map((q) => q.both)); keep(show(`${name} (${list.length})`, r)); };
+worstOf('turn, wait, back', angles.map((x) => run((t) => (t < 0.3 || t > 2.6 ? 0 : x), 4)));
+worstOf('turn slowly', angles.map((x) => run((t) => x * clamp(t / 3, 0, 1), 4)));
+worstOf('from one side to the other', angles.map((x) => run((t) => (t < 0.3 ? 0 : t < 1.6 ? x : -x), 4)));
+worstOf('left-right without a pause', [0.3, 0.45, 0.6, 0.8, 1.1, 1.5, 2.2].flatMap((p) => [1.2, 2.3, 3.4].map((x) => run((t) => (Math.floor(t / p) % 2 ? -x : x), 8))));
+worstOf('driving at random', Array.from({ length: 12 }, () => { const s = Array.from({ length: 40 }, () => (rnd() * 2 - 1) * 3.4), l = 0.25 + rnd() * 0.9; return run((t) => s[Math.floor(t / l) % 40], 12); }));
+worstOf('shifting and pressing in a turn', [1, 2, 3, 4].flatMap((job) => [-3.4, -2, -1, 1, 2, 3.4].flatMap((x) => [0.2, 0.45, 0.8].map((d) => run((t) => (t < 0.3 ? 0 : t < 2.6 ? x : -x), 5, [[0.3 + d, job, 0.5], [2.7 + d, job, 0.5]])))));
+console.log(low > 0 ? `the arms never touch: at least ${(low * 100).toFixed(1)} cm of air` : `THE ARMS TOUCH: ${(low * 100).toFixed(1)} cm`); process.exitCode = low > 0 ? 0 : 1;

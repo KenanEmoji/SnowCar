@@ -65,11 +65,13 @@ if 'logic' in STEPS:
     b.var('Float', 'SteerNow', 'SteerSoft', 'WheelTurn', 'Steady', 'Linger', 'LastShift', 'SinceShift', 'Home', 'LeverP', 'LeverRoll', 'LeverPitch', 'LeverWait', 'PressTime', 'LegSide', 'LegPush', 'GloveSnow', 'GloveWet', 'Km', 'Volume', 'Level', 'SwingX', 'SwingY', 'SwingVX', 'SwingVY', 'SlideX', 'SlideY', 'SlideVX', 'SlideVY', 'LookYaw', 'LookPitch', 'LookIdle', 'Glance', 'WipePhase', 'StormWas', 'WinLeft', 'FrostNow', 'CarSnow')
     b.var('Vector Structure', 'SpeedWas', 'Accel'); b.var('Array of Transform Structure', 'RimHand', 'RimFingers', 'Poses', 'Targets', 'SnapL', 'SnapR', 'BonesL', 'BonesR'); b.var('Array of Name', 'BoneNames'); b.var('Transform Structure', 'Aim', 'Finger')
     b.var('MaterialInstanceDynamic Object Reference', 'GloveL', 'GloveR')
-    for s in 'LR': b.var('Float', f'Th{s}', f'Go{s}', f'Time{s}', f'Loose{s}', f'Flex{s}'); b.var('Float', f'Cross{s}'); b.var('Boolean', f'Over{s}'); b.var('Integer', f'Job{s}'); b.var('Transform Structure', f'From{s}', f'Now{s}')
+    for s in 'LR': b.var('Float', f'Th{s}', f'Go{s}', f'Time{s}', f'Loose{s}', f'Flex{s}'); b.var('Integer', f'Job{s}'); b.var('Transform Structure', f'From{s}', f'Now{s}')
     b.fn('RimAt', 'FingerAt', 'SendL', 'SendR', 'TurnL', 'TurnR', 'HoldL', 'HoldR', 'SleeveL', 'SleeveR', 'MoveWheel', 'MoveLever', 'MoveJobs', 'MoveFeet', 'MoveItems', 'MoveMirrors', 'MoveFaces', 'LookAround', 'MoveDriver', 'StartDriver', 'AskGear', 'AskPress', 'ApplyGlove')
     sf = lambda a, c, k: f'(`KismetMathLibrary.SelectFloat` {a} {c} {k})'; clamp = lambda v, lo, hi: f'(`KismetMathLibrary.FClamp` {v} {lo} {hi})'; ab = lambda v: f'(`KismetMathLibrary.Abs` {v})'; soft = lambda lo, hi, x: f'(`KismetMathLibrary.FInterpEaseInOut` 0.0 1.0 {clamp(f"(/ (- {x} {lo}) {hi - lo:.4f})", "0.0", "1.0")} 2.0)'
     rotm = lambda r, p, y: f'(`KismetMathLibrary.MakeRotator` {r} {p} {y})'; vec = lambda *a: f'(`KismetMathLibrary.MakeVector` {" ".join(str(x) for x in a)})'; I = lambda n: f'(`KismetMathLibrary.Conv_IntToDouble` {n})'; TL = lambda a, c, t: f'(`KismetMathLibrary.TLerp` {a} {c} {t} "QuatInterp")'; at = lambda arr, i: f'(`KismetArrayLibrary.Array_Get` (`self.{arr}`) {i})'
-    LO, STEP, ROWS_ = T['rim']['from'], T['rim']['step'], len(T['rim']['table']); SIDE = abs(T['side']) * 100; HOME, WIDE = 1.30, 2.30
+    LO, STEP, ROWS_ = T['rim']['from'], T['rim']['step'], len(T['rim']['table']); SIDE = abs(T['side']) * 100; HOME = 1.30
+    # where a hand may be on the rim, from twelve o'clock towards its own side: driver/steer.mjs reads these numbers and checks that the arms never touch
+    RULES = dict(home=1.30, top=0.60, low=2.25, drop=2.00, reach=0.75, alone=0.00, side=0.88, wait=1.10, free=1.20)
     b.write(f'''
 (fn `RimAt`
   (params (A :type Float))
@@ -93,31 +95,32 @@ if 'logic' in STEPS:
   (params (Job :type Integer) (Th :type Float) (Time :type Float))
   ; the hand leaves whatever it holds and goes somewhere else
   (set `self.From{s}` (`self.Now{s}`)) (set `self.Snap{s}` (`self.Bones{s}`))
-  (set `self.Job{s}` Job) (set `self.Go{s}` 0.0) (set `self.Time{s}` Time) (set `self.Over{s}` false) (if (== Job 0) (set `self.Th{s}` Th)))
+  (set `self.Job{s}` Job) (set `self.Go{s}` 0.0) (set `self.Time{s}` Time) (if (== Job 0) (set `self.Th{s}` Th)))
 (fn `Turn{s}`
   (params (Dw :type Float) (Dt :type Float))
-  ; how this hand works the wheel. It travels with the rim inside its own reach, hands over at the end of it, or lets the rim slip
+  ; how this hand works the wheel. Each hand keeps to its own half, so the arms never cross: it travels with the rim, and at the end of its reach it takes a new hold
+  ; while the other one holds the side or the bottom, or lets the rim slip through the palm
   (if (and (== (`self.Job{s}`) 0) (>= (`self.Go{s}`) 1.0))
-    (bind _alone (or (!= (`self.Job{o}`) 0) (< (`self.Go{o}`) 1.0)))
-    (bind _back (and (< {ab("(`self.WheelTurn`)")} 0.25) (> {ab("(`self.SteerNow`)")} 0.12)))
-    ; the other arm has just come across the top: this hand is underneath and gets out of the way at once
-    (if (and (`self.Over{o}`) (>= (`self.Go{o}`) 1.0) (not _alone) {f"(> (`self.Th{s}`) -0.45)" if s == 'L' else f"(< (`self.Th{s}`) 0.45)"}) (`self.Send{s}` 0 {-1.95 if s == 'L' else 1.95} 0.27)
-    (elif _back
-      ; the driver lets go: the wheel runs back through the palms by itself
-      (set `self.Loose{s}` (`KismetMathLibrary.FInterpTo` (`self.Loose{s}`) 1.0 Dt 14.0))
-      (if (and (> {ab(f"(- (`self.Th{s}`) {home})")} 1.15) (not _alone)) (`self.Send{s}` 0 {home} 0.30)
-        (else (set `self.Th{s}` (`KismetMathLibrary.FInterpTo` (`self.Th{s}`) {home} Dt 5.0))))
+    (bind _a {out(f"(`self.Th{s}`)")}) (bind _b {'(`self.ThR`)' if s == 'L' else '(- 0.0 (`self.ThL`))'}) (bind _da {out('Dw')})
+    (bind _alone (or (!= (`self.Job{o}`) 0) (< (`self.Go{o}`) 1.0))) (bind _more (> {ab("(- (`self.WheelTurn`) (`self.SteerNow`))")} 0.45))
+    (bind _near {sf(RULES['alone'], sf(RULES['wait'], RULES['top'], f"(and (< (`self.Go{o}`) 1.0) (< _b {RULES['side']}))"), f"(!= (`self.Job{o}`) 0)")}) (bind _next (+ _a _da))
+    (if (and (not _alone) (< _a {RULES['top'] - 0.06:.2f}))
+      ; it steered alone and went over the top: the other hand is back, so it leaves the middle
+      (`self.Send{s}` 0 {home} 0.30)
+      (elif (and (not _alone) (< _a {RULES['side']}) (< _b {RULES['side']}) (<= _a _b))
+        ; never both hands high up: the higher one goes down
+        (`self.Send{s}` 0 {sf(out(RULES['drop']), home, '(and (< _da 0.0) _more)')} 0.27)
+      (elif (and (< {ab("(`self.WheelTurn`)")} 0.25) (> {ab("(`self.SteerNow`)")} 0.12))
+        ; the driver lets go: the wheel runs back through the palms by itself
+        (set `self.Loose{s}` (`KismetMathLibrary.FInterpTo` (`self.Loose{s}`) 1.0 Dt 14.0)) (set `self.Th{s}` (`KismetMathLibrary.FInterpTo` (`self.Th{s}`) {home} Dt 5.0))
+      (elif (or (and (> _da 0.0) (> _next {RULES['low']})) (and (< _da 0.0) (< _next _near)))
+        (if (and (not _alone) _more (or (< _da 0.0) (> _b {RULES['free']})))
+          (`self.Send{s}` 0 {sf(out(RULES['reach']), out(RULES['drop']), '(> _da 0.0)')} 0.27)
+          (else (set `self.Loose{s}` (`KismetMathLibrary.FInterpTo` (`self.Loose{s}`) 1.0 Dt 20.0)) (set `self.Th{s}` (`KismetMathLibrary.FInterpTo` (`self.Th{s}`) {out(clamp('_a', '_near', RULES['low']))} Dt 12.0))))
       (else
-        (set `self.Loose{s}` (`KismetMathLibrary.FInterpTo` (`self.Loose{s}`) 0.0 Dt 10.0))
-        (set `self.Th{s}` (+ (`self.Th{s}`) Dw))
-        (bind _over {f"(and (> Dw 0.0) (> (`self.Th{s}`) {WIDE if s == 'R' else 0.75}))"}) (bind _under {f"(and (< Dw 0.0) (< (`self.Th{s}`) {-0.75 if s == 'R' else -WIDE}))"})
-        (if (or _over _under)
-          (if (and (not _alone) (> {ab("(- (`self.WheelTurn`) (`self.SteerNow`))")} 0.45))
-            (`self.Send{s}` 0 {sf(str(-0.38 if s == 'R' else -1.95), str(1.95 if s == 'R' else 0.38), '_over')} 0.27) (set `self.Over{s}` {'_over' if s == 'R' else '_under'})
-            (else (set `self.Th{s}` {clamp(f"(`self.Th{s}`)", str(-1.0 if s == 'R' else -WIDE), str(WIDE if s == 'R' else 1.0))}) (set `self.Loose{s}` (`KismetMathLibrary.FInterpTo` (`self.Loose{s}`) 1.0 Dt 20.0))))
-          (else
-            ; in a long bend or on a straight the hands go back to nine and three, one after the other
-            (if (and (> (`self.Steady`) {0.45 if s == 'R' else 0.75}) (> {ab(f"(- (`self.Th{s}`) {home})")} 0.30) (not _alone)) (`self.Send{s}` 0 {home} 0.42)))))))))
+        (set `self.Loose{s}` (`KismetMathLibrary.FInterpTo` (`self.Loose{s}`) 0.0 Dt 10.0)) (set `self.Th{s}` (+ (`self.Th{s}`) Dw))
+        ; in a long bend or on a straight the hands go back to nine and three, one after the other
+        (if (and (> (`self.Steady`) {0.45 if s == 'R' else 0.75}) (> {ab(f"(- (`self.Th{s}`) {home})")} 0.30) (not _alone)) (`self.Send{s}` 0 {home} 0.42)))))))))
 (fn `Hold{s}`
   (params (Dt :type Float))
   (set `self.Go{s}` (`KismetMathLibrary.FMin` 1.0 (+ (`self.Go{s}`) (/ Dt (`KismetMathLibrary.FMax` 0.05 (`self.Time{s}`))))))
@@ -131,9 +134,8 @@ if 'logic' in STEPS:
     (bind _t (`KismetMathLibrary.FInterpEaseInOut` 0.0 1.0 _go 2.0)) (bind _lift (`KismetMathLibrary.Sin` (* 3.14159 _t)))
     (set `self.Aim` {TL(f"(`self.From{s}`)", "(`self.Aim`)", "_t")})
     ; over the rim or up from the lever in an arc, never straight through things
-    (set `self.Aim` (`KismetMathLibrary.MakeTransform` (+ (`KismetMathLibrary.TransformLocation` (`self.Aim`) (0.0 0.0 0.0)) (* _lift (`KismetMathLibrary.SelectVector` (`KismetMathLibrary.SelectVector` (-11.0 0.0 6.0) (-4.0 0.0 1.0) (`self.Over{s}`)) (-3.0 0.0 5.0) (== _job 0)))) (`KismetMathLibrary.TransformRotation` (`self.Aim`) (struct :`Yaw` 0)) (1.0 1.0 1.0))))
+    (set `self.Aim` (`KismetMathLibrary.MakeTransform` (+ (`KismetMathLibrary.TransformLocation` (`self.Aim`) (0.0 0.0 0.0)) (* _lift (`KismetMathLibrary.SelectVector` (-11.0 0.0 6.0) (-3.0 0.0 5.0) (== _job 0)))) (`KismetMathLibrary.TransformRotation` (`self.Aim`) (struct :`Yaw` 0)) (1.0 1.0 1.0))))
   (set `self.Now{s}` (`self.Aim`))
-  (set `self.Cross{s}` (`KismetMathLibrary.FInterpTo` (`self.Cross{s}`) {sf(clamp('(/ (- 0.5 _a) 0.9)', '0.0', '1.0'), '0.0', '(== _job 0)')} Dt 14.0))
   (bind (_loc _rot _scale) (`KismetMathLibrary.BreakTransform` (`self.Aim`)))
 ''' + (f'''  (bind (_x _y _z) (`KismetMathLibrary.BreakVector` _loc)) (bind (_roll _pitch _yaw) (`KismetMathLibrary.BreakRotator` _rot))
   (`SceneComponent.K2_SetRelativeLocationAndRotation` (`self.HandL`) {vec("_x", "(- 0.0 _y)", "_z")} {rotm("(- 0.0 _roll)", "_pitch", "(- 0.0 _yaw)")} false false)
@@ -154,11 +156,10 @@ if 'logic' in STEPS:
 (fn `Sleeve{s}`
   ; shoulder, elbow and wrist from two lengths; the elbow hangs out to the side. All in right-hand space, the left sleeve is mirrored by its scale
   (bind _hand (`self.Now{s}`)) (bind _wrist (`KismetMathLibrary.TransformLocation` _hand {vec(*pos(T["wrist"]).to_tuple())})) 
-  ; reaching across: the shoulder comes forward and the upper arm lifts its elbow over the other one
-  (bind _shoulder (+ {vec(sh[0] * 100, sh[2] * 100 + zc, sh[1] * 100)} (* (`self.Cross{s}`) (`KismetMathLibrary.SelectVector` (9.0 0.0 7.0) (0.0 0.0 -5.0) (`self.Over{s}`)))))
+  (bind _shoulder {vec(sh[0] * 100, sh[2] * 100 + zc, sh[1] * 100)})
   (bind _d (`KismetMathLibrary.Normal` (- _wrist _shoulder) 0.0001)) (bind _dist (`KismetMathLibrary.FMin` (`KismetMathLibrary.VSize` (- _wrist _shoulder)) {L1 + L2 - 0.2}))
   (bind _along (/ (+ {L1 * L1 - L2 * L2:.4f} (* _dist _dist)) (* 2.0 _dist))) (bind _up (`KismetMathLibrary.Sqrt` (`KismetMathLibrary.FMax` 0.0 (- {L1 * L1:.4f} (* _along _along)))))
-  (bind _hint (`KismetMathLibrary.VLerp` {vec(el[0], el[2], el[1])} (`KismetMathLibrary.SelectVector` (0.1 0.7 0.7) (-0.1 0.3 -1.0) (`self.Over{s}`)) (`self.Cross{s}`))) (bind _side (`KismetMathLibrary.Normal` (- _hint (* _d (`KismetMathLibrary.Dot_VectorVector` _hint _d))) 0.0001))
+  (bind _hint {vec(el[0], el[2], el[1])}) (bind _side (`KismetMathLibrary.Normal` (- _hint (* _d (`KismetMathLibrary.Dot_VectorVector` _hint _d))) 0.0001))
   (bind _elbow (+ _shoulder (* _d _along) (* _side _up)))
   (bind _f (`KismetMathLibrary.Normal` (- _elbow _wrist) 0.0001)) (bind _u (`KismetMathLibrary.Normal` (- _shoulder _elbow) 0.0001)) (bind _in (`KismetMathLibrary.Normal` (- _u _f) 0.0001))
   (bind _back (* -1.0 (`KismetMathLibrary.TransformDirection` _hand (0.0 0.0 1.0)))) (bind _palm (`KismetMathLibrary.TransformDirection` _hand (0.0 1.0 0.0)))
@@ -171,8 +172,9 @@ if 'logic' in STEPS:
 (fn `MoveWheel`
   (params (Dt :type Float))
   ; the wheel in the driver's hands turns up to 195 degrees each way, as fast as arms can do it
-  (bind _front (`KismetArrayLibrary.Array_Get` (`ChaosWheeledVehicleMovementComponent.Wheels` {mv}) 0))
-  (if (`KismetSystemLibrary.IsValid` _front) (set `self.WheelTurn` {clamp("(* (`ChaosVehicleWheel.GetSteerAngle` _front) 0.100)", "-3.4", "3.4")}))
+  ; the inner front wheel turns further than the outer one: the middle of both is the same to the left and to the right
+  (bind _front (`KismetArrayLibrary.Array_Get` (`ChaosWheeledVehicleMovementComponent.Wheels` {mv}) 0)) (bind _other (`KismetArrayLibrary.Array_Get` (`ChaosWheeledVehicleMovementComponent.Wheels` {mv}) 1))
+  (if (and (`KismetSystemLibrary.IsValid` _front) (`KismetSystemLibrary.IsValid` _other)) (set `self.WheelTurn` {clamp("(* (+ (`ChaosVehicleWheel.GetSteerAngle` _front) (`ChaosVehicleWheel.GetSteerAngle` _other)) 0.0585)", "-3.4", "3.4")}))
   (set `self.SteerSoft` (`KismetMathLibrary.FInterpTo` (`self.SteerSoft`) (`self.WheelTurn`) Dt 11.0))
   (bind _was (`self.SteerNow`)) (set `self.LeverWait` (`self.SteerNow`))
   (set `self.SteerNow` (`KismetMathLibrary.FInterpTo_Constant` (`self.SteerNow`) (`self.SteerSoft`) Dt 8.0))

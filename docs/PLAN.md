@@ -146,7 +146,7 @@ GitHub-dakı sistemin eynisi, Unreal-ın öz dünyası ilə:
 
 ### Mərhələ 3. Salon və əllər (hazırdır)
 
-![Salon: tutuş, sürət atmaq, əl-əl üstündən döndərmə, əlcək yaxından, gecə, boran](plan/salon.jpg)
+![Salon: tutuş, sürət atmaq, döndərmə, əlcək yaxından, gecə, boran](plan/salon.jpg)
 
 **Əl modeli.** Üç yol var:
 
@@ -186,8 +186,9 @@ GitHub-dakı sistemin eynisi, Unreal-ın öz dünyası ilə:
 
 **Döndərmə**
 - **Kiçik dönmə:** əllər sükanla birlikdə gedir.
-- **Orta dönmə:** bir əl sükanla təpəyə qalxır, o biri sükanın üstü ilə sürüşür (Video 2, 9–11 s).
-- **Böyük dönmə:** əl-əl üstündən keçir, qollar çarpazlaşır (Video 1, 2,2–3,4 s).
+- **Böyük dönmə:** hər əl sükanın öz yarısında qalır, qollar heç vaxt çarpazlaşmır. Bir əl yuxarıdan aşağı çəkir, o biri aşağıdan yuxarı itələyir. Biri yuxarı qayıdanda o biri mütləq yanda və ya aşağıda tutur.
+- **Çox sürətli dönmə:** əl çatdırmayanda sükan ovucun içində sürüşür.
+- Əvvəl Video 1-dəki kimi əl-əl üstündən keçirdi. İki qol təpədə bir-birinə girirdi və cihazları örtürdü, ona görə bu üsul çıxarıldı.
 - **Buraxanda:** sükan ovucun içində sürüşüb özü düzəlir.
 
 **Sürət atma**
@@ -209,9 +210,12 @@ GitHub-dakı sistemin eynisi, Unreal-ın öz dünyası ilə:
 - Sürücünün bədəni: aşağı baxanda kurtka və ayaqlar görünür, ayaq pedala basır.
 
 **Yoxlanıb:**
-- 8 sükan bucağında yaxın şəkil: heç birində barmaq sükanın içinə girmir, çarpazlaşanda qollar bir-birinin içindən keçmir.
+- 8 sükan bucağında yaxın şəkil: heç birində barmaq sükanın içinə girmir.
+- Qollar: 34 bucaq, sürətli sol-sağ, təsadüfi sürüş və dönərkən sürət atmaq hesablanıb, iki qolun arasında ən azı 14,8 sm boşluq qalır (əvvəl 10 sm bir-birinə girirdi). Oyunun özündə tam sağdan tam sola sürətli dönmələrdə ölçü 23 sm-dir.
+- Sükan hər iki tərəfə eyni qədər dönür: 194°. Əvvəl sağa cəmi 136° dönürdü.
+- Siçanla baxış (arxa, yan, ayaqlar) və salondan M ilə qalxmaq: kamera ön şüşədən çıxır.
 - Sürət atarkən X, J və K birlikdə basılanda əl əvvəl sürəti keçirir, sonra üç düyməni sıra ilə basır.
-- Salon üç güzgü ilə 93 FPS, pis anlarda 79 (yüksək keyfiyyət, 2560 × 1440).
+- Salon üç güzgü ilə 92–93 FPS, pis anlarda 79 (yüksək keyfiyyət, 2560 × 1440).
 - Ayarlarda: əlcəyin rəngi (qəhvəyi, qara, boz) və tutuş (9 və 3, 10 və 2, bir əllə).
 
 **Bu mərhələdə edilmədi:** əlcəksiz əl. Dəri və dırnaq ayrıca model istəyir, istəsən əlavə edərəm. Radionu, qızdırıcını və qalan düymələri barmaqla basmaq 5-ci mərhələdədir.
@@ -323,8 +327,8 @@ Ayrıca oyunda (`OYNA.bat`), sənin ekranının ölçüsündə (2560 × 1440):
 |---|---|---|
 | Yüksək, xarici kamera | 113 FPS, pis anlarda 87 | ən azı 100, pis anlarda 80 |
 | Yüksək, boran | 101–104 | ən azı 95 |
-| Yüksək, salon və üç güzgü | 93, pis anlarda 79 | ən azı 90 |
-| Aşağı | 174–179, kölgə ilə birlikdə | ən azı 170 |
+| Yüksək, salon və üç güzgü | 92–93, pis anlarda 79 | ən azı 90 |
+| Aşağı | 174–179, kölgə ilə birlikdə; arxada Roblox açıq olanda 163–165 | ən azı 170 |
 | Ultra | 53 | ən azı 60 |
 | Gecəyə keçid (redaktorda) | ən uzun kadr 68 ms | 25 ms-dən qısa |
 

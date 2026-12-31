@@ -28,7 +28,7 @@ Gizli redaktorda oyun 9 GB yaddaş tutur, ona görə salon və əllər yığılm
 | `export.js`, `export.mjs` | oyunun öz kodu ilə modelləri qurub GLB, PNG və JSON kimi yazır |
 | `py/materials.py`, `py/mat.py`, `py/clouds.py`, `py/fixes_mat.py` | oyunun GLSL shader-lərinin Unreal qarşılığı |
 | `py/meshes.py`, `py/reimport.py` | Nanite, toqquşma, material təyini, seçilmiş modeli yeniləmək |
-| `driver/` | sürücü: `hand.js` (əlcəyin forması və sümükləri), `grip.js` (sükanı hər bucaqda tutmaq, dirsək), `poses.js` (ötürücü, əyləc, düymə), `arm.js`, `body.js`, `glove-bake.js` (dəri və tikiş şəkilləri), `export.js`; `look.mjs` əlin şəklini redaktorsuz çəkir, `check.mjs` barmaqla sükanın məsafəsini ölçür |
+| `driver/` | sürücü: `hand.js` (əlcəyin forması və sümükləri), `grip.js` (sükanı hər bucaqda tutmaq, dirsək), `poses.js` (ötürücü, əyləc, düymə), `arm.js`, `body.js`, `glove-bake.js` (dəri və tikiş şəkilləri), `export.js`; `look.mjs` əlin şəklini redaktorsuz çəkir, `check.mjs` barmaqla sükanın məsafəsini, `steer.mjs` bütün sükan bucaqlarında iki qolun arasındakı boşluğu ölçür |
 | `items.js` | telefon, stəkan, kağızlar, düymə işarələri, radio ekranı |
 | `py/cabin.py`, `py/bring.py` | salonun materialları, ekranlar, güzgü şəkilləri; seçilmiş modelləri idxal etmək |
 | `py/driver.py` | əllərin işi: döndərmə, sürət atma, düymə növbəsi, qollar, ayaq, əşyalar, güzgülər, siçanla baxmaq |
