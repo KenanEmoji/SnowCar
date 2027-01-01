@@ -2,7 +2,7 @@
 Run after car_sound.py (it needs FeelGround) and before car_logic.py, which calls Handling every frame. The numbers are editable on BP_Niva."""
 from bp import *
 b = Bp('BP_Niva'); mv = '(`self.Chaos Wheeled Vehicle Movement Component`)'
-b.var('Boolean', 'Grounded', 'Held', 'Rest', 'Honest', 'NoHole'); b.var('Float', 'GroundDamping', 'AirDamping', 'TurnForce', 'TurnGrip', 'SnowDrag', 'StopTime', 'RearSlide', 'DriftSlide', 'FrontGrip'); b.fn('Handling', 'FeelSnow', 'Motor', 'Digging')
+b.var('Boolean', 'Grounded', 'Held', 'Rest', 'Honest', 'NoHole', 'Abs', 'Pressed0', 'Foot', 'HandOn'); b.var('Float', 'GroundDamping', 'AirDamping', 'TurnForce', 'TurnGrip', 'SnowDrag', 'LockF', 'LockR', 'RollF', 'RollR', 'RearSlide', 'DriftSlide', 'FrontGrip'); b.fn('Handling', 'FeelSnow', 'Motor', 'Digging', 'LockWheels')
 b.var('Float', 'Deep', 'Packed', 'Glazed', 'Spin', 'SpinTurn', 'Dig', 'DigWas', 'DigMost', 'DigWay', 'SpinTime', 'StandTime', 'WheelNow', 'EnginePower', 'Fallen', 'StuckTime'); b.var('Vector Structure', 'DigAt'); b.var('Array of Float', 'WheelPack')
 air = ' '.join(f'(`ChaosVehicleWheel.IsInAir` (`KismetArrayLibrary.Array_Get` (`ChaosWheeledVehicleMovementComponent.Wheels` {mv}) {i}))' for i in range(4))
 clamp = lambda v, lo, hi: f'(`KismetMathLibrary.FClamp` {v} {lo} {hi})'; sf = lambda a, c, k: f'(`KismetMathLibrary.SelectFloat` {a} {c} {k})'; ab = lambda v: f'(`KismetMathLibrary.Abs` {v})'
@@ -27,18 +27,22 @@ b.write(f'''
   (params (Dt :type Float))
   ; what the engine wants to give and what the ground can take, in metres per second squared. The rest spins the wheels
   (bind _gas {sf(f'(`KismetMathLibrary.FMax` (`ChaosVehicleMovementComponent.GetBrakeInput` {mv}) (`ChaosVehicleMovementComponent.GetThrottleInput` {mv}))', f'(`ChaosVehicleMovementComponent.GetThrottleInput` {mv})', f'(< {gear} 0)')}) (bind _v (* 0.01 {ab(f'(`ChaosVehicleMovementComponent.GetForwardSpeed` {mv})')}))
+  ; with the handbrake pulled the driver's foot is on the clutch: gas does not reach the wheels
+  (bind _on {sf('0.0', '1.0', f'(`ChaosVehicleMovementComponent.GetHandbrakeInput` {mv})')})
+  ; on the spot in deep snow the wheels still spin and dig themselves in
+  (bind _dig {sf('1.0', '_on', '(and (> (`self.Deep`) 0.1) (< _v 0.5))')})
   ; the low range of the transfer case goes in by itself on a steep slope and below 30 km/h, as a driver would do it
-  (set `self.StandTime` {sf('(+ (`self.StandTime`) Dt)', '0.0', '(and (`self.Grounded`) (> _gas 0.6) (< _v 0.5))')})
+  (set `self.StandTime` {sf('(+ (`self.StandTime`) Dt)', '0.0', '(and (`self.Grounded`) (> (* _dig _gas) 0.6) (< _v 0.5))')})
   (bind _low (* {clamp('(/ (- (`self.Slope`) 14.0) 7.0)', '0.0', '1.0')} {clamp('(/ (- 9.0 _v) 3.0)', '0.0', '1.0')}))
   ; in the low range the engine turns twice as fast for the same speed, and to start the driver lets the clutch slip at 2000. A car that does not move although it gets gas revs up to 3700: then the wheels spin
   (bind _turns (`ChaosWheeledVehicleMovementComponent.GetEngineRotationSpeed` {mv}))
   (bind _most (* (`self.EnginePower`) (+ 1.0 (* 1.135 _low)) {pull('(`KismetMathLibrary.FMax` (+ 2000.0 (* 1700.0 ' + clamp('(* 2.0 (`self.StandTime`))', '0.0', '1.0') + ')) (* _turns (+ 1.0 (* 1.135 _low))))')}))
   (bind _ratio (select `int` (+ 1 (`KismetMathLibrary.Clamp` {gear} -1 5)) :`0` 3.53 :`1` 0.0 :`2` 3.67 :`3` 2.1 :`4` 1.36 :`5` 1.0 :`6` 0.82))
-  (bind _wish (* {4.7 * 0.92 / 0.385 / 1285:.6f} _gas _most _ratio))
+  (bind _wish (* {4.7 * 0.92 / 0.385 / 1285:.6f} _gas _dig _most _ratio))
   (bind _grip (* 9.02 {mix('(`self.Push`)', '0.16', '(`self.Glazed`)')} (`KismetMathLibrary.DegCos` (`self.Slope`)) (+ 1.0 (* 0.6 {clamp('(* 0.1 (- (`self.Slope`) 10.0))', '0.0', '1.0')}))))
   (bind _share {sf('(/ _grip (`KismetMathLibrary.FMax` 0.01 _wish))', '1.0', '(> _wish _grip)')})
   ; a smaller wheel (see Digging) would push harder with the same torque
-  (`ChaosWheeledVehicleMovementComponent.SetMaxEngineTorque` {mv} (/ (* _most _share (`self.WheelNow`)) (* 38.5 {pull('_turns')})))
+  (`ChaosWheeledVehicleMovementComponent.SetMaxEngineTorque` {mv} (/ (* _most _share _on (`self.WheelNow`)) (* 38.5 {pull('_turns')})))
   (set `self.Spin` (`KismetMathLibrary.FInterpTo` (`self.Spin`) {sf(clamp('(- (/ _wish (`KismetMathLibrary.FMax` 0.01 _grip)) 1.0)', '0.0', '1.5'), '0.0', '(and (`self.Grounded`) (> _wish _grip))')} Dt 9.0))
   ; the drawn wheels turn faster than the road goes by
   (set `self.SpinTurn` (mod (+ (`self.SpinTurn`) (* Dt 1100.0 (`self.Spin`) {sf('-1.0', '1.0', f'(< {gear} 0)')})) 360.0)))
@@ -71,16 +75,33 @@ b.write(f'''
   (set `self.StuckTime` {sf('(+ (`self.StuckTime`) Dt)', '0.0', '(and (> (`self.Dig`) 0.45) (< _away 0.8))')}))
 ''')
 b.write(f'''
+(fn `LockWheels`
+  (params (Dt :type Float))
+  ; a pedal pressed to the floor stops the wheels at once and the car slides on. The handbrake does it with the rear ones. With ABS the foot brake never locks them
+  (bind _v (* 0.01 (`ChaosVehicleMovementComponent.GetForwardSpeed` {mv}))) (bind _hand (`ChaosVehicleMovementComponent.GetHandbrakeInput` {mv}))
+  (bind _pedal {sf(f'(`ChaosVehicleMovementComponent.GetBrakeInput` {mv})', f'(`ChaosVehicleMovementComponent.GetThrottleInput` {mv})', '(> _v 0.0)')})
+  ; the way back is earlier than the way in, so the wheels do not flutter
+  (set `self.Foot` (and (not (`self.Abs`)) (or (> _v 0.5) (and (< _v -0.5) (< {gear} 0))) (> _pedal {sf('0.70', '0.92', '(`self.Foot`)')})))
+  (set `self.LockF` (`KismetMathLibrary.FInterpTo_Constant` (`self.LockF`) {sf('1.0', '0.0', '(`self.Foot`)')} Dt 9.0))
+  (set `self.LockR` (`KismetMathLibrary.FInterpTo_Constant` (`self.LockR`) {sf('1.0', '0.0', '(or (`self.Foot`) _hand)')} Dt 11.0))
+  ; how far the drawn wheels have rolled, in degrees
+  (set `self.RollF` (mod (+ (`self.RollF`) (* Dt {57.2958 / 0.385:.2f} _v (- 1.0 (`self.LockF`)))) 360.0)) (set `self.RollR` (mod (+ (`self.RollR`) (* Dt {57.2958 / 0.385:.2f} _v (- 1.0 (`self.LockR`)))) 360.0)))
+''')
+b.write(f'''
 (fn `Handling`
   (params (Dt :type Float))
   ; while the player looks at the map nobody drives: the pedals are released and the car rolls to a stop
   (if (`self.Rest`) (`ChaosVehicleMovementComponent.SetThrottleInput` {mv} 0.0) (`ChaosVehicleMovementComponent.SetBrakeInput` {mv} 0.0) (`ChaosVehicleMovementComponent.SetSteeringInput` {mv} 0.0) (`ChaosVehicleMovementComponent.SetHandbrakeInput` {mv} false))
-  (`self.FeelSnow` Dt) (`self.Motor` Dt) (`self.Digging` Dt)
+  ; what the hand holds is what the brake does
+  (if (not (`self.Rest`)) (`ChaosVehicleMovementComponent.SetHandbrakeInput` {mv} (`self.HandOn`)))
+  (`self.FeelSnow` Dt) (`self.LockWheels` Dt) (`self.Motor` Dt) (`self.Digging` Dt)
   ; Unreal takes the pull of the slope away from every car slower than 16 km/h, up to 45 degrees, whatever lies under the wheels. Here only up to 12 degrees: the number is the cosine
   (if (not (`self.Honest`)) (set `self.Honest` true) (`KismetSystemLibrary.ExecuteConsoleCommand` "p.Chaos.Suspension.SlopeThreshold 0.978" null))
   (set `self.Grounded` (not (and {air})))
   ; brakes: as much as the ground takes, a little more of it in front
-  (bind _bite (* 123.7 {mix('(`self.BrakeMost`)', '1.8', '(`self.Glazed`)')}))
+  ; a sliding tyre holds worse than one that just does not slide, on ice much worse. Only loose snow it pushes together in front of itself and stops a little sooner
+  (bind _slide (- 1.0 (* (`self.LockF`) {mix(sf('-0.05', '0.18', '(> (`self.Deep`) 0.06)'), '0.35', '(`self.Glazed`)')})))
+  (bind _bite (* 123.7 _slide {mix('(`self.BrakeMost`)', '1.8', '(`self.Glazed`)')}))
   (for _i (range 4) (`ChaosWheeledVehicleMovementComponent.SetWheelMaxBrakeTorque` {mv} _i (* _bite {sf('1.12', '0.88', '(< _i 2)')})))
   (bind _gas (`ChaosVehicleMovementComponent.GetThrottleInput` {mv}))
   (bind _brake (`ChaosVehicleMovementComponent.GetBrakeInput` {mv}))
@@ -94,6 +115,8 @@ b.write(f'''
     ; a track driven to ice holds the car as badly as the lake does
   (bind _dry {sf('1.0', '(- 1.0 (* 0.6 (`self.Glazed`)))', '(`self.Icy`)')})
   (bind _front {grip('(`self.FrontGrip`)')}) (bind _rear {grip(sf('(`self.DriftSlide`)', '(`self.RearSlide`)', '_hand'))})
+  ; a front wheel that stands still cannot steer: for the road it points almost straight on. The drawn one keeps its angle (PlaceWheel)
+  (for _w (range 2) (`ChaosWheeledVehicleMovementComponent.SetWheelMaxSteerAngle` {mv} _w (* 34.0 (- 1.0 (* 0.92 (`self.LockF`))))))
   ; sliding: less grip at the back than at the front, much less with the handbrake
   (`ChaosWheeledVehicleMovementComponent.SetWheelFrictionMultiplier` {mv} 0 _front) (`ChaosWheeledVehicleMovementComponent.SetWheelFrictionMultiplier` {mv} 1 _front)
   (`ChaosWheeledVehicleMovementComponent.SetWheelFrictionMultiplier` {mv} 2 _rear) (`ChaosWheeledVehicleMovementComponent.SetWheelFrictionMultiplier` {mv} 3 _rear)
@@ -104,17 +127,17 @@ b.write(f'''
       (* 11.0 (`KismetMathLibrary.MultiplyMultiply_FloatFloat` (`KismetMathLibrary.FMax` 0.0001 (`self.Deep`)) 1.2) (- 1.0 (* 0.6 (`self.Packed`))) {clamp('(* 1.5 _v)', '-1.0', '1.0')})))
     (`PrimitiveComponent.AddForce` (`self.Mesh`) (* (`self.GetActorForwardVector`) (* -100.0 _slow)) "None" true)
     ; turning: the yaw the steering asks for, as far as the ground can give it
-    (bind _angle (* _steer {clamp(f'(- 0.6 (* 0.01265 {ab("_v")}))', '0.17', '0.6')}))
+    (bind _angle (* _steer (- 1.0 (`self.LockF`)) {clamp(f'(- 0.6 (* 0.01265 {ab("_v")}))', '0.17', '0.6')}))
     (bind _limit (/ (* (`self.TurnGrip`) (- 1.0 (* 0.28 (`self.Glazed`))) {sf('1.75', '1.0', '_hand')}) (`KismetMathLibrary.FMax` 8.0 {ab('_v')})))
     (bind _want {clamp('(/ (* _v (`KismetMathLibrary.Tan` _angle)) 2.2)', '(* -1.0 _limit)', '_limit')})
     (bind (_wx _wy _wz) (`KismetMathLibrary.BreakVector` (`PrimitiveComponent.GetPhysicsAngularVelocityInRadians` (`self.Mesh`) "None")))
     (if (> {ab('_v')} 0.8)
       (`PrimitiveComponent.AddTorqueInRadians` (`self.Mesh`) (`KismetMathLibrary.MakeVector` 0.0 0.0 (* (`self.TurnForce`) (- _want _wz))) "None" true)))
-  ; a firm stop: the car stays put without any pedal, and brakes held to a standstill wait a moment before reverse. On a slope above 12 degrees it needs the brake or the handbrake, and the ground must be able to hold it
+  ; a firm stop: the car stays put without any pedal. Brakes held to a standstill keep it there: for reverse the pedal must be let go and pressed again. On a slope above 12 degrees it needs the brake or the handbrake, and the ground must be able to hold it
   (bind _braked (or _hand (> _brake 0.05))) (bind _holds (> (`self.Hold`) (`KismetMathLibrary.DegTan` (`self.Slope`))))
   (bind _still (< {ab('_v')} 0.45))
-  (set `self.StopTime` {sf('(+ (`self.StopTime`) Dt)', '0.0', '(and _still (> _brake 0.05))')})
-  (set `self.Held` (and _still (`self.Grounded`) _holds (or _braked (< (`self.Slope`) 12.0)) (< _gas 0.05) (or (< _brake 0.05) (< (`self.StopTime`) 0.45))))
+  (if (< _brake 0.05) (set `self.Pressed0` false) (elif (> _v 0.6) (set `self.Pressed0` true)))
+  (set `self.Held` (and _still (`self.Grounded`) _holds (or _braked (< (`self.Slope`) 12.0)) (or _hand (and (< _gas 0.05) (or (< _brake 0.05) (`self.Pressed0`))))))
   ; locked wheels alone let a car creep down, so while it stands on a steeper slope the pull is taken away here
   (bind (_nx _ny _nz) (`KismetMathLibrary.BreakVector` (`self.Normal`)))
   (if (and (`self.Held`) (> (`self.Slope`) 12.0)) (`PrimitiveComponent.AddForce` (`self.Mesh`) (- (0.0 0.0 981.0) (* (`self.Normal`) (* 981.0 _nz))) "None" true))

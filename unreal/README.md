@@ -58,6 +58,7 @@ Heç nəyi dəyişməməli olan işdən əvvəl və sonra: `drive.sh qovluq`, so
 | `py/controller.py` | klaviatura və geympad, sükan və pedalların sürəti, ayarların yadda saxlanması |
 | `py/ui.py`, `py/wbp.py` | sürət göstəricisi və mini xəritə; widget-ləri mətndən quran köməkçi |
 | `font.mjs` | Barlow Condensed (OFL) şriftini woff2-dən ttf-ə açır |
+| `brake.mjs` | əyləc: dayanma yolu, kilidli təkər, sükan, əl əyləci |
 | `fps.mjs` | planın cədvəlindəki halların FPS-i bir sürüşdə (başqa oyun açıq olmamalıdır) |
 | `menu.mjs`, `settings.mjs`, `cost.mjs` | test oyununda menyunun şəkilləri və düymələri; hər ayarın yerinə çatması; qrafika ayarlarının neçə millisaniyə apardığı (`costs.json`) |
 | `py/atlas.py` | M: kameranın göyə uçuşu, zum, sürükləmə, hədəf, yolun və cığırların xətləri |

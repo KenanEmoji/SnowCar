@@ -13,6 +13,7 @@ b.fn('MoveGears', 'PlaceWheel', 'MoveParts', 'MoveLamps', 'PressSnow', 'MarkWhee
 M = f'{ROOT}/Materials'; MPC = f'"{M}/MPC_SnowCar.MPC_SnowCar"'; RT = f'"{M}/RT_Tracks.RT_Tracks"'; MEMORY = f'"{M}/RT_Memory.RT_Memory"'; SLOTS = 200003 # places that remember how often a wheel passed
 mv = '(`self.Chaos Wheeled Vehicle Movement Component`)'
 rot = lambda r, p, y: f'(`KismetMathLibrary.MakeRotator` {r} {p} {y})'
+sf0 = '(`KismetMathLibrary.SelectFloat` (`self.RollF`) (`self.RollR`) (< Index 2))'
 b.write(f'''
 (fn `PlaceWheel`
   (params (Index :type Integer) (Part :type "StaticMeshComponent Object Reference") (Side :type Float) (X :type Float))
@@ -20,7 +21,7 @@ b.write(f'''
   (if (`KismetSystemLibrary.IsValid` _w)
     (`SceneComponent.K2_SetRelativeLocationAndRotation` Part
       (`KismetMathLibrary.MakeVector` X (* 73.0 Side) (+ 38.5 (`ChaosVehicleWheel.GetSuspensionOffset` _w)))
-      {rot('0.0', '(* Side (+ (`self.SpinTurn`) (`ChaosVehicleWheel.GetRotationAngle` _w)))', '(+ (`ChaosVehicleWheel.GetSteerAngle` _w) (- 90.0 (* 90.0 Side)))')} false false)))
+      {rot('0.0', '(* Side (+ (`self.SpinTurn`) ' + sf0 + '))', '(+ (/ (`ChaosVehicleWheel.GetSteerAngle` _w) (- 1.0 (* 0.92 (`self.LockF`)))) (- 90.0 (* 90.0 Side)))')} false false)))
 ''')
 clampf = lambda v, lo, hi: f'(`KismetMathLibrary.FClamp` {v} {lo} {hi})'
 b.write(f'''

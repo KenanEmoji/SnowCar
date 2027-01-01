@@ -16,7 +16,7 @@ if (mode !== 'hold') {
 }
 if (mode !== 'climb') {
   const T = 420, list = L.ramps, steps = [], asks = []; // 7 seconds each
-  list.forEach((r, i) => { const f = T0 + i * T, [x, y] = point(r, 0.55); steps.push([f, 'ke * SetHandbrakeInput false'], [f, 'ke * SetThrottleInput 0'], [f + 1, `ke * On ${x.toFixed(2)} ${r.z} ${(y + 0.06).toFixed(2)} ${r.angle}`], [f + 2, 'ke * SetHandbrakeInput true'], [f + 2, 'set BP_Niva_C HandLatch True']); asks.push([f + 60, ['LastAt']], [f + T - 2, ['LastAt', 'Slope']]); });
+  list.forEach((r, i) => { const f = T0 + i * T, [x, y] = point(r, 0.55); steps.push([f, 'set BP_Niva_C HandLatch False'], [f, 'ke * SetThrottleInput 0'], [f + 1, `ke * On ${x.toFixed(2)} ${r.z} ${(y + 0.06).toFixed(2)} ${r.angle}`], [f + 2, 'set BP_Niva_C HandLatch True'], [f + 2, 'set BP_Niva_C HandLatch True']); asks.push([f + 60, ['LastAt']], [f + T - 2, ['LastAt', 'Slope']]); });
   const got = play('hold', steps, asks, T0 + list.length * T + 20), at = (g) => (g?.LastAt ?? '').match(/-?[\d.]+/g)?.map((v) => v / 100) ?? [NaN, NaN, NaN];
   list.forEach((r, i) => { const f = T0 + i * T, a = at(got[f + 60]), b = at(got[f + T - 2]), way = Math.hypot(...a.map((v, k) => v - b[k])); console.log(`${String(r.angle).padStart(2)}° ${r.snow ? 'snow ' : 'clean'} handbrake  ${way < 0.03 ? 'stands' : 'slides'}  ${way.toFixed(2)} m in 6 s`); });
 }

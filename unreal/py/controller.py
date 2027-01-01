@@ -42,7 +42,7 @@ c.write(f'''
   ; the stick: nothing in its middle, finer near it
   (bind _x (`self.GetInputAnalogKeyState` "Gamepad_LeftX")) (bind _zone (* 0.01 {I(val('PadZone'))})) (bind _far {clamp(f'(/ (- {ab("_x")} _zone) (- 1.0 _zone))', '0.0', '1.0')})
   (set `self.Want` {sf('(* _far _far (`KismetMathLibrary.SignOfFloat` _x))', '_turn', f'(and _pad (> _far 0.0) (> (* _far _far) {ab("_turn")}))')})
-  (bind _gasn (`self.Slide` (`self.GasNow`) _gas (* 6.0 _soft) (* 10.0 _soft) Dt)) (bind _braken (`self.Slide` (`self.BrakeNow`) _brake (* 6.0 _soft) (* 10.0 _soft) Dt)) (bind _steern (`self.Slide` (`self.SteerNow`) (`self.Want`) (* 2.5 {pct('SteerSpeed')}) (* 5.0 {pct('SteerBack')}) Dt))
+  (bind _gasn (`self.Slide` (`self.GasNow`) _gas (* 6.0 _soft) (* 10.0 _soft) Dt)) (bind _braken (`self.Slide` (`self.BrakeNow`) _brake (* 2.8 _soft) (* 10.0 _soft) Dt)) (bind _steern (`self.Slide` (`self.SteerNow`) (`self.Want`) (* 2.5 {pct('SteerSpeed')}) (* 5.0 {pct('SteerBack')}) Dt))
   ; nothing is sent while nothing is pressed: the console commands of the tests drive the car the same way
   (if (or (!= _gas 0.0) (!= _gasn (`self.GasNow`))) (`ChaosVehicleMovementComponent.SetThrottleInput` {mv} _gasn)) (set `self.GasNow` _gasn)
   (if (or (!= _brake 0.0) (!= _braken (`self.BrakeNow`))) (`ChaosVehicleMovementComponent.SetBrakeInput` {mv} _braken)) (set `self.BrakeNow` _braken)

@@ -2,7 +2,7 @@
 
 1 yanvar 2027. Birinci planın 9 mərhələsindən sonra sənin baxışına əsasən.
 
-**Vəziyyət:** mərhələ 1 hazırdır, qalanı plandır. Palçıq sistemi dayandırılıb.
+**Vəziyyət:** mərhələ 1 və 2 hazırdır, qalanı plandır. Palçıq sistemi dayandırılıb.
 
 Səbəblər kodda tapılıb. "Təxmin" yazılanlar oyunda ölçüləndən sonra dəqiqləşəcək.
 
@@ -34,13 +34,28 @@ Səbəblər kodda tapılıb. "Təxmin" yazılanlar oyunda ölçüləndən sonra 
 
 **Nəticə:** 6 sm qarda topçuq yaranmır, 24 sm-də az yaranır, qar əriyəndə topçuqlar da itir. Kağız ən çoxu 4 sm sürüşüb dirənir. Siçanın təkəri və ya orta klik yaxınlaşdırır, gücü Ayarlar → Kamera bölməsindədir. FPS başqa oyun açıq olduğu üçün hələ ölçülməyib.
 
-### Mərhələ 2. Əyləc
+### Mərhələ 2. Əyləc (hazırdır)
 - **Ayaq əyləci:** yüngül basanda yumşaq yavaşlayır. Tam basanda təkərlər kilidlənir, maşın sürüşür, kilidli təkər qarda düz iz və səs qoyur.
 - **Kilidli ön təkərlə** sükan demək olar dönmür. Əyləci buraxanda idarə qayıdır.
 - **Əl əyləci:** arxa təkərlər dərhal dayanır, maşın arxasını atır. Çəkili olanda qaz maşını aparmır.
 - **Ayar:** ABS açıq və ya bağlı. Başlanğıc bağlıdır, əsl Nivadakı kimi.
 
 **Yoxlama:** betonda, qarda və buzda 60-dan dayanma yolu, təkərin həqiqətən dayanması.
+
+**Tapılan iki səhv:** Boşluq düyməsi qolu dartırdı, amma əyləc işləmirdi (mərhələ 8-dən bəri). Basılı saxlanan S maşını dayandırıb yarım saniyəyə geri aparırdı.
+
+**Nəticə, 60 km/s-dən dayanma:**
+
+| | Beton | Qar, 10 sm |
+|---|---|---|
+| Yarım əyləc, təkər fırlanır | 13,6 m | 18,3 m |
+| Tam əyləc, təkər kilidli | 17,6 m | 20,8 m |
+| Tam əyləc, ABS ilə | 13,3 m | 18,4 m |
+| Əl əyləci | 28,4 m | 26,9 m |
+| Tam əyləc və sükan: yana | 1,6 m | 2,1 m |
+| Eynisi ABS ilə: yana | 15,6 m | 15,4 m |
+
+Buzda 48 km/s-dən 27 m. Əl əyləci çəkili olanda tam qaz maşını 0,0 m tərpədir; dərin qarda təkər yenə yerində fırlanıb çala qazır. Ölçü: `unreal/brake.mjs`.
 
 ### Mərhələ 3. Zərbə
 - **Toqquşma:** ağaca, divara, daşa dəyəndə gücünə görə 3 səviyyə səs: yüngül toxunma, əzilmə, sərt zərbə. Sürtünmənin ayrı səsi.

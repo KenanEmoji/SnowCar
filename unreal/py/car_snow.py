@@ -72,7 +72,7 @@ if 'logic' in STEPS:
     (if (> (`self.LumpWay`) 0.5) (set `self.LumpWay` {rnd('0.0', '0.2')}) (if (`KismetMathLibrary.RandomBool`) (`self.DropLump` (`self.WheelRL`) -1.0) (else (`self.DropLump` (`self.WheelRR`) 1.0)))))
   ; lumps in the air: from wheels that spin or run fast through deep snow, and from the roof in the wind
   (bind _roof (* (`self.CarSnow`) {clamp('(* 0.12 (- _fast 9.0))', '0.0', '1.0')}))
-  (set `self.ChunkDebt` (`KismetMathLibrary.FMin` 3.0 (+ (`self.ChunkDebt`) (* Dt {sf(f"(* {clamp('(* 8.0 (- (`self.Deep`) 0.08))', '0.0', '1.6')} (+ {clamp('(* 1.1 (- _fast 2.0))', '0.0', '13.0')} (* 26.0 (`self.Spin`))))", '0.0', '(and (`self.Grounded`) (not (`self.SimpleSnow`)))')}))))
+  (set `self.ChunkDebt` (`KismetMathLibrary.FMin` 3.0 (+ (`self.ChunkDebt`) (* Dt {sf(f"(* {clamp('(* 8.0 (- (`self.Deep`) 0.08))', '0.0', '1.6')} (+ {clamp('(* 1.1 (- _fast 2.0))', '0.0', '13.0')} (* 26.0 (`self.Spin`)) (* 1.6 _fast (`self.LockF`))))", '0.0', '(and (`self.Grounded`) (not (`self.SimpleSnow`)))')}))))
   (if (> (`self.ChunkDebt`) 1.0)
     (set `self.ChunkDebt` (- (`self.ChunkDebt`) 1.0))
     (bind _part (select `int` (mod (`self.NextChunk`) 4) :`0` (`self.WheelRL`) :`1` (`self.WheelRR`) :`2` (`self.WheelFL`) :`3` (`self.WheelFR`)))
