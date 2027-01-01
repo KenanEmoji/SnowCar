@@ -1,0 +1,4 @@
+param([string]$Out, [int]$Columns, [Parameter(ValueFromRemainingArguments)][string[]]$Names)
+Add-Type -AssemblyName System.Drawing; $w = [int](1920 / $Columns); $h = [int]($w * 9 / 16); $b = New-Object Drawing.Bitmap 1920, ([int]([math]::Ceiling($Names.Count / $Columns) * $h)); $g = [Drawing.Graphics]::FromImage($b); $g.InterpolationMode = 'HighQualityBicubic'; $g.Clear([Drawing.Color]::White)
+for ($k = 0; $k -lt $Names.Count; $k++) { $i = [Drawing.Image]::FromFile("D:\SnowCarUE\Saved\pics\$($Names[$k]).png"); $g.DrawImage($i, ($k % $Columns) * $w, [math]::Floor($k / $Columns) * $h, $w - 4, $h - 4); $i.Dispose() }
+$c = [Drawing.Imaging.ImageCodecInfo]::GetImageEncoders() | Where-Object MimeType -eq 'image/jpeg'; $p = New-Object Drawing.Imaging.EncoderParameters 1; $p.Param[0] = New-Object Drawing.Imaging.EncoderParameter ([Drawing.Imaging.Encoder]::Quality), 86L; $b.Save($Out, $c, $p)
