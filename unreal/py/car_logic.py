@@ -228,7 +228,7 @@ b.write(f'''
   (`parent.ReceiveBeginPlay`)
   (`self.MakeGlow`) (`self.MakePuffs`) (`self.MakeSnow`)
   ; the template keeps its own place for the bonnet camera, which is inside this car: over the bonnet instead
-  (`SceneComponent.K2_SetRelativeLocation` (`self.FrontSpringArm`) (70.0 0.0 139.0) false false) (`self.StartDriver`)
+  (`SceneComponent.K2_SetRelativeLocation` (`self.FrontSpringArm`) (70.0 0.0 139.0) false false) (set `SpringArmComponent.CameraRotationLagSpeed` (`self.BackSpringArm`) 5.0) (`self.StartDriver`)
   (set `self.LastMark` (`|MakeArray` (0.0 0.0 -999.0) (0.0 0.0 -999.0) (0.0 0.0 -999.0) (0.0 0.0 -999.0)))
   (set `self.MarksReady` true)
   ; the picture starts black. Behind it the cabin is shown once, so that its first sight later does not stop the game

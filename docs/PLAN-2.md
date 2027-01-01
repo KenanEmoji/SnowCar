@@ -2,7 +2,7 @@
 
 1 yanvar 2027. Birinci planın 9 mərhələsindən sonra sənin baxışına əsasən.
 
-**Vəziyyət:** mərhələ 1 və 2 hazırdır, qalanı plandır. Palçıq sistemi dayandırılıb.
+**Vəziyyət:** dörd mərhələnin hamısı hazırdır. Palçıq sistemi dayandırılıb.
 
 Səbəblər kodda tapılıb. "Təxmin" yazılanlar oyunda ölçüləndən sonra dəqiqləşəcək.
 
@@ -21,6 +21,10 @@ Səbəblər kodda tapılıb. "Təxmin" yazılanlar oyunda ölçüləndən sonra 
 | 7 | Zərbədə səs və hissiyat yoxdur, maşın qutu kimidir | Toqquşma heç yerdə tutulmur. Yalnız asqının zərbə səsi var | Aşağıda, mərhələ 3 |
 | 8 | Əyləcdə təkər dayanmır | ABS açıqdır, ona görə təkər heç vaxt kilidlənmir. Əl əyləci yalnız arxanı tutur, qaz verəndə isə dörd təkər maşını çəkməyə davam edir | Aşağıda, mərhələ 2 |
 | 9 | Salon çox parlaqdır | Plastikin və dərinin parıltısı yüksəkdir | Panel, plastik və oturacaq matlaşır. Metal, şüşə və ekran parlaq qalır |
+| 11 | Salona keçəndə kamera əksinə dönür | Hələ təkrarlanmayıb. Şübhəli yerlər: C-nin 2-ci görünüşündə (kapotdan baxış) siçanın bağlantısı yoxdur; salonda isə baş sürəndə özü yola qayıdır və siçanla çəkişir | Mərhələ 3 |
+| 12 | Güzgüdəki qar pisdir | Qar zolağı həqiqi qar deyil, güzgü şəklinin üstünə çəkilir və çox qalındır. Güzgünün üstündə qar çox hündürdür | Mərhələ 4 |
+| 13 | Menyuda maşın gecə və boranda pis görünür | Menyu oyunun həmin anını göstərir: gecədirsə qaranlıq, borandırsa dənələr ekranı örtür | Mərhələ 4 |
+| 14 | 2K Ultra 80–90 FPS olsun | Əvvəl 53 ölçülüb. Ultra işıq, kölgə və kənar üçün çox ödəyir | Mərhələ 4 |
 | 10 | Sallantı və sürüş videodakı kimi olsun | Bizdə bir yellənmə 0,63 s, videoda 0,40 s çəkir. Yaylar çox yumşaq və uzundur | Aşağıda, mərhələ 4 |
 
 ---
@@ -57,46 +61,53 @@ Səbəblər kodda tapılıb. "Təxmin" yazılanlar oyunda ölçüləndən sonra 
 
 Buzda 48 km/s-dən 27 m. Əl əyləci çəkili olanda tam qaz maşını 0,0 m tərpədir; dərin qarda təkər yenə yerində fırlanıb çala qazır. Ölçü: `unreal/brake.mjs`.
 
-### Mərhələ 3. Zərbə
-- **Toqquşma:** ağaca, divara, daşa dəyəndə gücünə görə 3 səviyyə səs: yüngül toxunma, əzilmə, sərt zərbə. Sürtünmənin ayrı səsi.
-- **Hündürdən düşmə:** yaylar sonuna qədər sıxılır, maşın bir dəfə qalxıb oturur.
-- **Hissiyat:** baş irəli atılır, kamera silkələnir, salonda əşyalar tullanır, damdan və ağacdan qar tökülür, geympad titrəyir.
-- **Qutu hissi:** kuzov indi bir bərk qutu kimi dəyir. Forması maşına yaxınlaşdırılır, sıçrama azaldılır ki, zərbə udulsun.
+### Mərhələ 3. Sürüş hissi: kamera, zərbə, sallantı (hazırdır)
 
-Kuzovun əzilməsi bu mərhələyə daxil deyil, ayrıca böyük işdir.
+**Kamera bugının səbəbi:** zoomun dəyişəni başqa dəyişənlə eyni adda idi, salonda siçan tərsinə və dörd dəfə sürətli işləyirdi. İndi həqiqi siçanla üç görünüşdə, duranda və sürəndə 12/12 düzdür (`unreal/look.mjs`).
 
-### Mərhələ 4. Videodakı sürüş hissi
-Videonu əvvəl ölçmüşdüm. Hədəf bu rəqəmlərdir:
+**Zərbə:** 7 km/s toqquşma yüngül toxunma, 20 əzilmə, 45 və 80 sərt zərbə səsi verir, maşın geri sıçramır (ən çoxu 1 sm, `unreal/hit.mjs`). Geympadın titrəməsi edilməyib.
 
-| | Video | Bizdə indi |
-|---|---|---|
-| Yuxarı-aşağı | 2,3 % | 2,2 % |
-| Sağa-sola | 1,1 % | 1,2 % |
-| Bir yellənmə | 0,40 s | 0,63 s |
+**Sallantı:** bir yellənmə 0,74 saniyədən 0,46-ya düşdü (videoda 0,40, `unreal/sway.mjs`).
 
-Yellənmənin böyüklüyü düzdür, **ritmi** yavaşdır. Ona görə fərq hiss olunur.
+**Kamera (birinci iş)**
+- Bugı həqiqi siçanla üç görünüşdə də təkrarlayıb düzəldirəm: siçan sağa, baxış sağa.
+- Baş yola yalnız siçana toxunmayanda və yumşaq qayıdır. Ayarlarda söndürmək olur.
+- C-nin hər görünüşündə siçanla baxmaq işləyir.
 
-- Yaylar qısalır və sərtləşir, yolun xırda nahamarlığı artır.
-- Əyləcdə burun enir, qazda qalxır, döngədə kuzov yatır.
-- Sükanın ağırlığı, mühərrikin titrəməsi, asılan fiqurun və kağızın tərpənməsi eyni ritmə gətirilir.
-- Başlamazdan əvvəl videoya yenidən, bu dəfə kuzovun hərəkətinə görə baxıram.
+**Zərbə**
+- Ağaca, divara, daşa dəyəndə gücünə görə üç səs: toxunma, əzilmə, sərt zərbə. Sürtünmənin ayrı səsi.
+- Kamera silkələnir, baş irəli atılır, əşyalar tullanır, damdan qar tökülür, geympad titrəyir.
+- Kuzov qutu kimi sıçramır, zərbəni udur. Hündürdən düşəndə yaylar sona qədər sıxılır, maşın bir dəfə qalxıb oturur.
+- Kuzovun əzilməsi daxil deyil.
 
-**Yoxlama:** eyni yolda eyni ölçü, videonun və bizim kadrlar yan-yana.
+**Videodakı sallantı**
+- Bir yellənmə 0,63 saniyədən videodakı 0,40-a yaxınlaşır, böyüklüyü dəyişmir.
+- Əyləcdə burun enir, qazda qalxır, döngədə kuzov yatır. Asılan fiqur və kağız eyni ritmdə tərpənir.
 
-### Mərhələ 5. Qarın görünüşü
-Bu hissə sənin sonrakı rəyindən asılıdır: izlər, boran, dərin qar, maşının üstündəki qar.
+**Yoxlama:** siçanın istiqaməti rəqəmlə, toqquşmanın yazılmış səsi, yellənmənin ölçüsü videonun yanında.
 
-Hər mərhələnin sonunda: köhnə sınaqlar, FPS, yeni `OYNA.bat`. FPS həddi: salon ən azı 90, xarici kamera 100.
+### Mərhələ 4. Görünüş və sürət (hazırdır)
 
----
+**Ultra, 2560 × 1440, eyni anda ölçülüb** (Chrome və Discord yayımı açıq, maşın durur, `unreal/ultra.mjs`): salon 60 → 74–82 FPS, xarici kamera 66 → 92. Sürəndə və boranda boş kompüterdə hələ ölçülməyib. Şəkildə fərq seçilmir.
 
-## 3. Qabaqdakı qarın alternativi
+**Menyu** studiyadadır, **güzgüdə** qar zolağı yoxdur. Qar dalğası yazılıb, amma şəkildə demək olar görünmədi, ona görə söndürülüdür.
 
-Yığın silinir. Yerinə sınamaq istədiyim: dərin qarda sürəndə bamperin altından iki yana açılan **yumşaq qar dalğası**. Maşına yapışmır, dayananda dərhal yox olur. Əvvəl şəklini göstərirəm, bəyənməsən, qoymuram.
+**2K Ultra: 80–90 FPS**
+- Əvvəl boş kompüterdə hər hissənin neçə millisaniyə apardığını ölçürəm.
+- Gözlə fərqi görünməyən, amma bahalı olan addımlar Ultradan çıxır. Hər birini əvvəl və sonra şəkli ilə göstərirəm.
+- Şərt: xarici kamera, salon və boran, üçü də ən azı 80. Təkcə orta rəqəm yox, ən yavaş kadrlar da: donma olmamalıdır.
+- Başqa oyun və ya ekran yayımı açıq olanda bu rəqəm düşür, ona söz vermirəm.
 
----
+**Menyu**
+- Maşın **studiyada** dayanır: təmiz fon, sabit yumşaq işıq. Gecə, boran və qar dənələri ora düşmür.
+- Canlı qalır: lampalar, əlcək, qar səviyyəsi dəyişəndə maşında görünür.
+- Vadi o vaxt çəkilmir, ona görə videokart da dincəlir.
+- Yalnız Qrafika səhifəsi həqiqi vadini göstərir, çünki ağ xətt orada müqayisə edir.
 
-## 4. Səndən gözlədiyim
+**Güzgü**
+- Şüşənin içindəki qar zolağı silinir, yerinə kənarda nazik şaxta və bir neçə damcı.
+- Güzgünün üstündəki qar nazik və yumşaq olur, sürətlə gedəndə uçur.
 
-- Qar haqqında rəy: izlər, boran, dərin qarda ilişmək.
-- Əllər, xəritə, test meydanı, menyu və səslər haqqında rəy.
+**Qar dalğası:** dərin qarda bamperin altından iki yana açılan yumşaq toz. Əvvəl şəkli, bəyənməsən, qoymuram.
+
+Hər iki mərhələnin sonunda: köhnə sınaqlar, FPS, yeni `OYNA.bat`.

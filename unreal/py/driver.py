@@ -68,7 +68,7 @@ if 'logic' in STEPS:
     b.var('Integer', 'Spot', 'Seen', 'Let', 'HoldJob', 'PressJobR', 'PressJobL', 'LookTurn'); b.var('Boolean', 'Holding', 'FiredR', 'FiredL'); b.var('Float', 'PressTimeR', 'PressTimeL', 'HeldTime', 'Near'); b.var('Array of Name', 'BoneNames'); b.var('Integer', 'LeverGear', 'LeverFrom', 'WantGear'); b.var('Transform Structure', 'Aim', 'Finger'); b.var('MaterialInstanceDynamic Object Reference', 'GloveL', 'GloveR')
     b.var('Float', 'SteerNow', 'SteerSoft', 'WheelTurn', 'Steady', 'Linger', 'LastShift', 'SinceShift', 'Home', 'LeverP', 'LeverWait', 'LegSide', 'LegPush', 'GloveSnow', 'GloveWet', 'LookYaw', 'LookPitch', 'LookIdle', 'Glance', 'MouseSpeed', 'MouseWay', 'StickX', 'StickY', 'SeatUp')
     # belt: 0 nothing, 1 the hand goes to the tongue or the buckle, 2 it pulls the strap across, 3 a moment of rest. Head: how strongly it moves up and down, sideways, leans and feels a hit
-    b.var('Boolean', 'HasBelt', 'Belted', 'BeltAsked', 'TongueHeld', 'HeadOn'); b.var('Integer', 'BeltStep', 'BeltAt'); b.var('Float', 'BeltTime', 'BeltFly', 'HeadUp', 'HeadSide', 'HeadLean', 'HeadHit', 'Near', 'Gaze', 'BeltYaw', 'BeltPitch'); b.var('Vector Structure', 'Ring', 'Hang', 'Buckle', 'Floor', 'TongueAt', 'HeadAt', 'HeadSpeed', 'Felt', 'SeatSpeed'); b.var('Array of Transform Structure', 'BeltHands')
+    b.var('Boolean', 'LookBack', 'HasBelt', 'Belted', 'BeltAsked', 'TongueHeld', 'HeadOn'); b.var('Integer', 'BeltStep', 'BeltAt'); b.var('Float', 'BeltTime', 'BeltFly', 'HeadUp', 'HeadSide', 'HeadLean', 'HeadHit', 'Closer', 'Gaze', 'BeltYaw', 'BeltPitch'); b.var('Vector Structure', 'Ring', 'Hang', 'Buckle', 'Floor', 'TongueAt', 'HeadAt', 'HeadSpeed', 'Felt', 'SeatSpeed'); b.var('Array of Transform Structure', 'BeltHands')
     for s in 'LR': b.var('Float', f'Th{s}', f'Go{s}', f'Time{s}', f'Loose{s}', f'Flex{s}', f'Place{s}'); b.var('Integer', f'Job{s}'); b.var('Transform Structure', f'From{s}', f'Now{s}')
     b.fn('RimAt', 'FingerAt', 'SpokeAt', 'GoodHold', 'SameGate', 'SendL', 'SendR', 'TurnL', 'TurnR', 'HoldL', 'HoldR', 'SleeveL', 'SleeveR', 'MoveWheel', 'MoveLever', 'MoveJobs', 'MoveFeet', 'PressR', 'PressL', 'LookFor', 'Click', 'Unclick', 'MoveBelt', 'MoveHead', 'LookAround', 'AskGear', 'AskPress', 'AskBelt', 'ApplyGlove', 'Sit', 'Move')
     TL = lambda a, c, t: f'(`KismetMathLibrary.TLerp` {a} {c} {t} "QuatInterp")'; at = lambda arr, i: f'(`KismetArrayLibrary.Array_Get` (`self.{arr}`) {i})'; gate = lambda g: at('Gates', f'(`KismetMathLibrary.Clamp` (+ 1 {g}) 0 (`self.GateLast`))')
@@ -291,7 +291,7 @@ if 'logic' in STEPS:
 ''')
     strap = lambda n, a: f'(bind _d{n} (- (`self.TongueAt`) {a})) (`SceneComponent.K2_SetRelativeLocationAndRotation` (`self.{n}`) {a} (`KismetMathLibrary.MakeRotFromXZ` _d{n} (1.0 0.0 0.35)) false false) (`SceneComponent.SetRelativeScale3D` (`self.{n}`) {vec(f"(* 0.01 (`KismetMathLibrary.VSize` _d{n}))", "1.0", "1.0")})'
     # how the head answers. x forwards, y sideways, z up: cm it moves for the car's acceleration; spring: 2.3 to 3.2 swings a second; brake: how fast a swing dies
-    HEAD = dict(x=1.35, y=1.9, z=2.5, hit=0.8, spring=(200.0, 260.0, 400.0), brake=(9.0, 9.0, 8.0))
+    HEAD = dict(x=1.35, y=1.9, z=1.5, hit=0.8, spring=(200.0, 260.0, 400.0), brake=(9.0, 9.0, 8.0))
     card = lambda n: f'(`{CARD}.{n}` (`self.Card`))'; copy = lambda *names: ' '.join(f'(set `self.{n}` {card(n)})' for n in names)
     b.write(f'''
 (fn `MoveHead`
@@ -359,8 +359,8 @@ if 'logic' in STEPS:
   ; the mouse turns the head. While driving it comes back to the road by itself
   (bind _pc (`GameplayStatics.GetPlayerController` 0)) (bind (_mx _my) (`PlayerController.GetInputMouseDelta` _pc))
   (if (or (> (+ {ab("_mx")} {ab("_my")} {ab("(`self.StickX`)")} {ab("(`self.StickY`)")}) 0.02) (and (>= (`self.Spot`) 0) (< (`self.LookIdle`) 1.2) (`self.Holding`))) (set `self.LookIdle` 0.0) (else (set `self.LookIdle` (+ Dt (`self.LookIdle`)))))
-  (set `self.LookYaw` {clamp("(+ (`self.LookYaw`) (* 2.0 (- 1.0 (* 0.6 (`self.Near`))) (`self.MouseSpeed`) _mx) (* 130.0 Dt (`self.StickX`)))", "-128.0", "128.0")}) (set `self.LookPitch` {clamp("(+ (`self.LookPitch`) (* 1.8 (- 1.0 (* 0.6 (`self.Near`))) (`self.MouseSpeed`) (`self.MouseWay`) _my) (* 90.0 Dt (`self.StickY`)))", "-62.0", "38.0")})
-  (if (and (> (`self.LookIdle`) {sf('3.0', '1.3', '(>= (`self.Spot`) 0)')}) (> (`KismetMathLibrary.VSize` (`Actor.GetVelocity` (`self.Car`))) 250.0)) (set `self.LookYaw` (`KismetMathLibrary.FInterpTo` (`self.LookYaw`) 0.0 Dt 3.2)) (set `self.LookPitch` (`KismetMathLibrary.FInterpTo` (`self.LookPitch`) 0.0 Dt 3.2)))
+  (set `self.LookYaw` {clamp("(+ (`self.LookYaw`) (* 2.0 (- 1.0 (* 0.6 (`self.Closer`))) (`self.MouseSpeed`) _mx) (* 130.0 Dt (`self.StickX`)))", "-128.0", "128.0")}) (set `self.LookPitch` {clamp("(+ (`self.LookPitch`) (* 1.8 (- 1.0 (* 0.6 (`self.Closer`))) (`self.MouseSpeed`) (`self.MouseWay`) _my) (* 90.0 Dt (`self.StickY`)))", "-62.0", "38.0")})
+  (if (and (`self.LookBack`) (> (`self.LookIdle`) 3.0) (> (`KismetMathLibrary.VSize` (`Actor.GetVelocity` (`self.Car`))) 250.0)) (set `self.LookYaw` (`KismetMathLibrary.FInterpTo` (`self.LookYaw`) 0.0 Dt 2.2)) (set `self.LookPitch` (`KismetMathLibrary.FInterpTo` (`self.LookPitch`) 0.0 Dt 2.2)))
   ; the eyes follow the hand down to the lever for a moment
   (set `self.Glance` (`KismetMathLibrary.FInterpTo` (`self.Glance`) {sf("1.0", "0.0", "(== (`self.JobR`) 1)")} Dt 5.0))
   (bind _far (`KismetMathLibrary.FMax` 0.0 (/ (- {ab("(`self.LookYaw`)")} 40.0) 88.0))) (bind _turn (* _far (`KismetMathLibrary.SignOfFloat` (`self.LookYaw`))))
@@ -398,4 +398,4 @@ if 'logic' in STEPS:
       (if (!= (`self.BeltStep`) 0) (if (< (`self.BeltStep`) 3) (set `self.Belted` (not (`self.Belted`)))) (set `self.BeltStep` 0) (set `self.TongueHeld` false) (set `self.BeltFly` 1.0) (set `self.JobL` 0) (set `self.GoL` 1.0))
       (`SceneComponent.SetVisibility` (links (`self.Belt`) (`self.Tongue`) (`self.Strap`) (`self.Strap2`)) false false) (set `self.LookYaw` 0.0) (set `self.LookPitch` 0.0) (set `self.Shifted` false) (set `self.Linger` 0.0))))
 ''')
-    b.finish(Done=-1, Let=-1, Spot=-1, BoneNames=T['bones'], HeadUp=1.0, HeadSide=1.0, HeadLean=1.0, HeadHit=1.0, MouseSpeed=1.0, MouseWay=1.0)
+    b.finish(Done=-1, Let=-1, Spot=-1, BoneNames=T['bones'], HeadUp=1.0, HeadSide=1.0, HeadLean=1.0, HeadHit=1.0, LookBack=True, MouseSpeed=1.0, MouseWay=1.0)

@@ -1,10 +1,10 @@
 """How the car sounds, with the numbers of src/audio.js. Run before car_logic.py, which calls it every frame."""
 from bp import *
 b = Bp('BP_Niva'); G = {k: v['gain'] for k, v in json.load(open(f'{IMPORT}/snd/sounds.json')).items()}
-b.var('Boolean', 'Grounded', 'Muted', 'Lit', 'WasLit'); b.var('Integer', 'SoundGear'); b.var('Float', 'LoadNow', 'SnowNow', 'Level', 'Ground', 'Volume', 'Slope', 'Bite', 'Hold', 'Loose', 'BrakeMost', 'Push'); b.var('Boolean', 'Icy'); b.var('Float', 'VolE', 'VolT', 'VolW', 'VolS', 'VolR', 'LevelS', 'Shut', 'SteerWas', 'RimMove', 'RattleWait', 'WipeWas', 'Jolt', 'ThumpWait', 'LockF', 'LockR'); b.var('Boolean', 'HandWas'); b.var('Vector Structure', 'JoltSpeed'); b.var('Vector Structure', 'Normal'); b.fn('MoveSound', 'FeelGround', 'MoveCabinSound', 'Tape')
+b.var('Boolean', 'Grounded', 'Muted', 'Lit', 'WasLit'); b.var('Integer', 'SoundGear'); b.var('Float', 'LoadNow', 'SnowNow', 'Level', 'Ground', 'Volume', 'Slope', 'Bite', 'Hold', 'Loose', 'BrakeMost', 'Push'); b.var('Boolean', 'Icy'); b.var('Float', 'VolE', 'VolT', 'VolW', 'VolS', 'VolR', 'LevelS', 'Shut', 'SteerWas', 'RimMove', 'RattleWait', 'WipeWas', 'Jolt', 'ThumpWait', 'Scrape', 'LockF', 'LockR'); b.var('Boolean', 'HandWas'); b.var('Vector Structure', 'JoltSpeed'); b.var('Vector Structure', 'Normal'); b.fn('MoveSound', 'FeelGround', 'MoveCabinSound', 'Tape')
 M = f'{ROOT}/Materials'; mv = '(`self.Chaos Wheeled Vehicle Movement Component`)'; path = lambda n: f'"{ROOT}/Sounds/{n}.{n}"'
 clamp = lambda v, lo, hi: f'(`KismetMathLibrary.FClamp` {v} {lo} {hi})'; sf = lambda a, c, k: f'(`KismetMathLibrary.SelectFloat` {a} {c} {k})'
-CHANNEL = dict(EngineIdle='VolE', EngineLoad='VolE', WindSound='VolW', SnowSound='VolT', SkidSound='VolT', WindowSound='VolS', DeepSound='VolT', ThinSound='VolT', IceSound='VolT', RoadSound='VolT', LeatherSound='VolS') # the sliders of the settings
+CHANNEL = dict(EngineIdle='VolE', EngineLoad='VolE', WindSound='VolW', SnowSound='VolT', SkidSound='VolT', WindowSound='VolS', DeepSound='VolT', ThinSound='VolT', IceSound='VolT', RoadSound='VolT', LeatherSound='VolS', ScrapeSound='VolT') # the sliders of the settings
 vol = lambda part, v, name: f'(`AudioComponent.SetVolumeMultiplier` (`self.{part}`) (* (`self.Level`) (`self.{CHANNEL[part]}`) (/ {v} {G[name]:.4f})))'
 pitch = lambda part, v: f'(`AudioComponent.SetPitchMultiplier` (`self.{part}`) {v})'
 click = lambda name, v='1.0': f'(`GameplayStatics.PlaySound2D` {path(name)} (* (`self.LevelS`) (/ {v} {G[name]:.4f})))'
@@ -47,6 +47,8 @@ b.write(f'''
   {vol('LeatherSound', f'(* {sf("0.17", "0.0", "(`self.Inside`)")} (`self.RimMove`))', 'S_Leather')} {pitch('LeatherSound', '(+ 0.85 (* 0.35 (`self.RimMove`)))')}
   ; the handbrake: teeth on the way up, a knock when it drops
   (if (!= (`self.HandOn`) (`self.HandWas`)) (set `self.HandWas` (`self.HandOn`)) (if (`self.HandOn`) {click('S_Ratchet', sf('1.5', '0.2', '(`self.Inside`)'))} (else {click('S_RatchetOff', sf('1.3', '0.2', '(`self.Inside`)'))})))
+  ; metal along something: for as long as they touch and the car moves
+  (set `self.Scrape` (- (`self.Scrape`) Dt)) {vol('ScrapeSound', f'(* {sf(str(round(0.3 * G["S_Scrape"], 4)), "0.0", "(> (`self.Scrape`) 0.0)")} {clamp(f"(/ (- {speed} 0.8) 8.0)", "0.0", "1.0")})', 'S_Scrape')}
   ; every stroke of the wipers: rubber over the glass, a knock at the turn
   (if (and (> (`self.WipePhase`) 0.0) (or (== (`self.WipeWas`) 0.0) (< (`self.WipePhase`) (`self.WipeWas`)))) {click('S_WiperStroke', sf('0.85', '0.12', '(`self.Inside`)'))})
   (set `self.WipeWas` (`self.WipePhase`))

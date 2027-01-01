@@ -36,9 +36,10 @@ if 'logic' in STEPS:
     niva = EAL.load_asset(f'{ROOT}/Blueprints/BP_Niva'); P = Parts(niva, 'Mesh'); mesh = lambda n: EAL.load_asset(f'{ROOT}/Meshes/{n}'); LUMPS, CHUNKS = 640, 70
     P.add('SnowCap', unreal.StaticMeshComponent, static_mesh=mesh('SM_Snow_Cap'), cast_shadow=False, visible=False); P.add('SnowHeap', unreal.StaticMeshComponent, static_mesh=mesh('SM_Snow_Heap'), relative_location=unreal.Vector(186, 0, 0), cast_shadow=False, visible=False, bounds_scale=1.5)
     P.add('RoofTail', unreal.StaticMeshComponent, relative_location=unreal.Vector(-110, 0, 196)) # where the powder leaves the roof
+    for n, y in (('BowL', -62), ('BowR', 62)): P.add(n, unreal.StaticMeshComponent, relative_location=unreal.Vector(178, y, 30)) # where the bumper parts deep snow
     free = dict(cast_shadow=False, absolute_location=True, absolute_rotation=True, absolute_scale=True, affect_distance_field_lighting=False, affect_dynamic_indirect_lighting=False)
     P.add('Lumps', unreal.InstancedStaticMeshComponent, static_mesh=mesh('SM_Snow_Lump'), **free); c = P.add('Chunks', unreal.InstancedStaticMeshComponent, static_mesh=mesh('SM_Snow_Lump'), num_custom_data_floats=6, bounds_scale=8.0, **free); c.set_material(0, EAL.load_asset(f'{MATS}/M_SnowChunk')); P.save()
-    b = Bp('BP_Niva'); b.var('Integer', 'NextLump', 'NextChunk'); b.var('Float', 'LumpWay', 'ChunkDebt', 'DepthWas', 'CarSnow', 'SlabWait', 'PaceWas', 'Pull'); b.var('Boolean', 'SimpleSnow'); b.fn('MakeSnow', 'Chunk', 'DropLump', 'MoveSnow')
+    b = Bp('BP_Niva'); b.var('Integer', 'NextLump', 'NextChunk'); b.var('Float', 'LumpWay', 'ChunkDebt', 'DepthWas', 'CarSnow', 'SlabWait', 'PaceWas', 'Pull'); b.var('Boolean', 'SimpleSnow', 'BowWave'); b.var('Float', 'BowDebt'); b.fn('MakeSnow', 'Chunk', 'DropLump', 'MoveSnow')
     rnd = lambda lo, hi: f'(`KismetMathLibrary.RandomFloatInRange` {lo} {hi})'; mv = '(`self.Chaos Wheeled Vehicle Movement Component`)'; flag = lambda n, v: f'(`SceneComponent.SetVisibility` (`self.{n}`) {v} false)'
     data = ['(`GameplayStatics.GetTimeSeconds`)', f"(* Size {rnd('0.45', '1.15')})", f"(+ (* 0.55 _vx) (* _fx Back) {rnd('-1.1', '1.1')})", f"(+ (* 0.55 _vy) (* _fy Back) {rnd('-1.1', '1.1')})", f"(+ Up {rnd('0.0', '1.6')})", rnd('0.0', '1.0')]
     b.write(f'''
@@ -79,6 +80,10 @@ if 'logic' in STEPS:
     (`self.Chunk` (- (`SceneComponent.K2_GetComponentLocation` _part) (* (`self.GetActorForwardVector`) 24.0) (0.0 0.0 22.0)) 0.10 (+ (* 0.25 _fast) (* 6.0 (`self.Spin`))) (+ 1.1 (* 0.10 _fast) (* 1.6 (`self.Spin`)))))
   (if (< (`KismetMathLibrary.RandomFloat`) (* Dt 16.0 _roof))
     (`self.Chunk` (`KismetMathLibrary.TransformLocation` (`self.GetTransform`) {vec(rnd('-130.0', '10.0'), rnd('-55.0', '55.0'), '172.0')}) 0.16 (* 0.5 _fast) 0.8) (`self.Puff` (`self.RoofTail`) 0.35))
+  ; a wave of powder on both sides of the bumper in deep snow: only while the car moves, nothing stays on it. Off until the player has seen it and likes it
+  (bind _wave (* {clamp('(* 9.0 (- (`self.Deep`) 0.12))', '0.0', '1.0')} {clamp('(* 0.16 (- _v 2.0))', '0.0', '1.0')} (- 1.0 (* 0.8 (`self.Packed`)))))
+  (if (and (`self.BowWave`) (`self.Grounded`) (> _wave 0.05)) (set `self.BowDebt` (+ (`self.BowDebt`) (* Dt 34.0 _wave)))
+    (if (> (`self.BowDebt`) 1.0) (set `self.BowDebt` 0.0) (`self.Puff` (`self.BowL`) (+ 0.35 (* 0.5 _wave))) (`self.Puff` (`self.BowR`) (+ 0.35 (* 0.5 _wave)))))
   ; a slab slides off the roof when the car brakes hard or hits a bump with a thick layer on it
   (set `self.SlabWait` (- (`self.SlabWait`) Dt)) (set `self.Pull` (/ (- (`self.PaceWas`) _v) (`KismetMathLibrary.FMax` 0.002 Dt))) (set `self.PaceWas` _v)
   (if (and (> (`self.CarSnow`) 0.30) (< (`self.SlabWait`) 0.0) (> _fast 2.0) (or (> (`self.Pull`) 3.2) (> (`self.Jolt`) 34.0)))

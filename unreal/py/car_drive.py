@@ -2,7 +2,7 @@
 Run after car_sound.py (it needs FeelGround) and before car_logic.py, which calls Handling every frame. The numbers are editable on BP_Niva."""
 from bp import *
 b = Bp('BP_Niva'); mv = '(`self.Chaos Wheeled Vehicle Movement Component`)'
-b.var('Boolean', 'Grounded', 'Held', 'Rest', 'Honest', 'NoHole', 'Abs', 'Pressed0', 'Foot', 'HandOn'); b.var('Float', 'GroundDamping', 'AirDamping', 'TurnForce', 'TurnGrip', 'SnowDrag', 'LockF', 'LockR', 'RollF', 'RollR', 'RearSlide', 'DriftSlide', 'FrontGrip'); b.fn('Handling', 'FeelSnow', 'Motor', 'Digging', 'LockWheels')
+b.var('Boolean', 'Grounded', 'Held', 'Rest', 'Honest', 'NoHole', 'Abs', 'Pressed0', 'Foot', 'HandOn'); b.var('Vector Structure', 'LeanWas', 'Lean'); b.var('Float', 'GroundDamping', 'AirDamping', 'TurnForce', 'TurnGrip', 'SnowDrag', 'LockF', 'LockR', 'RollF', 'RollR', 'LeanPitch', 'LeanRoll', 'RearSlide', 'DriftSlide', 'FrontGrip'); b.fn('Handling', 'FeelSnow', 'Motor', 'Digging', 'LockWheels')
 b.var('Float', 'Deep', 'Packed', 'Glazed', 'Spin', 'SpinTurn', 'Dig', 'DigWas', 'DigMost', 'DigWay', 'SpinTime', 'StandTime', 'WheelNow', 'EnginePower', 'Fallen', 'StuckTime'); b.var('Vector Structure', 'DigAt'); b.var('Array of Float', 'WheelPack')
 air = ' '.join(f'(`ChaosVehicleWheel.IsInAir` (`KismetArrayLibrary.Array_Get` (`ChaosWheeledVehicleMovementComponent.Wheels` {mv}) {i}))' for i in range(4))
 clamp = lambda v, lo, hi: f'(`KismetMathLibrary.FClamp` {v} {lo} {hi})'; sf = lambda a, c, k: f'(`KismetMathLibrary.SelectFloat` {a} {c} {k})'; ab = lambda v: f'(`KismetMathLibrary.Abs` {v})'
@@ -101,7 +101,7 @@ b.write(f'''
   ; brakes: as much as the ground takes, a little more of it in front
   ; a sliding tyre holds worse than one that just does not slide, on ice much worse. Only loose snow it pushes together in front of itself and stops a little sooner
   (bind _slide (- 1.0 (* (`self.LockF`) {mix(sf('-0.05', '0.18', '(> (`self.Deep`) 0.06)'), '0.35', '(`self.Glazed`)')})))
-  (bind _bite (* 123.7 _slide {mix('(`self.BrakeMost`)', '1.8', '(`self.Glazed`)')}))
+  (bind _bite (* 136.0 _slide {mix('(`self.BrakeMost`)', '1.8', '(`self.Glazed`)')}))
   (for _i (range 4) (`ChaosWheeledVehicleMovementComponent.SetWheelMaxBrakeTorque` {mv} _i (* _bite {sf('1.12', '0.88', '(< _i 2)')})))
   (bind _gas (`ChaosVehicleMovementComponent.GetThrottleInput` {mv}))
   (bind _brake (`ChaosVehicleMovementComponent.GetBrakeInput` {mv}))
@@ -126,6 +126,10 @@ b.write(f'''
     (bind _slow (+ {sf('(* 3.2 ' + clamp('_v', '-1.0', '1.0') + ')', '0.0', '(`self.Rest`)')} (* _v (+ {sf('0.0', '0.06', '(> (+ _gas _brake) 0.05)')} (* (`self.SnowDrag`) (`self.Ground`))))
       (* 11.0 (`KismetMathLibrary.MultiplyMultiply_FloatFloat` (`KismetMathLibrary.FMax` 0.0001 (`self.Deep`)) 1.2) (- 1.0 (* 0.6 (`self.Packed`))) {clamp('(* 1.5 _v)', '-1.0', '1.0')})))
     (`PrimitiveComponent.AddForce` (`self.Mesh`) (* (`self.GetActorForwardVector`) (* -100.0 _slow)) "None" true)
+    ; the weight of the body leans: the nose dives under the brakes and lifts with the gas, and the car leans out of a bend. The springs carry it back
+    (set `self.Lean` (`KismetMathLibrary.VInterpTo` (`self.Lean`) (`KismetMathLibrary.ClampVectorSize` (`KismetMathLibrary.LessLess_VectorRotator` (* (- (* 0.01 (`self.GetVelocity`)) (`self.LeanWas`)) (/ 1.0 (`KismetMathLibrary.FMax` 0.002 Dt))) (`self.K2_GetActorRotation`)) 0.0 10.0) Dt 9.0))
+    (bind (_lx _ly _lz) (`KismetMathLibrary.BreakVector` (`self.Lean`)))
+    (`PrimitiveComponent.AddTorqueInRadians` (`self.Mesh`) (+ (* (`self.GetActorRightVector`) (* -1.0 (`self.LeanPitch`) _lx)) (* (`self.GetActorForwardVector`) (* (`self.LeanRoll`) _ly))) "None" true)
     ; turning: the yaw the steering asks for, as far as the ground can give it
     (bind _angle (* _steer (- 1.0 (`self.LockF`)) {clamp(f'(- 0.6 (* 0.01265 {ab("_v")}))', '0.17', '0.6')}))
     (bind _limit (/ (* (`self.TurnGrip`) (- 1.0 (* 0.28 (`self.Glazed`))) {sf('1.75', '1.0', '_hand')}) (`KismetMathLibrary.FMax` 8.0 {ab('_v')})))
@@ -133,6 +137,7 @@ b.write(f'''
     (bind (_wx _wy _wz) (`KismetMathLibrary.BreakVector` (`PrimitiveComponent.GetPhysicsAngularVelocityInRadians` (`self.Mesh`) "None")))
     (if (> {ab('_v')} 0.8)
       (`PrimitiveComponent.AddTorqueInRadians` (`self.Mesh`) (`KismetMathLibrary.MakeVector` 0.0 0.0 (* (`self.TurnForce`) (- _want _wz))) "None" true)))
+  (set `self.LeanWas` (* 0.01 (`self.GetVelocity`)))
   ; a firm stop: the car stays put without any pedal. Brakes held to a standstill keep it there: for reverse the pedal must be let go and pressed again. On a slope above 12 degrees it needs the brake or the handbrake, and the ground must be able to hold it
   (bind _braked (or _hand (> _brake 0.05))) (bind _holds (> (`self.Hold`) (`KismetMathLibrary.DegTan` (`self.Slope`))))
   (bind _still (< {ab('_v')} 0.45))
@@ -146,7 +151,7 @@ b.write(f'''
   (if (and (`self.Grounded`) (not _holds) _braked (< (`self.Hold`) 1.0)) (`PrimitiveComponent.AddForce` (`self.Mesh`) (* (`self.GetVelocity`) (* -1.0 (`KismetMathLibrary.FMin` 3.0 (/ 340.0 (`KismetMathLibrary.FMax` 1.0 _speed))))) "None" true))
   (`ChaosVehicleMovementComponent.SetParked` {mv} (`self.Held`)))
 ''')
-b.finish(GroundDamping=0.4, AirDamping=1.6, EnginePower=150.0, DigMost=1.0, WheelNow=38.5, TurnForce=6.0, TurnGrip=11.5, SnowDrag=0.05, RearSlide=3.3, DriftSlide=2.0, FrontGrip=3.25)
+b.finish(GroundDamping=0.4, AirDamping=1.6, EnginePower=150.0, DigMost=1.0, LeanPitch=0.5, LeanRoll=1.2, WheelNow=38.5, TurnForce=6.0, TurnGrip=11.5, SnowDrag=0.05, RearSlide=3.3, DriftSlide=2.25, FrontGrip=3.25)
 # the controller moves the pedals and the wheel at the speeds of the settings, so the engine's own delays are switched off
 niva = EAL.load_asset(f'{ROOT}/Blueprints/BP_Niva'); m = unreal.get_default_object(unreal.load_object(None, f'{ROOT}/Blueprints/BP_Niva.BP_Niva_C')).get_component_by_class(unreal.ChaosWheeledVehicleMovementComponent)
 for n in ('throttle_input_rate', 'brake_input_rate', 'steering_input_rate'): r = m.get_editor_property(n); r.import_text('(RiseRate=1000.0,FallRate=1000.0,InputCurveFunction=LinearFunction)'); m.set_editor_property(n, r)

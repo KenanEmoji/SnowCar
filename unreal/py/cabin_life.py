@@ -26,9 +26,10 @@ P.save()
 b = Bp('BP_Niva'); b.var(f'{DRIVER} Object Reference', 'Driver'); b.var(f'{CARD} Object Reference', 'Card')
 b.var('Boolean', 'MapOn', 'Inside', 'HandOn', 'WantLeft', 'WantRight', 'Hazard', 'SeatWas', 'HandKey', 'HandLatch', 'AirUp', 'RoofOn', 'AskMap', 'BeltBell', 'English'); b.var('Integer', 'WipeMode', 'Station', 'LastStation', 'Heard', 'Fan'); b.var('Integer', 'MirrorMode', 'CamIndex', 'MirrorTurn', 'Signal', 'Beam'); b.var('Vector Structure', 'SpeedWas', 'Accel')
 b.var('Float', 'Km', 'Volume', 'Level', 'SwingX', 'SwingY', 'SwingVX', 'SwingVY', 'SlideX', 'SlideY', 'SlideVX', 'SlideVY', 'WipePhase', 'WinLeft', 'FrostNow', 'CarSnow', 'ChimeAge', 'ChimeWait', 'GoalL', 'GoalR', 'LatchTime', 'WipeDry', 'TurnFan', 'TurnAir', 'TurnRadio', 'TurnLight', 'Music')
-b.var('String', 'Name'); b.fn('StartDriver', 'AskPress', 'Pressed', 'Released', 'NameOf', 'MoveKnobs', 'MoveItems', 'MoveFaces', 'MoveMirrors', 'MoveDriver')
+b.var('String', 'Name'); b.fn('StartDriver', 'AskPress', 'Pressed', 'Released', 'NameOf', 'MoveKnobs', 'MoveItems', 'MoveFaces', 'MoveMirrors', 'MoveDriver', 'MoveHits'); b.var('Float', 'HitWait', 'Struck', 'Shake', 'HitMost', 'Scrape', 'VolT'); b.var('Vector Structure', 'HitSpeed')
 D_ = '(`self.Driver`)'; tell = lambda n, v: f'(set `{DRIVER}.{n}` {D_} {v})'
 own = lambda n: snd(n).replace('(`self.Level`)', f"{dict(S_Lever=1.8, S_Knob=1.4).get(n, 1.0)} (`self.LevelS`)") # buttons and signals have their own slider
+hitsnd = lambda n, v: f'(`GameplayStatics.PlaySound2D` "{ROOT}/Sounds/{n}.{n}" (* (`self.Level`) (`self.VolT`) {v}))' # v: how much of the file's full loudness
 hidden = lambda i: [f'(`self.{n}`)' for n in ('Glass', 'Film', 'MirrorPods', 'MirrorStalk', 'Mirror0', 'Mirror1', 'Mirror2', 'ItemPhone', 'Charm', 'Wiper0', 'Wiper1') + (('DoorGlassL', 'DoorGlassR') if i else ())] + [f'(`{DRIVER}.{n}` {D_})' for n in ('HandL', 'HandR', 'ArmL', 'ArmR', 'DriverBody', 'DriverLeg', 'Belt', 'Tongue', 'Strap', 'Strap2')]
 chain = ' '.join(f'(`SceneCaptureComponent.HideComponent` (`self.MirrorCam{i}`) {n})' for i in range(3) for n in hidden(i))
 d = C['nodes']['ItemPapers']; sheet = pos(d['p']).to_tuple(); sheetr = rot(d['q']).rotator(); ph = C['nodes']['ItemPhone']; phr = rot(ph['q']).rotator()
@@ -93,6 +94,32 @@ b.write(f'''
   (params (Which :type Integer))
   ; in the cabin the driver's finger presses the button when it is free. Seen from outside it works at once
   (if (`self.Inside`) (`{DRIVER}.AskPress` {D_} Which) (else (`self.Pressed` Which))))
+(fn `MoveHits`
+  (params (Dt :type Float))
+  ; a hit is speed that is gone at once, more than any brake takes. Up and down belongs to the springs (Jolt) and is left out. Struck: metres per second lost within this frame
+  (bind _was (`self.HitSpeed`)) (bind _now (* 0.01 (`self.GetVelocity`))) (bind _up (`self.GetActorUpVector`)) (bind _lost (- _now _was)) (bind _flat (- _lost (* _up (`KismetMathLibrary.Dot_VectorVector` _lost _up))))
+  (set `self.HitWait` (- (`self.HitWait`) Dt)) (set `self.Struck` (`KismetMathLibrary.VSize` _flat))
+  (if (and (> (`self.Struck`) (+ 0.25 (* 32.0 Dt))) (< (`KismetMathLibrary.VSize` _now) (`KismetMathLibrary.VSize` _was)) (> (`GameplayStatics.GetTimeSeconds`) 2.5))
+    (set `self.HitMost` (`self.Struck`))
+    ; sheet metal gives way: most of what would throw the car back is swallowed
+    (bind _dir (`KismetMathLibrary.Normal` _was 0.0001)) (bind _back (`KismetMathLibrary.Dot_VectorVector` _now _dir))
+    (if (< _back 0.0) (`PrimitiveComponent.AddImpulse` (`self.Mesh`) (* _dir (* -80.0 _back)) "None" true))
+    (set `self.Shake` {clamp('(`KismetMathLibrary.FMax` (`self.Shake`) (* 0.13 (`self.Struck`)))', '0.0', '1.0')})
+    ; the head flies on, the things in the cabin too
+    (bind _in (`KismetMathLibrary.LessLess_VectorRotator` _flat (`self.K2_GetActorRotation`))) (bind (_ix _iy _iz) (`KismetMathLibrary.BreakVector` (`KismetMathLibrary.ClampVectorSize` _in 0.0 9.0)))
+    (set `{DRIVER}.HeadSpeed` {D_} (+ (`{DRIVER}.HeadSpeed` {D_}) (* -11.0 (`{DRIVER}.HeadHit` {D_}) {sf('0.55', '1.0', f'(`{DRIVER}.Belted` {D_})')} {vec('_ix', '_iy', '(* 0.35 _ix)')})))
+    (set `self.SwingVX` (- (`self.SwingVX`) (* 1.4 _ix))) (set `self.SwingVY` (- (`self.SwingVY`) (* 1.4 _iy))) (set `self.SlideVX` (- (`self.SlideVX`) (* 20.0 _ix))) (set `self.SlideVY` (- (`self.SlideVY`) (* 20.0 _iy)))
+    (if (< (`self.HitWait`) 0.0) (set `self.HitWait` 0.22)
+      (if (< (`self.Struck`) 1.6) {hitsnd('S_Hit0', '(+ 0.15 (* 0.2 (`self.Struck`)))')} (elif (< (`self.Struck`) 5.0) {hitsnd('S_Hit1', '(+ 0.45 (* 0.13 (`self.Struck`)))')} (else {hitsnd('S_Hit2', '1.5')})))
+      (if (`self.Inside`) {hitsnd('S_Rattle1', '(* 0.35 (`self.Shake`))')})))
+  (set `self.HitSpeed` (* 0.01 (`self.GetVelocity`)))
+  ; the cameras outside shiver and come to rest
+  (if (> (`self.Shake`) 0.002) (bind _t (`GameplayStatics.GetTimeSeconds`)) (bind _a (* 9.0 (`self.Shake`) (`self.Shake`)))
+    (`SceneComponent.K2_SetRelativeLocation` (links (`self.BackCamera`) (`self.FrontCamera`)) {vec('0.0', '(* _a (`KismetMathLibrary.Sin` (* 67.0 _t)))', '(* _a (`KismetMathLibrary.Sin` (+ 1.3 (* 83.0 _t))))')} false false)
+    (set `self.Shake` (`KismetMathLibrary.FInterpTo_Constant` (`self.Shake`) 0.0 Dt 1.7)) (if (<= (`self.Shake`) 0.002) (`SceneComponent.K2_SetRelativeLocation` (links (`self.BackCamera`) (`self.FrontCamera`)) (0.0 0.0 0.0) false false))))
+(event `self.ReceiveHit`
+  (params (MyComp) (Other) (OtherComp) (bSelfMoved) (HitLocation) (HitNormal) (NormalImpulse) (Hit))
+  (set `self.Scrape` 0.1))
 (fn `MoveItems`
   (params (Dt :type Float))
   ; everything loose feels the car: its speed-ups, bends, bumps and slopes. Forces are in the car's own directions, in metres per second squared
@@ -145,6 +172,7 @@ b.write(f'''
   {tell('Here', '_here')} {tell('Inside', '(`self.Inside`)')} {tell('MapOn', '(`self.MapOn`)')} {tell('HandOn', '(or (`self.HandKey`) (< (`self.LatchTime`) 0.65))')} {tell('Level', '(`self.LevelS`)')} {tell('Snowing', f'(* (`KismetMaterialLibrary.GetScalarParameterValue` {MPC} "Storm") (`self.WinLeft`))')} (`{DRIVER}.Move` {D_} Dt)
   (if (>= (`{DRIVER}.Done` {D_}) 0) (`self.Pressed` (`{DRIVER}.Done` {D_})) {tell('Done', '-1')})
   (if (>= (`{DRIVER}.Let` {D_}) 0) (`self.Released` (`{DRIVER}.Let` {D_})) {tell('Let', '-1')})
+  (`self.MoveHits` Dt)
   (if _here (`self.MoveItems` Dt) (`self.MoveKnobs` Dt) (else (if (or (> (`self.Fan`) 0) (> (`self.Music`) 0.001) (> (`self.Station`) 0)) (`self.MoveKnobs` Dt)))))
 ''')
 b.finish(Card=EAL.load_asset(f'{ROOT}/Cards/DA_Niva'), BeltBell=True, LatchTime=9.0, LastStation=1)

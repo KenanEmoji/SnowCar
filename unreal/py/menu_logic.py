@@ -2,7 +2,7 @@
 PAGE = {s: i + 1 for s, i in SECT.items()}; NROW = 'KismetArrayLibrary.Array_Length'; nrows = f'(`{NROW}` {arr("RowRef")})'
 hit = lambda k: f'(`PlayerController.WasInputKeyJustPressed` {PC} "{k}")'; held = lambda k: f'(`PlayerController.IsInputKeyDown` {PC} "{k}")'; anyof = lambda f, *k: '(or ' + ' '.join(f(x) for x in k) + ')'
 UPK, DNK, LFK, RTK = ('Up', 'Gamepad_DPad_Up'), ('Down', 'Gamepad_DPad_Down'), ('Left', 'Gamepad_DPad_Left'), ('Right', 'Gamepad_DPad_Right')
-SHARP = lambda q: f'(+ 50 (* 10 {q}))' # the render scale that belongs to an overall quality: 50, 60, 70, 80
+SHARP = lambda q: f'(`KismetMathLibrary.Min` 75 (+ 50 (* 10 {q})))' # the render scale that belongs to an overall quality: 50, 60, 70, 75
 clampi = lambda v, lo, hi: f'(`KismetMathLibrary.Clamp` {v} {lo} {hi})'; rnd = lambda v: f'(`KismetMathLibrary.Round` {v})'
 m.write(f'''
 (fn `ValueText`
@@ -72,7 +72,7 @@ EYES = {0: ((720, -500, 205), (0, 0, 62), 38), 3: ((470, -430, 95), (66, -40, 62
 VIEWS = {-1: 0, 0: 0, PAGE['game']: 0, PAGE['control']: 1, PAGE['camera']: 2, PAGE['graphics']: 0, PAGE['drive']: 3, PAGE['lamps']: 4, PAGE['screen']: 0, PAGE['sound']: 5}
 car = '(`Actor.GetTransform` (`self.Niva`))'; place = lambda p, nose=True: f'(`KismetMathLibrary.TransformLocation` {car} {vec(f"(* {float(p[0])} (`self.Nose`))" if nose else float(p[0]), f"(* {float(p[1])} (`self.Way`))", float(p[2]))})'
 trace = lambda a, c, r: f'(`KismetSystemLibrary.SphereTraceSingle` {a} {c} {r} "TraceTypeQuery1" true (`|MakeArray` (`self.Niva`)) "None" true)'
-bpcall(m, 'AddVariable', variableName='Nose', typeName='Float'); bpcall(m, 'AddFunctionGraph', graphName='PlaceMark'); bpcall(m, 'AddFunctionGraph', graphName='FindSide')
+bpcall(m, 'AddVariable', variableName='Nose', typeName='Float'); bpcall(m, 'AddVariable', variableName='InStudio', typeName='Boolean'); bpcall(m, 'AddVariable', variableName='LeftAt', typeName='Transform Structure'); bpcall(m, 'AddVariable', variableName='Room', typeName=f'{STUDIO} Object Reference'); bpcall(m, 'AddFunctionGraph', graphName='Studio'); bpcall(m, 'AddFunctionGraph', graphName='PlaceMark'); bpcall(m, 'AddFunctionGraph', graphName='FindSide')
 m.write(f'''
 (fn `FindSide`
   ; from which corner the car can be seen: front left, front right, rear left, rear right. The first one without a wall or a tree in between
@@ -81,6 +81,22 @@ m.write(f'''
     (set `self.Way` (select `int` _try :`0` 1.0 :`1` -1.0 :`2` 1.0 :`3` -1.0)) (set `self.Nose` (select `int` _try :`0` 1.0 :`1` 1.0 :`2` -1.0 :`3` -1.0))
     (bind (_hit _found) {trace('(`self.Hub`)', place(EYES[0][0]), '45.0')})
     (if (not _found) (break))))
+(fn `Studio`
+  (params (On :type Boolean))
+  ; the menu's own place: a closed, evenly lit room high above the valley. Neither night nor storm nor a tree gets into it, and the valley need not be drawn. The game is paused, so the car comes back exactly as it left
+  (if (and {valid('(`self.Niva`)')} (!= On (`self.InStudio`)))
+    (set `self.InStudio` On) (bind (_sky _issky) (cast `{WX}` (`GameplayStatics.GetActorOfClass` "{WX}.BP_Weather_C") :!pure true))
+    (if On (set `self.LeftAt` (`Actor.GetTransform` (`self.Niva`)))
+      (bind (_hx _hy _hz) (`KismetMathLibrary.BreakVector` (`Actor.K2_GetActorLocation` (`self.Niva`)))) (bind (_hr _hp _hw) (`KismetMathLibrary.BreakRotator` (`Actor.K2_GetActorRotation` (`self.Niva`))))
+      (`Actor.K2_SetActorLocationAndRotation` (`self.Niva`) {vec('_hx', '_hy', '(+ _hz 90000.0)')} {rotm('0.0', '0.0', '_hw')} false true)
+      (if (not {valid('(`self.Room`)')}) (set `self.Room` (`|SpawnActorFromClass` :`Class` "{STUDIO}.BP_Studio_C" :`SpawnTransform` (`Actor.GetTransform` (`self.Niva`)))))
+      ; the values bound above are read anew here and already are the car's new place
+      ; the floor is where the drawn wheels end, however the springs stand at that moment
+      (bind _sink (- (* 0.25 (+ (`KismetMathLibrary.Dot_VectorVector` (`SceneComponent.RelativeLocation` {N('WheelFL')}) (0.0 0.0 1.0)) (`KismetMathLibrary.Dot_VectorVector` (`SceneComponent.RelativeLocation` {N('WheelFR')}) (0.0 0.0 1.0)) (`KismetMathLibrary.Dot_VectorVector` (`SceneComponent.RelativeLocation` {N('WheelRL')}) (0.0 0.0 1.0)) (`KismetMathLibrary.Dot_VectorVector` (`SceneComponent.RelativeLocation` {N('WheelRR')}) (0.0 0.0 1.0)))) 38.5))
+      (`Actor.K2_SetActorLocationAndRotation` (`self.Room`) (+ (`Actor.K2_GetActorLocation` (`self.Niva`)) {vec('0.0', '0.0', '_sink')}) (`Actor.K2_GetActorRotation` (`self.Niva`)) false true)
+      (else (`Actor.K2_SetActorTransform` (`self.Niva`) (`self.LeftAt`) false true)))
+    (if {valid('(`self.Room`)')} (`Actor.SetActorHiddenInGame` (`self.Room`) (not On)))
+    (if _issky (`Actor.SetActorHiddenInGame` _sky On))))
 (fn `Aim`
   (params (Which :type Integer))
   (if {valid('(`self.Niva`)')}
@@ -126,7 +142,7 @@ DO = {'Lang': f'(set `self.English` {yes("Lang")}) (`self.Speak`)', 'Mouse': set
   'Head': ' '.join(head(k) for k in HEADK), **{k: head(k) for k in HEADK}, 'Scale': f'(`GameUserSettings.SetResolutionScaleValueEx` {S_} {I(val("Scale"))})', **{k: f'(`GameUserSettings.Set{p}` {S_} {val(k)})' for k, p in GROUPS.items()},
   'Mirrors': setn('MirrorMode', f'(- 2 {val("Mirrors")})'), 'Snow': setn('SimpleSnow', f'(== {val("Snow")} 0)'), 'Blur': weigh('PostStill', sf('1.0', '0.0', f'(== {val("Blur")} 0)')) + weigh('PostSwift', sf('1.0', '0.0', f'(== {val("Blur")} 2)')), 'Bloom': weigh('PostDull', sf('1.0', '0.0', f'(== {val("Bloom")} 0)')) + weigh('PostGlow', sf('1.0', '0.0', f'(== {val("Bloom")} 2)')),
   'Gearbox': setn('ManualGears', yes('Gearbox')) + setn('ManualTime', '99.0'), 'Power': setn('EnginePower', sf('265.0', '150.0', yes('Power'))), 'Stick': setn('NoHole', f'(== {val("Stick")} 0)'), 'Grip': setd('GripStyle', val('Grip')), 'Glove': setd('GloveColor', val('Glove')) + f'(`{DRIVER}.ApplyGlove` {D_})',
-  'Wiper': setn('WipeMode', f'(select `bool` {yes("Wiper")} :`true` 0 :`false` 2)'), 'Abs': setn('Abs', yes('Abs')), 'Belt': setn('BeltBell', yes('Belt')), 'SideLamps': setn('SideLamps', yes('SideLamps')), 'AutoLamps': setn('AutoLamps', yes('AutoLamps')) + setn('AutoDark', '(!= ' + N('Beam') + ' 0)'), 'LampTone': f'(`{NIVA}.ToneLamps` (`self.Niva`) {yes("LampTone")})', 'LampPower': setn('LampScale', per('LampPower')) + f'(`{NIVA}.MoveLamps` (`self.Niva`) 0.0)',
+  'Wiper': setn('WipeMode', f'(select `bool` {yes("Wiper")} :`true` 0 :`false` 2)'), 'LookBack': setd('LookBack', yes('LookBack')), 'Abs': setn('Abs', yes('Abs')), 'Belt': setn('BeltBell', yes('Belt')), 'SideLamps': setn('SideLamps', yes('SideLamps')), 'AutoLamps': setn('AutoLamps', yes('AutoLamps')) + setn('AutoDark', '(!= ' + N('Beam') + ' 0)'), 'LampTone': f'(`{NIVA}.ToneLamps` (`self.Niva`) {yes("LampTone")})', 'LampPower': setn('LampScale', per('LampPower')) + f'(`{NIVA}.MoveLamps` (`self.Niva`) 0.0)',
   'Limit': f'(`GameUserSettings.SetFrameRateLimit` {S_} (select `int` {val("Limit")} ' + ' '.join(f':`{i}` {float(v)}' for i, v in enumerate(LIMITS)) + '))', 'Sync': f'(`GameUserSettings.SetVSyncEnabled` {S_} {yes("Sync")})', 'Bright': weigh('PostLight', clamp(f'(* 0.025 (- {I(val("Bright"))} 100.0))', '0.0', '1.0')) + weigh('PostDark', clamp(f'(* 0.025 (- 100.0 {I(val("Bright"))}))', '0.0', '1.0')),
   'Volume': setn('Volume', per('Volume')), 'VolEngine': setn('VolE', per('VolEngine')), 'VolTyre': setn('VolT', per('VolTyre')), 'VolWind': setn('VolW', per('VolWind')), 'VolSignal': setn('VolS', per('VolSignal')), 'VolRadio': setn('VolR', per('VolRadio'))}
 unknown = set(DO) - set(SET); assert not unknown, unknown
@@ -194,6 +210,7 @@ m.write(f'''
   {put('CapText0', f'(select `bool` (> To 0) :`true` "‹ ›" :`false` {W("click")})')} {put('CapWord0', f'(select `bool` (== To {PAGE["control"]}) :`true` {W("pickkey")} :`false` (select `bool` (> To 0) :`true` {W("change")} :`false` {W("part")}))')} {see('Gap', '(<= To 0)')}
   {put('CapText1', '(select `bool` (> To 0) :`true` "R" :`false` "Q  E")')} {put('CapWord1', f'(select `bool` (> To 0) :`true` {W("reset")} :`false` {W("section")})')} {put('CapText2', '"Esc"')} {put('CapWord2', f'(select `bool` (== To -1) :`true` {W("togame")} :`false` {W("back")})')}
   {put('InfoName', '""')} {put('InfoText', f'(select `bool` (== To {PAGE["control"]}) :`true` {W("keyhelp")} :`false` "")')}
+  (bind _stay (`self.InStudio`)) (`self.Studio` (!= To {PAGE['graphics']})) (if (!= _stay (`self.InStudio`)) (set `self.View` -1) (`self.FindSide`))
   (bind _eye (select `int` (+ 1 To) {' '.join(f':`{p + 1}` {v}' for p, v in sorted(VIEWS.items()))})) (if (!= _eye (`self.View`)) (`self.Aim` _eye))
   (`self.FillPage`))
 (fn `Back`
@@ -201,6 +218,7 @@ m.write(f'''
   (if (>= (`self.Busy`) 0) (set `self.Busy` -1) (`self.FillPage`)
     (elif (> (`self.Page`) 0) (`self.Open` 0) (elif (== (`self.Page`) 0) (`self.Open` -1) (else (`self.CloseMenu`))))))
 (fn `CloseMenu`
+  (`self.Studio` false)
   (if (and {valid('(`self.Niva`)')} (!= (`self.View`) -1))
     (set `self.View` -1) {setn('MapOn', 'false')} {setn('CamIndex', '(`self.WasCam`)')} {setd('Posed', 'false')} (`{NIVA}.ApplyCamera` (`self.Niva`)) (`CameraComponent.SetFieldOfView` {N('CabinCamera')} {I(val('FovIn'))}) (`SpringArmComponent.K2_SetRelativeRotation` {N('BackSpringArm')} (`SceneComponent.RelativeRotation` {N('BackSpringArm')}) false false))
   (`Widget.SetVisibility` self "Collapsed") (`GameplayStatics.SetGamePaused` false) (`WidgetBlueprintLibrary.SetInputMode_GameOnly` {PC} false) (set `PlayerController.bShowMouseCursor` {PC} false))

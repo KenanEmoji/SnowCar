@@ -2,7 +2,7 @@
 WBP_Row is one line of a page. WBP_Menu holds the pages, moves the camera around the car, catches new keys and puts every setting into the game (Apply)."""
 from wbp import *
 from optlist import SET, ACT, WORD, KEY, SECT, S, A, SEC
-NIVA, DRIVER, SAVE, OPT, WX = (f'{ROOT}/Blueprints/{n}' for n in ('BP_Niva', 'BP_Driver', 'BP_Save', 'BP_Options', 'BP_Weather')); ROWW, MENU = f'{UI}/WBP_Row', f'{UI}/WBP_Menu'
+NIVA, DRIVER, SAVE, OPT, WX = (f'{ROOT}/Blueprints/{n}' for n in ('BP_Niva', 'BP_Driver', 'BP_Save', 'BP_Options', 'BP_Weather')); STUDIO = f'{ROOT}/Blueprints/BP_Studio'; ROWW, MENU = f'{UI}/WBP_Row', f'{UI}/WBP_Menu'
 INKY, PAPER, RED, GREY, RULE, TAB, PURE = hx('#18212D'), hx('#EDF1F5'), hx('#D9381E'), hx('#5B6B7E'), hx('#C5D0DC'), hx('#A9B7C8'), (1, 1, 1, 1); NONE = (1, 1, 1, 0); PW, BH = 768, 91
 FILL = unreal.SlateChildSize(value=1.0, size_rule=unreal.SlateSizeRule.FILL); VA, HA = unreal.VerticalAlignment, unreal.HorizontalAlignment
 def slot(w, pad=None, fill=False, v=None, h=None):

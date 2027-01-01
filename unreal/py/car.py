@@ -4,7 +4,7 @@ from common import *
 BP, V = f'{ROOT}/Blueprints', '/Game/VehicleTemplate/Blueprints'
 C = layout('car'); PA = f'{ROOT}/Meshes/SK_Niva_PhysicsAsset.SK_Niva_PhysicsAsset'; PT = 'PhysicsToolsets.PhysicsAssetToolset'
 R = lambda p: {'refPath': p}
-# ---- collision hull: a low box for the body and a smaller one for the cabin, no wheels
+# ---- collision hull: a low box for the body and a smaller one for the cabin, no wheels. feel.py replaces it, the springs too
 for b in tool(PT, 'GetBodyNames', physicsAsset=R(PA))['returnValue']:
     if b != 'Root': tool(PT, 'RemoveBody', physicsAsset=R(PA), boneName=b)
 if 'Root' not in tool(PT, 'GetBodyNames', physicsAsset=R(PA))['returnValue']: tool(PT, 'AddBody', physicsAsset=R(PA), boneName='Root')

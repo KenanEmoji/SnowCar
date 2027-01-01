@@ -13,7 +13,7 @@ for n, i in SND.items():
 niva = EAL.load_asset(f'{ROOT}/Blueprints/BP_Niva'); ss, F = unreal.get_engine_subsystem(unreal.SubobjectDataSubsystem), unreal.SubobjectDataBlueprintFunctionLibrary
 def parts(): return {str(F.get_variable_name(F.get_data(h))): (h, F.get_associated_object(F.get_data(h))) for h in ss.k2_gather_subobject_data_for_blueprint(niva)}
 P = parts()
-for name, snd in dict(EngineIdle='S_EngineIdle', EngineLoad='S_EngineLoad', WindSound='S_Wind', SnowSound='S_Snow', SkidSound='S_Skid', WindowSound='S_WindowMotor', RadioSound='S_Radio0', FanSound='S_Fan', DeepSound='S_SnowDeep', ThinSound='S_SnowThin', IceSound='S_IceRoll', RoadSound='S_Tarmac', LeatherSound='S_Leather').items():
+for name, snd in dict(EngineIdle='S_EngineIdle', EngineLoad='S_EngineLoad', WindSound='S_Wind', SnowSound='S_Snow', SkidSound='S_Skid', WindowSound='S_WindowMotor', RadioSound='S_Radio0', FanSound='S_Fan', DeepSound='S_SnowDeep', ThinSound='S_SnowThin', IceSound='S_IceRoll', RoadSound='S_Tarmac', LeatherSound='S_Leather', ScrapeSound='S_Scrape').items():
     if name not in P:
         a = unreal.AddNewSubobjectParams(); a.set_editor_property('parent_handle', P['Mesh'][0]); a.set_editor_property('new_class', unreal.AudioComponent); a.set_editor_property('blueprint_context', niva)
         h, why = ss.add_new_subobject(a); ss.rename_subobject(h, unreal.Text(name)); P = parts()

@@ -71,7 +71,8 @@
 {"id":"VolRadio","sec":"sound","az":"Radio","en":"Radio","lo":0,"hi":150,"step":10,"suffix":" %","def":100,"taz":"Salondakı radio.","ten":"The radio in the cabin."},
 {"id":"VolMenu","sec":"sound","az":"Menyu","en":"Menu","lo":0,"hi":150,"step":10,"suffix":" %","def":100,"taz":"Menyudakı klik səsi.","ten":"The click in the menu."},
 {"id":"Near","sec":"camera","az":"Yaxınlaşdırmanın gücü","en":"Zoom strength","lo":0,"hi":100,"step":10,"suffix":" %","def":60,"taz":"Siçanın təkəri və orta klik baxdığın yeri nə qədər yaxınlaşdırır.","ten":"How close the mouse wheel and the middle click bring what you look at."},
-{"id":"Abs","sec":"drive","az":"ABS","en":"ABS","names":[["Bağlı","Off"],["Açıq","On"]],"def":0,"taz":"Bağlı: əyləci tam basanda təkər dayanır, maşın sürüşür. Açıq: təkər fırlanır, sükan işləyir.","ten":"Off: a pedal to the floor stops the wheels and the car slides. On: they keep turning and it can be steered."}
+{"id":"Abs","sec":"drive","az":"ABS","en":"ABS","names":[["Bağlı","Off"],["Açıq","On"]],"def":0,"taz":"Bağlı: əyləci tam basanda təkər dayanır, maşın sürüşür. Açıq: təkər fırlanır, sükan işləyir.","ten":"Off: a pedal to the floor stops the wheels and the car slides. On: they keep turning and it can be steered."},
+{"id":"LookBack","sec":"camera","az":"Baxış yola qayıtsın","en":"Eyes return to the road","names":[["Yox","No"],["Hə","Yes"]],"def":1,"taz":"Sürəndə siçana 3 saniyə toxunmasan, baş yumşaq qabağa dönür.","ten":"While driving the head turns forward gently after 3 seconds without the mouse."}
 ],
 "actions": [
 {"id":"Gas","az":"Qaz","en":"Gas","key":"W","pad":"Gamepad_RightTrigger"},

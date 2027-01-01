@@ -7,7 +7,7 @@ def player(p): d = unreal.get_default_object(unreal.load_object(None, GAME.get_p
 if EAL.does_asset_exist(OWN): # made anew every time
     player('/Game/VehicleTemplate/Blueprints/BP_VehicleAdvPlayerController.BP_VehicleAdvPlayerController_C'); unreal.SystemLibrary.collect_garbage(); print('old one deleted', EAL.delete_asset(OWN))
 blueprint('BP_NivaController', unreal.load_object(None, '/Game/VehicleTemplate/Blueprints/BP_VehicleAdvPlayerController.BP_VehicleAdvPlayerController_C')); c = Bp('BP_NivaController')
-for k, l in {f'{HUD} Object Reference': ['Hud'], f'{MENU} Object Reference': ['Menu'], f'{ATLAS} Object Reference': ['Atlas'], f'{TEST} Object Reference': ['Test'], f'{SAVE} Object Reference': ['Save'], f'{OPT} Object Reference': ['O'], 'Boolean': ['Ready', 'Hidden', 'Applied', 'English', 'Known', 'ZoomIn'], 'Float': ['GasNow', 'BrakeNow', 'SteerNow', 'Want', 'Unit', 'SpeakWait', 'Zoom', 'ZoomTo'], 'Integer': ['UnitWas']}.items(): c.var(k, *l)
+for k, l in {f'{HUD} Object Reference': ['Hud'], f'{MENU} Object Reference': ['Menu'], f'{ATLAS} Object Reference': ['Atlas'], f'{TEST} Object Reference': ['Test'], f'{SAVE} Object Reference': ['Save'], f'{OPT} Object Reference': ['O'], 'Boolean': ['Ready', 'Hidden', 'Applied', 'English', 'Known', 'ZoomIn'], 'Float': ['GasNow', 'BrakeNow', 'SteerNow', 'Want', 'Unit', 'SpeakWait', 'Zoom', 'ZoomTo', 'BonnetYaw', 'BonnetWait'], 'Integer': ['UnitWas']}.items(): c.var(k, *l)
 c.fn('ToggleMenu', 'LoadSave', 'Held', 'Slide', 'Pedals', 'DoAction', 'ReadKeys', 'SpeakHud', 'MoveZoom')
 arr = lambda n: f'(`{OPT}.{n}` (`self.O`))'; at = lambda n, i: f'(`KismetArrayLibrary.Array_Get` {arr(n)} {i})'; own = lambda n, i: f'(`KismetArrayLibrary.Array_Get` (`{SAVE}.{n}` (`self.Save`)) {i})'; val = lambda k: own('V', SET[k]); pct = lambda k: f'(* 0.01 {I(val(k))})'; yes = lambda k: f'(== {val(k)} 1)'
 lng = lambda n, i: f'(select `bool` (`self.English`) :`true` {at(n + "En", i)} :`false` {at(n + "Az", i)})'; W = lambda k: lng('Word', WORD[k]); keyof = lambda a: lng('Key', own('K', ACT[a]))
@@ -51,7 +51,13 @@ c.write(f'''
   (bind _lx (`self.GetInputAnalogKeyState` "Gamepad_RightX")) (bind _ly (`self.GetInputAnalogKeyState` "Gamepad_RightY")) (bind _look {sf('_lx', '0.0', f'(and _pad (> {ab("_lx")} _zone))')}) (bind _lift {sf('_ly', '0.0', f'(and _pad (> {ab("_ly")} _zone))')})
   (bind _driver (`{NIVA}.Driver` Car)) (if (`KismetSystemLibrary.IsValid` _driver) (set `{DRIVER}.StickX` _driver _look) (set `{DRIVER}.StickY` _driver _lift))
   (bind (_mx _my) (`self.GetInputMouseDelta`))
-  (if (not (`{NIVA}.Inside` Car)) (`SceneComponent.K2_AddLocalRotation` (`{NIVA}.BackSpringArm` Car) {rotm('0.0', '0.0', f'(+ (* 1.6 {pct("Mouse")} _mx) (* 130.0 Dt _look))')} false false)))
+  (if (not (`{NIVA}.Inside` Car)) (`SceneComponent.K2_AddLocalRotation` (`{NIVA}.BackSpringArm` Car) {rotm('0.0', '0.0', f'(+ (* 1.6 {pct("Mouse")} _mx) (* 130.0 Dt _look))')} false false))
+  ; over the bonnet the head turns too, and comes back to the road like the driver's
+  (if (== (`{NIVA}.CamIndex` Car) 1)
+    (set `self.BonnetWait` {sf('0.0', '(+ Dt (`self.BonnetWait`))', f'(> (+ {ab("_mx")} {ab("_look")}) 0.02)')})
+    (set `self.BonnetYaw` {clamp(f'(+ (`self.BonnetYaw`) (* 2.0 {pct("Mouse")} _mx) (* 130.0 Dt _look))', '-150.0', '150.0')})
+    (if (and {yes('LookBack')} (> (`self.BonnetWait`) 3.0) (> (`KismetMathLibrary.VSize` (`Actor.GetVelocity` Car)) 250.0)) (set `self.BonnetYaw` (`KismetMathLibrary.FInterpTo` (`self.BonnetYaw`) 0.0 Dt 2.2)))
+    (`SceneComponent.K2_SetRelativeRotation` (`{NIVA}.FrontSpringArm` Car) {rotm('0.0', '0.0', '(`self.BonnetYaw`)')} false false)))
 ''')
 sky = f'(cast `{WX}` (`GameplayStatics.GetActorOfClass` "{WX}.BP_Weather_C") :!pure true)'
 c.write(f'''
@@ -71,7 +77,7 @@ c.write(f'''
   (set `self.ZoomTo` {clamp('(+ (`self.ZoomTo`) _step)', sf('0.0', '-1.0', '_in'), '1.0')})
   (if (> {ab('(- (`self.ZoomTo`) (`self.Zoom`))')} 0.0005)
     (set `self.Zoom` (`KismetMathLibrary.FInterpTo` (`self.Zoom`) (`self.ZoomTo`) Dt 8.0)) (if (< {ab('(- (`self.ZoomTo`) (`self.Zoom`))')} 0.003) (set `self.Zoom` (`self.ZoomTo`)))
-    (bind _near (`KismetMathLibrary.FMax` 0.0 (`self.Zoom`))) (bind _d (`{NIVA}.Driver` Car)) (if (`KismetSystemLibrary.IsValid` _d) (set `{DRIVER}.Near` _d (* _near {pct('Near')})))
+    (bind _near (`KismetMathLibrary.FMax` 0.0 (`self.Zoom`))) (bind _d (`{NIVA}.Driver` Car)) (if (`KismetSystemLibrary.IsValid` _d) (set `{DRIVER}.Closer` _d (* _near {pct('Near')})))
     (`CameraComponent.SetFieldOfView` (`{NIVA}.CabinCamera` Car) (* {I(val('FovIn'))} (- 1.0 (* 0.75 {pct('Near')} {sf('_near', '0.0', '_in')}))))
     (if (> (`{MENU}.ArmBase` (`self.Menu`)) 1.0) (set `SpringArmComponent.TargetArmLength` (`{NIVA}.BackSpringArm` Car) (* (`{MENU}.ArmBase` (`self.Menu`)) {pct('Arm')} (- 1.0 (* 0.9 {pct('Near')} {sf('0.0', '(`self.Zoom`)', '_in')})))))))
 (fn `ReadKeys`
