@@ -48,7 +48,7 @@ b.write(f'''
   ; the handbrake: teeth on the way up, a knock when it drops
   (if (!= (`self.HandOn`) (`self.HandWas`)) (set `self.HandWas` (`self.HandOn`)) (if (`self.HandOn`) {click('S_Ratchet', sf('1.5', '0.2', '(`self.Inside`)'))} (else {click('S_RatchetOff', sf('1.3', '0.2', '(`self.Inside`)'))})))
   ; metal along something: for as long as they touch and the car moves
-  (set `self.Scrape` (- (`self.Scrape`) Dt)) {vol('ScrapeSound', f'(* {sf(str(round(0.3 * G["S_Scrape"], 4)), "0.0", "(> (`self.Scrape`) 0.0)")} {clamp(f"(/ (- {speed} 0.8) 8.0)", "0.0", "1.0")})', 'S_Scrape')}
+  (set `self.Scrape` (- (`self.Scrape`) Dt)) {vol('ScrapeSound', f'(* {sf(str(round(0.42 * G["S_Scrape"], 4)), "0.0", "(> (`self.Scrape`) 0.0)")} {clamp(f"(/ (- {speed} 0.8) 8.0)", "0.0", "1.0")})', 'S_Scrape')}
   ; every stroke of the wipers: rubber over the glass, a knock at the turn
   (if (and (> (`self.WipePhase`) 0.0) (or (== (`self.WipeWas`) 0.0) (< (`self.WipePhase`) (`self.WipeWas`)))) {click('S_WiperStroke', sf('0.85', '0.12', '(`self.Inside`)'))})
   (set `self.WipeWas` (`self.WipePhase`))

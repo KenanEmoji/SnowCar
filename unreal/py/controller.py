@@ -62,10 +62,10 @@ c.write(f'''
 sky = f'(cast `{WX}` (`GameplayStatics.GetActorOfClass` "{WX}.BP_Weather_C") :!pure true)'
 c.write(f'''
 (fn `ToggleMenu`
-  (if (`Widget.IsVisible` (`self.Menu`)) (`{MENU}.Back` (`self.Menu`))
+  (if (`Widget.IsVisible` (`self.Menu`)) (`{MENU}.Back` (`self.Menu`)) ; while the world gets ready or the menu leaves, Back does nothing
     ; over the map Esc only flies back to the car, and the menu waits until the camera has landed
     (elif (> (`{ATLAS}.T` (`self.Atlas`)) 0.0) (if (`{ATLAS}.Open` (`self.Atlas`)) (`{ATLAS}.Toggle` (`self.Atlas`)))
-      (else (`GameplayStatics.SetGamePaused` true) (`{MENU}.ShowMenu` (`self.Menu`))))))
+      (else (`GameplayStatics.SetGamePaused` true) (`{MENU}.ShowMenu` (`self.Menu`) (`{HUD}.FpsNow` (`self.Hud`)))))))
 (fn `DoAction`
   (params (Car :type "{NIVA} Object Reference") (Which :type Integer) (On :type Boolean))
   (switch `int` (- Which {ACT['Hand']}) {' '.join(f'(:`{i - ACT["Hand"]}` ' + {'Map': '(if On (`' + ATLAS + '.Toggle` (`self.Atlas`)))', 'Storm': f'(if On (bind (_s _iss) {sky}) (if _iss (set `{WX}.WantStorm` _s (not (`{WX}.WantStorm` _s)))))', 'Night': f'(if On (bind (_n _isn) {sky}) (if _isn (set `{WX}.WantNight` _n (not (`{WX}.WantNight` _n)))))', 'Hide': '(if On (set `self.Hidden` (not (`self.Hidden`))))', 'Zoom': f'(if On (set `self.ZoomTo` {sf("0.0", "1.0", "(> (`self.ZoomTo`) 0.05)")}))', 'Home': f'(if (and On (`KismetSystemLibrary.IsValid` (`self.Test`))) (`{TEST}.Home` (`self.Test`)))'}.get(a['id'], f'(`{NIVA}.Act` Car Which On)') + ')' for i, a in enumerate(A) if i >= ACT['Hand'])} (:`Default` _)))
@@ -105,6 +105,11 @@ c.write(f'''
   ; on the test ground: its own small map, its readings, and the way back to the valley in the menu. The cast is pure: in the valley it finds nothing and the rest must still run
   (bind (_ground _there) (cast `{TEST}` (`GameplayStatics.GetActorOfClass` "{TEST}.BP_TestGround_C") :!pure true))
   (if _there (set `self.Test` _ground) (`Image.SetBrushFromMaterial` (`{HUD}.MiniMap` (`self.Hud`)) "{ROOT}/Materials/M_MiniMapTest.M_MiniMapTest") (set `{MENU}.OnTest` (`self.Menu`) true))
+  ; how the map was opened. go: straight behind the wheel (the tests), prep: behind the preparing screen, otherwise: the start screen. The world is not drawn before the menu says so
+  (bind _way (`GameModeBase.OptionsString` (`GameplayStatics.GetGameMode`))) (set `{MENU}.English` (`self.Menu`) {yes('Lang')})
+  (if (`GameplayStatics.HasOption` _way "go") (`GameplayStatics.SetEnableWorldRendering` true)
+    (elif (`GameplayStatics.HasOption` _way "prep") (`{MENU}.Rest` (`self.Menu`) true) (`{MENU}.Prepare` (`self.Menu`) 0.3)
+      (else (`{MENU}.Home` (`self.Menu`)))))
   (`self.SpeakHud`) (set `self.Ready` true))
 (event `self.ReceiveTick`
   (params (DeltaSeconds))
@@ -113,15 +118,17 @@ c.write(f'''
     (if (`KismetSystemLibrary.IsValid` (`self.VehicleHud`)) (`UserWidget.RemoveFromParent` (`self.VehicleHud`)))
     (bind (_niva _isniva) (cast `{NIVA}` (`self.K2_GetPawn`) :!pure true))
     (if _isniva
-      ; the car, its driver and the sky must be there before the settings can reach them. Then the menu opens, or the drive goes on in another place
+      ; the car, its driver and the sky must be there before the settings can reach them
       (if (and (not (`self.Applied`)) (`KismetSystemLibrary.IsValid` (`{NIVA}.Driver` _niva)) (> (`GameplayStatics.GetTimeSeconds`) 0.9))
         (set `self.Applied` true) (set `{MENU}.Niva` (`self.Menu`) _niva) (set `{MENU}.English` (`self.Menu`) {yes('Lang')}) (`GameUserSettings.LoadSettings` {S_} true) (`{MENU}.ApplyAll` (`self.Menu`)) (`{MENU}.Speak` (`self.Menu`))
         ; the template's own keys must be silent: every key is read below
         (`EnhancedInputSubsystemInterface.ClearAllMappings` (subsystem `EnhancedInputLocalPlayerSubsystem`))
-        (if (not (`GameplayStatics.HasOption` (`GameModeBase.OptionsString` (`GameplayStatics.GetGameMode`)) "go")) (`GameplayStatics.SetGamePaused` true) (`{MENU}.ShowMenu` (`self.Menu`)) (else (`WidgetBlueprintLibrary.SetInputMode_GameOnly` self false) (set `PlayerController.bShowMouseCursor` self false))))
+        (if (and (`Widget.IsVisible` (`self.Menu`)) (== (`{MENU}.Mode` (`self.Menu`)) 1)) (`GameplayStatics.SetGamePaused` true) (`{MENU}.Hand` (`self.Menu`) true) (else (`{MENU}.Hand` (`self.Menu`) false))))
+      ; behind the start screen and the preparing screen the car makes no sound and hears no key
+      (bind _behind (and (`Widget.IsVisible` (`self.Menu`)) (or (== (`{MENU}.Mode` (`self.Menu`)) 1) (== (`{MENU}.Mode` (`self.Menu`)) 2)))) (if _behind (set `{NIVA}.Volume` _niva 0.0))
       ; the display makes room for the menu
-      (`Widget.SetVisibility` (`self.Hud`) (select `bool` (or (`self.Hidden`) (`Widget.IsVisible` (`self.Menu`))) :`true` "Collapsed" :`false` "HitTestInvisible" :!type `ESlateVisibility Enum`))
-      (if (not (`GameplayStatics.IsGamePaused`))
+      (`Widget.SetVisibility` (`self.Hud`) (select `bool` (or (`self.Hidden`) (and (`Widget.IsVisible` (`self.Menu`)) (!= (`{MENU}.Mode` (`self.Menu`)) 3))) :`true` "Collapsed" :`false` "HitTestInvisible" :!type `ESlateVisibility Enum`))
+      (if (and (not (`GameplayStatics.IsGamePaused`)) (not _behind))
         (if (not (`{NIVA}.MapOn` _niva)) (`self.Pedals` _niva DeltaSeconds) (`self.MoveZoom` _niva DeltaSeconds)) (`self.ReadKeys` _niva)
         (bind _move (`{NIVA}.Chaos Wheeled Vehicle Movement Component` _niva)) (bind _speed (* 0.036 (`self.Unit`) (`ChaosVehicleMovementComponent.GetForwardSpeed` _move)))
         (`{HUD}.Refresh` (`self.Hud`) _speed (`ChaosVehicleMovementComponent.GetCurrentGear` _move) {yes('ShowFps')} DeltaSeconds (`ChaosVehicleMovementComponent.GetUseAutoGears` _move)) (`{HUD}.Layout` (`self.Hud`) {val('Hud')} {yes('MiniMap')} {yes('Hints')})

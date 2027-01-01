@@ -26,10 +26,11 @@ P.save()
 b = Bp('BP_Niva'); b.var(f'{DRIVER} Object Reference', 'Driver'); b.var(f'{CARD} Object Reference', 'Card')
 b.var('Boolean', 'MapOn', 'Inside', 'HandOn', 'WantLeft', 'WantRight', 'Hazard', 'SeatWas', 'HandKey', 'HandLatch', 'AirUp', 'RoofOn', 'AskMap', 'BeltBell', 'English'); b.var('Integer', 'WipeMode', 'Station', 'LastStation', 'Heard', 'Fan'); b.var('Integer', 'MirrorMode', 'CamIndex', 'MirrorTurn', 'Signal', 'Beam'); b.var('Vector Structure', 'SpeedWas', 'Accel')
 b.var('Float', 'Km', 'Volume', 'Level', 'SwingX', 'SwingY', 'SwingVX', 'SwingVY', 'SlideX', 'SlideY', 'SlideVX', 'SlideVY', 'WipePhase', 'WinLeft', 'FrostNow', 'CarSnow', 'ChimeAge', 'ChimeWait', 'GoalL', 'GoalR', 'LatchTime', 'WipeDry', 'TurnFan', 'TurnAir', 'TurnRadio', 'TurnLight', 'Music')
-b.var('String', 'Name'); b.fn('StartDriver', 'AskPress', 'Pressed', 'Released', 'NameOf', 'MoveKnobs', 'MoveItems', 'MoveFaces', 'MoveMirrors', 'MoveDriver', 'MoveHits'); b.var('Float', 'HitWait', 'Struck', 'Shake', 'HitMost', 'Scrape', 'VolT'); b.var('Vector Structure', 'HitSpeed')
+b.var('String', 'Name'); b.fn('StartDriver', 'AskPress', 'Pressed', 'Released', 'NameOf', 'MoveKnobs', 'MoveItems', 'MoveFaces', 'MoveMirrors', 'MoveDriver', 'MoveHits'); b.var('Float', 'HitWait', 'Struck', 'Shake', 'HitMost', 'Scrape', 'VolT'); b.var('Vector Structure', 'HitSpeed'); b.var('Integer', 'HitPick')
 D_ = '(`self.Driver`)'; tell = lambda n, v: f'(set `{DRIVER}.{n}` {D_} {v})'
 own = lambda n: snd(n).replace('(`self.Level`)', f"{dict(S_Lever=1.8, S_Knob=1.4).get(n, 1.0)} (`self.LevelS`)") # buttons and signals have their own slider
-hitsnd = lambda n, v: f'(`GameplayStatics.PlaySound2D` "{ROOT}/Sounds/{n}.{n}" (* (`self.Level`) (`self.VolT`) {v}))' # v: how much of the file's full loudness
+hitsnd = lambda n, v: f'(`GameplayStatics.PlaySound2D` "{ROOT}/Sounds/{n}.{n}" (* (`self.Level`) (`self.VolT`) {v}) (`KismetMathLibrary.RandomFloatInRange` 0.92 1.07))' # v: how much of the file's full loudness
+oneof = lambda n, v: f'(switch `int` (`self.HitPick`) ' + ' '.join(f'(:`{i}` {hitsnd(n + str(i), v)})' for i in range(3)) + ' (:`Default` _))' # crash.mjs makes three of every strength
 hidden = lambda i: [f'(`self.{n}`)' for n in ('Glass', 'Film', 'MirrorPods', 'MirrorStalk', 'Mirror0', 'Mirror1', 'Mirror2', 'ItemPhone', 'Charm', 'Wiper0', 'Wiper1') + (('DoorGlassL', 'DoorGlassR') if i else ())] + [f'(`{DRIVER}.{n}` {D_})' for n in ('HandL', 'HandR', 'ArmL', 'ArmR', 'DriverBody', 'DriverLeg', 'Belt', 'Tongue', 'Strap', 'Strap2')]
 chain = ' '.join(f'(`SceneCaptureComponent.HideComponent` (`self.MirrorCam{i}`) {n})' for i in range(3) for n in hidden(i))
 d = C['nodes']['ItemPapers']; sheet = pos(d['p']).to_tuple(); sheetr = rot(d['q']).rotator(); ph = C['nodes']['ItemPhone']; phr = rot(ph['q']).rotator()
@@ -109,8 +110,8 @@ b.write(f'''
     (bind _in (`KismetMathLibrary.LessLess_VectorRotator` _flat (`self.K2_GetActorRotation`))) (bind (_ix _iy _iz) (`KismetMathLibrary.BreakVector` (`KismetMathLibrary.ClampVectorSize` _in 0.0 9.0)))
     (set `{DRIVER}.HeadSpeed` {D_} (+ (`{DRIVER}.HeadSpeed` {D_}) (* -11.0 (`{DRIVER}.HeadHit` {D_}) {sf('0.55', '1.0', f'(`{DRIVER}.Belted` {D_})')} {vec('_ix', '_iy', '(* 0.35 _ix)')})))
     (set `self.SwingVX` (- (`self.SwingVX`) (* 1.4 _ix))) (set `self.SwingVY` (- (`self.SwingVY`) (* 1.4 _iy))) (set `self.SlideVX` (- (`self.SlideVX`) (* 20.0 _ix))) (set `self.SlideVY` (- (`self.SlideVY`) (* 20.0 _iy)))
-    (if (< (`self.HitWait`) 0.0) (set `self.HitWait` 0.22)
-      (if (< (`self.Struck`) 1.6) {hitsnd('S_Hit0', '(+ 0.15 (* 0.2 (`self.Struck`)))')} (elif (< (`self.Struck`) 5.0) {hitsnd('S_Hit1', '(+ 0.45 (* 0.13 (`self.Struck`)))')} (else {hitsnd('S_Hit2', '1.5')})))
+    (if (< (`self.HitWait`) 0.0) (set `self.HitWait` 0.22) (set `self.HitPick` (`KismetMathLibrary.RandomIntegerInRange` 0 2))
+      (if (< (`self.Struck`) 1.6) {oneof('S_Hit0', '(+ 0.16 (* 0.24 (`self.Struck`)))')} (elif (< (`self.Struck`) 5.0) {oneof('S_Hit1', '(+ 0.34 (* 0.1 (`self.Struck`)))')} (else {oneof('S_Hit2', '1.05')})))
       (if (`self.Inside`) {hitsnd('S_Rattle1', '(* 0.35 (`self.Shake`))')})))
   (set `self.HitSpeed` (* 0.01 (`self.GetVelocity`)))
   ; the cameras outside shiver and come to rest

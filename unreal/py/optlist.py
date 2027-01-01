@@ -8,7 +8,7 @@ def costs():
 def table():
     names, cost, C = [], [], costs(); T = {k: [] for k in ('SetAz', 'SetEn', 'SetTextAz', 'SetTextEn', 'SetSuffix', 'SetSec', 'SetLo', 'SetHi', 'SetStep', 'SetDef', 'SetFirst', 'SetCount', 'SetCost', 'RowSec', 'RowKind', 'RowRef')}
     for s in S:
-        n = s.get('names'); T['SetAz'].append(s['az']); T['SetEn'].append(s['en']); T['SetTextAz'].append(s['taz']); T['SetTextEn'].append(s['ten']); T['SetSuffix'].append(s.get('suffix', '')); T['SetSec'].append(SECT[s['sec']]); T['SetDef'].append(s['def'])
+        n = s.get('names'); T['SetAz'].append(s['az']); T['SetEn'].append(s['en']); T['SetTextAz'].append(s['taz']); T['SetTextEn'].append(s['ten']); T['SetSuffix'].append(s.get('suffix', '')); T['SetSec'].append(SECT.get(s['sec'], -1)); T['SetDef'].append(s['def'])
         T['SetLo'].append(0 if n is not None else s['lo']); T['SetHi'].append(max(0, len(n) - 1) if n is not None else s['hi']); T['SetStep'].append(1 if n is not None else s['step']); T['SetFirst'].append(len(names)); T['SetCount'].append(len(n) if n is not None else -1); names += n or []
         c = C.get(s['id']); T['SetCost'].append(len(cost) if c else -1); cost += [float(v) for v in c] if c else []
     # what stands under what: the keys come first in their section, then the wheel and the mouse

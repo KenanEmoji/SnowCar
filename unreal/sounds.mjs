@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { rng } from '../src/noise.js';
 import { stations } from './radio.mjs';
+import { crashes } from './crash.mjs';
 
 const RATE = 48000, dest = path.resolve(process.argv[2] ?? 'unreal-export/snd'), PI2 = Math.PI * 2, info = {};
 fs.mkdirSync(dest, { recursive: true });
@@ -70,14 +71,6 @@ for (const [i, [a, b, c]] of [[2350, 3420, 0.16], [1880, 4100, 0.13], [2900, 520
   const n = Math.floor(RATE * 0.34), y = new Float64Array(n), r = rng(301 + i); for (let k = 0; k < 5; k++) { const at = k === 0 ? 0 : 0.02 + 0.16 * r(), f1 = a * (0.9 + 0.2 * r()), f2 = b * (0.9 + 0.2 * r()), m = Math.floor(RATE * c); mixIn(y, Float64Array.from({ length: m }, (_, q) => { const t = q / RATE; return (Math.sin(PI2 * f1 * t) * Math.exp(-t * 34) + 0.6 * Math.sin(PI2 * f2 * t) * Math.exp(-t * 52)) * Math.min(1, t / 0.0006); }), at, (k ? 0.55 : 1) * (0.5 + 0.5 * r())); } save(`S_Rattle${i}`, y, false); }
 { const n = Math.floor(RATE * 0.5), z = filter(noise(321, n + 2000), 'lowpass', 95, 6), k = filter(noise(323, n + 2000), 'bandpass', 420, 1.5); save('S_Thump', Float64Array.from({ length: n }, (_, i) => { const t = i / RATE; return z[2000 + i] * Math.exp(-t * 13) * Math.min(1, t / 0.004) + 0.25 * k[2000 + i] * Math.exp(-t * 34); }), false); } // the springs hit their stops
 { const n = Math.floor(RATE * 0.95), z = filter(noise(331, n + 2000), 'lowpass', 520, 0.5), g = crunch(333, 0.95, 60, 260, 900, 0.05, 0), y = new Float64Array(n); for (let i = 0; i < n; i++) { const t = i / RATE; y[i] = 0.5 * z[2000 + i] * Math.exp(-((t - 0.24) ** 2) / 0.035) + (g[i] ?? 0) * 0.5 * Math.exp(-((t - 0.34) ** 2) / 0.05) + 0.9 * z[2000 + i] * Math.exp(-Math.max(0, t - 0.42) * 15) * (t > 0.42 ? Math.min(1, (t - 0.42) / 0.006) : 0); } save('S_SnowFall', y, false); } // a slab slides off the roof and lands
-{ // the car against something: a knock, a crunch, a crash. thud: its weight, metal: the sheet ringing, bits: what breaks
-  const blow = (seed, seconds, thud, metal, bits, glass) => { const n = Math.floor(RATE * seconds), y = new Float64Array(n), lo = filter(noise(seed, n + 2000), 'lowpass', thud[0], 4), r = rng(seed + 5); for (let i = 0; i < n; i++) { const t = i / RATE; y[i] = thud[1] * lo[2000 + i] * Math.exp(-t * thud[2]) * Math.min(1, t / 0.003); }
-    for (const [fr, k, q, d] of metal) { const z = filter(noise(seed + Math.round(fr), n + 2000), 'bandpass', fr, q); for (let i = 0; i < n; i++) y[i] += k * z[2000 + i] * Math.exp((-i / RATE) * d); }
-    for (let c = 0; c < bits; c++) { const len = Math.floor(RATE * (0.006 + 0.02 * r())), fr = 500 + 2600 * r() ** 2, z = filter(noise(seed + 50 + c, len + 800), 'bandpass', fr, 2.5), at = seconds * 0.55 * r() ** 2, k = 0.9 * Math.exp(-at * 7); mixIn(y, Float64Array.from({ length: len }, (_, i) => z[800 + i] * Math.exp((-5 * i) / len)), at, k); }
-    for (let c = 0; c < glass; c++) { const fr = 3200 + 4200 * r(), len = Math.floor(RATE * 0.09), at = 0.06 + seconds * 0.6 * r(); mixIn(y, Float64Array.from({ length: len }, (_, i) => Math.sin((PI2 * fr * i) / RATE) * Math.exp((-i / RATE) * 55)), at, 0.05 + 0.05 * r()); } return y; };
-  save('S_Hit0', blow(401, 0.35, [150, 1.0, 26], [[520, 0.35, 3, 30], [1450, 0.12, 4, 42]], 3, 0), false);
-  save('S_Hit1', blow(431, 0.8, [110, 1.6, 15], [[310, 0.8, 4, 13], [780, 0.5, 6, 16], [1900, 0.2, 5, 24]], 26, 0), false);
-  save('S_Hit2', blow(461, 1.5, [80, 2.6, 9], [[210, 1.2, 4, 7], [560, 0.8, 7, 9], [1240, 0.45, 8, 12], [2600, 0.25, 4, 18]], 70, 26), false);
-  const n = RATE * 3, a = seamless(noise(491, n), 'bandpass', 1150, 3), b = seamless(noise(493, n), 'bandpass', 2700, 6); save('S_Scrape', Float64Array.from(a, (v, i) => v * (0.6 + 0.4 * Math.sin((PI2 * 13 * i) / RATE) * Math.sin((PI2 * 5 * i) / RATE)) + 0.35 * b[i]), true); }
+for (const [name, y] of Object.entries(crashes(RATE, filter))) save(name, y, name === 'S_Scrape'); // the car against something
 for (const [name, file] of [['S_EngineIdle', 'idle'], ['S_EngineLoad', 'load']]) { fs.copyFileSync(new URL(`../src/sounds/${file}.wav`, import.meta.url), path.join(dest, `${name}.wav`)); info[name] = { gain: 1, loop: true, seconds: 5 }; }
 fs.writeFileSync(path.join(dest, 'sounds.json'), JSON.stringify(info, null, 1)); console.log(info);

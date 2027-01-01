@@ -72,7 +72,11 @@
 {"id":"VolMenu","sec":"sound","az":"Menyu","en":"Menu","lo":0,"hi":150,"step":10,"suffix":" %","def":100,"taz":"Menyudakı klik səsi.","ten":"The click in the menu."},
 {"id":"Near","sec":"camera","az":"Yaxınlaşdırmanın gücü","en":"Zoom strength","lo":0,"hi":100,"step":10,"suffix":" %","def":60,"taz":"Siçanın təkəri və orta klik baxdığın yeri nə qədər yaxınlaşdırır.","ten":"How close the mouse wheel and the middle click bring what you look at."},
 {"id":"Abs","sec":"drive","az":"ABS","en":"ABS","names":[["Bağlı","Off"],["Açıq","On"]],"def":0,"taz":"Bağlı: əyləci tam basanda təkər dayanır, maşın sürüşür. Açıq: təkər fırlanır, sükan işləyir.","ten":"Off: a pedal to the floor stops the wheels and the car slides. On: they keep turning and it can be steered."},
-{"id":"LookBack","sec":"camera","az":"Baxış yola qayıtsın","en":"Eyes return to the road","names":[["Yox","No"],["Hə","Yes"]],"def":1,"taz":"Sürəndə siçana 3 saniyə toxunmasan, baş yumşaq qabağa dönür.","ten":"While driving the head turns forward gently after 3 seconds without the mouse."}
+{"id":"LookBack","sec":"camera","az":"Baxış yola qayıtsın","en":"Eyes return to the road","names":[["Yox","No"],["Hə","Yes"]],"def":1,"taz":"Sürəndə siçana 3 saniyə toxunmasan, baş yumşaq qabağa dönür.","ten":"While driving the head turns forward gently after 3 seconds without the mouse."},
+{"id":"Place","sec":"start","az":"Yer","en":"Place","names":[["Qar vadisi","Snow valley"],["Test meydanı","Test ground"]],"def":0,"taz":"Oyunun başladığı yer.","ten":"Where the game begins."},
+{"id":"Time","sec":"start","az":"Vaxt","en":"Time","names":[["Gündüz","Day"],["Gecə","Night"]],"def":0,"taz":"Gündüz və ya gecə.","ten":"Day or night."},
+{"id":"Sky","sec":"start","az":"Hava","en":"Weather","names":[["Sakit","Calm"],["Boran","Snowstorm"]],"def":0,"taz":"Sakit hava və ya qar boranı.","ten":"Calm weather or a snowstorm."},
+{"id":"Fps","sec":"start","az":"FPS","en":"FPS","lo":0,"hi":999,"step":1,"def":0,"taz":"Son sürüşün FPS-i. Oyun özü yazır, menyuda görünmür.","ten":"The frame rate of the last drive. The game writes it itself, the menu does not show it."}
 ],
 "actions": [
 {"id":"Gas","az":"Qaz","en":"Gas","key":"W","pad":"Gamepad_RightTrigger"},
@@ -222,14 +226,14 @@
 {"key":"Gamepad_LeftStick_Right","az":"Sol çubuq","en":"Left stick","pad":true}
 ],
 "words": {
-"play": ["Sür","Drive"],
+"play": ["Davam et","Continue"],
 "settings": ["Ayarlar","Settings"],
 "test": ["Test meydanı","Test ground"],
 "valley": ["Qar vadisi","Snow valley"],
-"restart": ["Başlanğıca qayıt","Back to the start"],
+"restart": ["Başlanğıc menyusu","Start menu"],
 "quit": ["Çıxış","Quit"],
 "paused": ["Oyun dayanıb","The game is paused"],
-"intro": ["Maşının hissəsinə bas, onun ayarları açılsın. Yuxarıdakı bölmələrdən də seçə bilərsən.","Click a part of the car to open its settings, or pick a section above."],
+"intro": ["Ümumi keyfiyyəti seç. Ayrı-ayrı hissələr Qrafika bölməsindədir.","Choose the overall quality. The single parts are in the Graphics section."],
 "low": ["zəif kompüter üçün","for a weak computer"],
 "medium": ["sadə kölgə və əkslər","simple shadows and reflections"],
 "high": ["hər şey açıqdır","everything is on"],
@@ -265,6 +269,19 @@
 "mapback": ["Geri qayıt","Go back"],
 "mapclear": ["Hədəfi sil","Remove the goal"],
 "maphelp": ["Şimal yuxarıdadır        Təkər: yaxınlaşdır        Sürüklə: xəritəni tərpət        Sol klik: hədəf        Sağ klik: hədəfi sil","North is up        Wheel: zoom        Drag: move the map        Left click: goal        Right click: remove the goal"],
-"part": ["hissəni aç","open a part"]
+"part": ["hissəni aç","open a part"],
+"start": ["Başlat","Start"],
+"quality": ["Keyfiyyət","Quality"],
+"choose": ["seç","choose"],
+"preparing": ["Hazırlanır","Getting ready"],
+"tip": ["Məsləhət","Tip"],
+"tip0": ["Dərin qarda ilişsən, W və S ilə maşını irəli-geri yellə.","Stuck in deep snow? Rock the car back and forth with W and S."],
+"tip1": ["Təkər kilidlənəndə sükan işləmir. Dönmək üçün əyləci bir anlıq burax.","Locked wheels do not steer. Let go of the brake for a moment to turn."],
+"tip2": ["Eyni izdən çox keçsən, qar sıxılıb buza dönür.","Drive the same track often enough and the snow turns to ice."],
+"tip3": ["Kəmərlə baş daha az yellənir. Kəmər: B düyməsi.","With the belt on your head moves less. Belt: the B key."],
+"tip4": ["Xəritədə hədəf qoya bilərsən: M bas, sonra yerə kliklə.","You can set a goal on the map: press M, then click a place."],
+"tip5": ["Dik yamacda dayananda əl əyləcini çək, yoxsa maşın geri gedir.","On a steep slope pull the handbrake, or the car rolls back."],
+"tip6": ["Salonda düyməyə bax və sol klik et: radio, qızdırıcı, şüşələr işləyir.","In the cabin look at a button and click: radio, heater and windows all work."],
+"tip7": ["Boranda uzaq işıq qarı işıqlandırır, yolu yox. Yaxın işıqla sür.","In a storm the high beam lights the snow, not the road. Keep it low."]
 }
 }

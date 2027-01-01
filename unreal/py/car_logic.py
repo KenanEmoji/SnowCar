@@ -76,7 +76,7 @@ sf = lambda a, c, k: f'(`KismetMathLibrary.SelectFloat` {a} {c} {k})'; par = '`M
 # filaments light up faster than they cool down
 warm = lambda name, on: f'(set `self.{name}` (`KismetMathLibrary.FInterpTo` (`self.{name}`) {on} Dt {sf("24.0", "11.0", f"(> {on} (`self.{name}`))")}))'
 # every lamp is lit once while the picture is still black, so its first use does not stop the game (see weather_logic.py)
-WARM = '(< (`GameplayStatics.GetTimeSeconds`) 0.6)'
+b.var('Float', 'WarmLeft'); WARM = '(> (`self.WarmLeft`) 0.0)'
 glowing = lambda halo, v: f'(`SceneComponent.SetVisibility` (`self.{halo}`) (or {WARM} (> {v} 0.01)) false) ({par} (`self.{halo}Mid`) "Glow" (`KismetMathLibrary.FMax` {v} {sf("0.02", "0.0", WARM)}))'
 RED, WHITE, AMBER = (0.026, 0.010), (0.888, 0.716), (0.20, 0.006)
 def rear(s, blink):
@@ -236,6 +236,7 @@ b.write(f'''
 (event `self.ReceiveTick`
   (params (DeltaSeconds))
   (`parent.ReceiveTick` DeltaSeconds)
+  (if (> (`self.WarmLeft`) 0.0) (set `self.WarmLeft` (- (`self.WarmLeft`) (`KismetMathLibrary.FMin` 0.05 DeltaSeconds))))
   (if (and (not (`self.Warmed`)) (> (`GameplayStatics.GetTimeSeconds`) 0.45)) (set `self.Warmed` true) (set `self.CamIndex` 0) (`self.ApplyCamera`))
   (if (`self.MarksReady`) (`self.FeelGround`) (`self.Handling` DeltaSeconds) (`self.MoveParts` DeltaSeconds) (`self.MoveLamps` DeltaSeconds) (`self.MoveGears` DeltaSeconds) (`self.MoveSound` DeltaSeconds) (if (or (> (`KismetMathLibrary.VSize` (`self.GetVelocity`)) 5.0) (< (`GameplayStatics.GetTimeSeconds`) 2.0)) (`self.PressSnow`)) (`self.Spray` DeltaSeconds) (`self.MoveSnow` DeltaSeconds)))
 (event `BenchLamps`
@@ -253,5 +254,5 @@ b.write('''(fn `ToneLamps`
   ; an ordinary bulb or a white LED
   (`LightComponent.SetLightColor` (links (`self.HeadL`) (`self.HeadR`)) (`KismetMathLibrary.SelectColor` (struct :`R` 0.82 :`G` 0.92 :`B` 1.0 :`A` 1.0) (struct :`R` 1.0 :`G` 0.759 :`B` 0.479 :`A` 1.0) White) false)
   (`MaterialInstanceDynamic.SetVectorParameterValue` (links (`self.HaloHeadLMid`) (`self.HaloHeadRMid`)) "Color" (`KismetMathLibrary.SelectColor` (struct :`R` 0.80 :`G` 0.92 :`B` 1.0 :`A` 1.0) (struct :`R` 1.0 :`G` 0.80 :`B` 0.52 :`A` 1.0) White)))''')
-b.finish(Beam=1, LampScale=1.0)
+b.finish(Beam=1, LampScale=1.0, WarmLeft=0.6)
 

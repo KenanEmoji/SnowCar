@@ -6,7 +6,7 @@ Layihənin özü `D:\SnowCarUE` qovluğundadır və bu repoda deyil: içində Ep
 ## Layihəni sıfırdan qurmaq
 
 1. Vehicle (Blueprint) şablonundan `D:\SnowCarUE\SnowCar.uproject` yarat. Qoşmalar: ChaosVehiclesPlugin.
-2. Modelləri çıxar: `node unreal/export.mjs D:\SnowCarUE\Import car`, sonra eyni əmri `driver`, `world`, `clouds`, `map`, `test` və `snow` ilə. Niva-nın salon kartı: `node unreal/driver/card.mjs niva`. Səslər: `node unreal/sounds.mjs D:\SnowCarUE\Import\snd`.
+2. Modelləri çıxar: `node unreal/export.mjs D:\SnowCarUE\Import car`, sonra eyni əmri `driver`, `world`, `clouds`, `map`, `test`, `snow` və `menu` ilə. Niva-nın salon kartı: `node unreal/driver/card.mjs niva`. Səslər: `node unreal/sounds.mjs D:\SnowCarUE\Import\snd`.
 3. İdxal: `powershell -File unreal/run.ps1 import_assets.py`
 4. Gizli redaktoru aç (ayrıca pəncərədə): `powershell -File unreal/server.ps1 -Rhi`
 5. Git Bash-də ardıcıl: `unreal/ue.sh materials.py 300`, `clouds.py`, `fixes_mat.py`, `meshes.py`, `car.py`, `cabin.py`, `sounds.py`, `lamps.py`, `car_spray.py`, `car_sound.py`, `car_drive.py`, `car_snow.py`, `driver.py`, `cabin_life.py`, `car_logic.py`, `shots.py`, `level.py`, `weather_logic.py`, `testground.py`, `options.py` (əvvəl `node unreal/font.mjs`), `atlas.py`, `ui.py`, `menu.py`, `controller.py`. Son dördü həmişə bu sıra ilə: atlas oyunun idarəedicisini silir, controller onu yenidən yaradır
@@ -54,13 +54,17 @@ Heç nəyi dəyişməməli olan işdən əvvəl və sonra: `drive.sh qovluq`, so
 | `sounds.mjs`, `py/sounds.py`, `py/car_sound.py` | mühərrik, külək, qar, sürüşmə, düymə və rele səsləri |
 | `py/car_drive.py`, `py/car_spray.py` | brauzerdəki sürüş hissi: əyləc, sürüşmə, drift, dayanma; təkər altından qar tozu |
 | `options.json`, `py/options.py`, `py/optlist.py` | bütün ayarlar, düymələr və sözlər (az, en) bir yerdə; Unreal-da `DA_Options`. Yeni ayar siyahının sonuna bir sətirdir, işi isə `py/menu_logic.py`-də `DO`-ya yazılır |
-| `py/menu.py`, `py/menu_logic.py` | menyunun görünüşü və işi: səhifələr, canlı Nivanın kamerası, müqayisə xətti, düymə tutmaq |
+| `menuart.js` | menyunun arxa fonu: alaqaranlıqda təkər izləri, brauzerdə bir dəfə çəkilir |
+| `py/menu.py`, `py/menu_logic.py` | menyunun görünüşü və işi: başlanğıc, pauza, hazırlıq ekranı, səhifələr, düymə tutmaq |
+| `py/check.py` | qrafların mətnində mötərizələri redaktorsuz yoxlayır |
+| `flow.mjs` | başlanğıcdan sürüşə və Esc-ə qədər hər kadrın vaxtı |
+| `crash.mjs` | toqquşma və sürtünmə səsləri |
 | `py/controller.py` | klaviatura və geympad, sükan və pedalların sürəti, ayarların yadda saxlanması |
 | `py/ui.py`, `py/wbp.py` | sürət göstəricisi və mini xəritə; widget-ləri mətndən quran köməkçi |
 | `font.mjs` | Barlow Condensed (OFL) şriftini woff2-dən ttf-ə açır |
 | `brake.mjs` | əyləc: dayanma yolu, kilidli təkər, sükan, əl əyləci |
 | `py/feel.py`, `sway.mjs`, `hit.mjs`, `look.mjs` | kuzovun forması və yayları; yellənmə, toqquşma və siçanın istiqaməti üçün sınaqlar |
-| `py/studio.py`, `ultra.mjs` | menyunun otağı; Ultranın mühərrikin öz Ultrası ilə müqayisəsi |
+| `ultra.mjs` | Ultranın mühərrikin öz Ultrası ilə müqayisəsi |
 | `fps.mjs` | planın cədvəlindəki halların FPS-i bir sürüşdə (başqa oyun açıq olmamalıdır) |
 | `menu.mjs`, `settings.mjs`, `cost.mjs` | test oyununda menyunun şəkilləri və düymələri; hər ayarın yerinə çatması; qrafika ayarlarının neçə millisaniyə apardığı (`costs.json`) |
 | `py/atlas.py` | M: kameranın göyə uçuşu, zum, sürükləmə, hədəf, yolun və cığırların xətləri |

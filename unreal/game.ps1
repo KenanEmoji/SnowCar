@@ -1,7 +1,7 @@
-# -Built runs the packaged game instead of the project. It starts in the valley behind the wheel, -Map TestGround on the test ground, -Map menu with the menu. -Csv n records n frames for gpu.mjs.
+# -Built runs the packaged game instead of the project. It starts in the valley behind the wheel, -Map TestGround on the test ground, -Map menu with the start screen. -Csv n records n frames for gpu.mjs.
 # usage: game.ps1 [-Sound] [-Seconds n] [-Exec "console,commands"]. Plays the project without the editor, offscreen, and reports hangs, memory and frame rate.
 param([switch]$Sound, [int]$Seconds = 45, [string]$Exec = '', [int]$W = 2560, [int]$H = 1440, [string]$Name = 'game', [double]$MinCommitGB = 0.8, [int]$Csv = 0, [string]$Extra = '', [switch]$Built, [string]$Map = '')
-if (-not $Map) { $Map = 'SnowValley' } # -Map menu: as the player starts it, with the menu open
+if (-not $Map) { $Map = 'SnowValley' } # -Map menu: as the player starts it, with the start screen
 ${env:UE-LocalDataCachePath} = [Environment]::GetEnvironmentVariable('UE-LocalDataCachePath', 'User')
 $log = "D:\SnowCarUE\Saved\$Name.log"; Remove-Item $log -ErrorAction SilentlyContinue
 $a = @('"D:\SnowCarUE\SnowCar.uproject"', '-game', '-RenderOffscreen', "-ResX=$W", "-ResY=$H", '-ForceRes', '-windowed', '-unattended', '-nosplash', "-abslog=$log",

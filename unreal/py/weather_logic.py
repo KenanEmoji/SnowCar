@@ -1,7 +1,7 @@
 """Snowfall, piling snow, and evening or night. E: snowstorm, T: night."""
 from bp import *
 b = Bp('BP_Weather'); MPC = f'"{ROOT}/Materials/MPC_SnowCar.MPC_SnowCar"'; RT = f'"{ROOT}/Materials/RT_Tracks.RT_Tracks"'; MEMORY = f'"{ROOT}/Materials/RT_Memory.RT_Memory"'
-b.var('Boolean', 'WantStorm', 'WantNight', 'Following'); b.var('Float', 'SkyAge', 'StormNow', 'NightNow', 'Depth', 'FillWait', 'FillAmount', 'FillFar', 'Fallen'); b.var('MaterialInstanceDynamic Object Reference', 'Fill', 'FillBig')
+b.var('Boolean', 'WantStorm', 'WantNight', 'Following'); b.var('Float', 'WarmLeft', 'SkyAge', 'StormNow', 'NightNow', 'Depth', 'FillWait', 'FillAmount', 'FillFar', 'Fallen'); b.var('MaterialInstanceDynamic Object Reference', 'Fill', 'FillBig')
 b.fn('Snowfall', 'Light')
 ss, F = unreal.get_engine_subsystem(unreal.SubobjectDataSubsystem), unreal.SubobjectDataBlueprintFunctionLibrary; bp = EAL.load_asset(f'{ROOT}/Blueprints/BP_Weather')
 for h in ss.k2_gather_subobject_data_for_blueprint(bp):
@@ -14,7 +14,7 @@ for n, look in dict(PostStill=dict(motion_blur_amount=0.0), PostSwift=dict(motio
     for k, v in look.items(): st.set_editor_property('override_' + k, True); st.set_editor_property(k, v)
     o.set_editor_property('settings', st)
 P.save()
-WARM = '(< (`GameplayStatics.GetTimeSeconds`) 0.6)'
+WARM = '(> (`self.WarmLeft`) 0.0)' # the first 0.6 seconds, and again behind the menu's preparing screen
 WANT = lambda n: f'(`KismetMathLibrary.SelectFloat` 1.0 0.0 (`self.{n}`))'
 CHANGING = f'(or (> (`KismetMathLibrary.Abs` (- (`self.NightNow`) {WANT("WantNight")})) 0.001) (> (`KismetMathLibrary.Abs` (- (`self.StormNow`) {WANT("WantStorm")})) 0.01))'
 mix = lambda a, c, k: f'(`KismetMathLibrary.Lerp` {a} {c} {k})'; sf = lambda a, c, k: f'(`KismetMathLibrary.SelectFloat` {a} {c} {k})'
@@ -51,7 +51,7 @@ b.write(f'''
   ; first the sun goes out, then the moon comes up: two lights with shadows at once cost twice
   (bind _sun (`KismetMathLibrary.FMax` 0.0 (- 1.0 (* 2.0 _n)))) (bind _moon (`KismetMathLibrary.FMax` 0.0 (- (* 2.0 _n) 1.0)))
   ; while the picture is still black everything is lit once: the graphics card prepares a light the first time it sees it, and that took 64 ms in the middle of the game
-  (bind _only (and {WARM} (> (`GameplayStatics.GetTimeSeconds`) 0.3)))
+  (bind _only (and {WARM} (< (`self.WarmLeft`) 0.3)))
   (`SceneComponent.SetVisibility` (`self.Sun`) (and (> _sun 0.0) (not _only)) false) (`SceneComponent.SetVisibility` (`self.Moon`) (or {WARM} (> _moon 0.0)) false)
   ; the sky light follows the sky in small steps spread over many frames, and only while the sky changes. A full recapture stopped the game for 50-90 ms
   (set `self.SkyAge` {sf('0.0', '(+ Dt (`self.SkyAge`))', CHANGING)})
@@ -71,6 +71,7 @@ b.write(f'''
   (set `self.Fill` (`KismetMaterialLibrary.CreateDynamicMaterialInstance` "{ROOT}/Materials/M_BrushClear.M_BrushClear")) (set `self.FillBig` (`KismetMaterialLibrary.CreateDynamicMaterialInstance` "{ROOT}/Materials/M_BrushClear.M_BrushClear")))
 (event `self.ReceiveTick`
   (params (DeltaSeconds))
+  (if (> (`self.WarmLeft`) 0.0) (set `self.WarmLeft` (- (`self.WarmLeft`) (`KismetMathLibrary.FMin` 0.05 DeltaSeconds))))
   (`self.Snowfall` DeltaSeconds)
   (`self.Light` DeltaSeconds))
 (event `BenchNight`
@@ -79,4 +80,4 @@ b.write(f'''
 (event `Key|E` :consume false (:`Pressed` _)) ; the controller reads the keys now
 (event `Key|T` :consume false (:`Pressed` _))
 ''')
-b.finish(auto_receive_input=unreal.AutoReceiveInput.PLAYER0)
+b.finish(WarmLeft=0.6, auto_receive_input=unreal.AutoReceiveInput.PLAYER0)

@@ -1,5 +1,6 @@
 // Runs the game's own builders in a browser and saves every model, texture and layout for Unreal.
 // Attributes travel in UV sets: uv0 as in the game, uv1/uv2 carry what the shaders need (see `pack`).
+import { menuart } from './menuart.js';
 import '@fontsource/barlow-condensed/600.css';
 import '@fontsource/barlow-condensed/800.css';
 import '@fontsource/barlow-condensed/800-italic.css';
@@ -266,7 +267,7 @@ const alpha = (d) => { const o = new Uint8ClampedArray(d.length); for (let i = 0
 
 try {
   await Promise.all(['600 20px', '800 20px', 'italic 800 20px'].map((f) => document.fonts.load(`${f} "Barlow Condensed"`, 'SnowCar ƏİŞĞ 77')));
-  const renderer = new T.WebGLRenderer(), part = new URLSearchParams(location.search).get('part');
-  if (part === 'car') await car(); else if (part.startsWith('driver')) await driver(save, out, part.slice(7)); else if (part === 'world') await world(renderer); else if (part === 'map') await map(); else if (part === 'test') await test(); else if (part === 'snow') await snow(); else await clouds();
-  await describe(); await save(`layout_${part ?? 'all'}.json`, JSON.stringify(out)); window.done = 'ok';
+  const part = new URLSearchParams(location.search).get('part'), renderer = part === 'menu' ? null : new T.WebGLRenderer();
+  if (part === 'car') await car(); else if (part.startsWith('driver')) await driver(save, out, part.slice(7)); else if (part === 'world') await world(renderer); else if (part === 'map') await map(); else if (part === 'test') await test(); else if (part === 'snow') await snow(); else if (part === 'menu') await menuart(save); else await clouds();
+  if (part !== 'menu') { await describe(); await save(`layout_${part ?? 'all'}.json`, JSON.stringify(out)); } window.done = 'ok';
 } catch (e) { console.error(e.stack); window.done = `failed: ${e.message}`; }

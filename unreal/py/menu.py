@@ -1,93 +1,116 @@
-"""The menu: a list on the left, the living car on the right. Everything it shows and changes comes from DA_Options (options.json). Run after ui.py and before controller.py.
-WBP_Row is one line of a page. WBP_Menu holds the pages, moves the camera around the car, catches new keys and puts every setting into the game (Apply)."""
+"""The menu: a dusky snow field with tyre tracks (menuart.js), no car and no 3D. Three faces: the start screen, the pause with all settings, and the screen that hides the world while it gets ready.
+While it is open the world is not drawn at all, so the graphics card rests. Everything it shows and changes comes from DA_Options (options.json). Run after ui.py and before controller.py. Parts: art, widgets.
+WBP_Row is one line of a page. WBP_Menu holds the pages, catches new keys and puts every setting into the game (Apply)."""
+STEPS = globals().get('STEPS', ('art', 'widgets'))
 from wbp import *
-from optlist import SET, ACT, WORD, KEY, SECT, S, A, SEC
-NIVA, DRIVER, SAVE, OPT, WX = (f'{ROOT}/Blueprints/{n}' for n in ('BP_Niva', 'BP_Driver', 'BP_Save', 'BP_Options', 'BP_Weather')); STUDIO = f'{ROOT}/Blueprints/BP_Studio'; ROWW, MENU = f'{UI}/WBP_Row', f'{UI}/WBP_Menu'
-INKY, PAPER, RED, GREY, RULE, TAB, PURE = hx('#18212D'), hx('#EDF1F5'), hx('#D9381E'), hx('#5B6B7E'), hx('#C5D0DC'), hx('#A9B7C8'), (1, 1, 1, 1); NONE = (1, 1, 1, 0); PW, BH = 768, 91
-FILL = unreal.SlateChildSize(value=1.0, size_rule=unreal.SlateSizeRule.FILL); VA, HA = unreal.VerticalAlignment, unreal.HorizontalAlignment
+from optlist import SET, ACT, WORD, KEY, SECT, S, A, W as WORDS, SEC
+NIVA, DRIVER, SAVE, OPT, WX = (f'{ROOT}/Blueprints/{n}' for n in ('BP_Niva', 'BP_Driver', 'BP_Save', 'BP_Options', 'BP_Weather')); ROWW, MENU = f'{UI}/WBP_Row', f'{UI}/WBP_Menu'
+NAVY, ICE, MUTE, AMBER, DARK, CLASH, PURE, NONE = hx('#081120'), hx('#E4EDF9'), hx('#9DB1CC'), hx('#FFB55E'), hx('#1B1204'), hx('#FF7A66'), (1, 1, 1, 1), (1, 1, 1, 0); glass = lambda a: hx('#CFE0F7', a)
+if 'art' in STEPS:
+    t = unreal.AssetImportTask()
+    for k, v in dict(filename=f'{IMPORT}/tex/T_Menu.png', destination_path=f'{ROOT}/Textures', destination_name='T_Menu', automated=True, replace_existing=True, save=False).items(): t.set_editor_property(k, v)
+    unreal.AssetToolsHelpers.get_asset_tools().import_asset_tasks([t]); t = EAL.load_asset(f'{ROOT}/Textures/T_Menu')
+    for k, v in dict(srgb=True, compression_settings=unreal.TextureCompressionSettings.TC_BC7, never_stream=True, virtual_texture_streaming=False, mip_gen_settings=unreal.TextureMipGenSettings.TMGS_NO_MIPMAPS, lod_group=unreal.TextureGroup.TEXTUREGROUP_UI).items(): t.set_editor_property(k, v)
+    EAL.save_loaded_asset(t, False)
+    m = Mat('M_MenuBack', material_domain=unreal.MaterialDomain.MD_UI, blend_mode=unreal.BlendMode.BLEND_TRANSLUCENT)
+    # the picture fills every shape of screen and comes closer very slowly. Snow falls in four depths; near the lamps it is warm
+    k = m.code('''struct H { float r(float2 p){ float3 q = frac(p.xyx * 0.1031); q += dot(q, q.yzx + 33.33); return frac((q.x + q.y) * q.z); } }; H h;
+float wide = abs(ddy(UV.y)) / max(1e-7, abs(ddx(UV.x))), have = 16.0 / 9.0; float2 z = wide > have ? float2(1.0, have / wide) : float2(wide / have, 1.0);
+float2 u = (UV - 0.5) * z * (0.985 - 0.015 * sin(Time * 0.05)) + 0.5; float3 c = Pic.SampleLevel(PicSampler, u, 0).rgb; float s = 0.0;
+for (int i = 0; i < 4; i++) { float n = 5.0 + 5.5 * i, v = 0.50 - 0.045 * i; float2 p = UV * float2(wide, 1.0) * n; p.y -= Time * v * n * 0.20; p.x += 0.22 * sin(Time * (0.35 + 0.1 * i) + p.y * 0.55) + i * 7.3; float2 g = floor(p), f = frac(p) - 0.5; float a = h.r(g + i * 17.0);
+  float2 o = (float2(h.r(g + 3.1), h.r(g + 8.7)) - 0.5) * 0.62; float R = 0.020 + 0.030 * h.r(g + 5.5); s += step(0.42, a) * smoothstep(R, R * 0.25, length(f - o)) * (0.62 - 0.11 * i); }
+float warm = smoothstep(0.35, 0.85, UV.x) * smoothstep(0.25, 0.8, UV.y); return c + s * lerp(float3(0.34, 0.46, 0.66), float3(0.95, 0.66, 0.38), warm);''', 3, dict(UV=m.uv(0), Time=m.node('Time'), Pic=m.tex('T_Menu')))
+    m.set(MP.MP_EMISSIVE_COLOR, k); v = m.node('VertexColor'); m.set(MP.MP_OPACITY, v, 'A'); m.done()
+FILL = unreal.SlateChildSize(value=1.0, size_rule=unreal.SlateSizeRule.FILL); VA, HA = unreal.VerticalAlignment, unreal.HorizontalAlignment; mid = VA.V_ALIGN_CENTER
 def slot(w, pad=None, fill=False, v=None, h=None):
     for n, x in (('padding', unreal.Margin(*pad) if pad else None), ('size', FILL if fill else None), ('vertical_alignment', v), ('horizontal_alignment', h)):
         if x is not None: w.slot.set_editor_property(n, x)
     return w
-def flat(b, name, parent, s, size, c, face='Bold', hover=RED, pad=(0, 0, 0, 0), brushes=None, align='LEFT'):
-    st = unreal.ButtonStyle(); n, h, p = brushes or (round_brush(NONE, 4), round_brush(hover, 4), round_brush(tuple(v * 0.7 for v in hover[:3]) + (1,), 4))
+def flat(b, name, parent, s, size, c, face='Bold', pad=(0, 0, 0, 0), brushes=None, align='LEFT'):
+    st = unreal.ButtonStyle(); n, h, p = brushes or (round_brush(NONE, 4),) * 3
     for a, x in (('normal', n), ('hovered', h), ('pressed', p)): st.set_editor_property(a, x)
     w = b.add('Button', name, parent, True, widget_style=st); w.set_editor_property('is_focusable', False)
-    if s is not None: t = b.text(name + 'Text', w, s, size, c, face, var=True, exact=True); slot(t, pad, h=getattr(HA, f'H_ALIGN_{align}'), v=VA.V_ALIGN_CENTER)
+    if s is not None: t = b.text(name + 'Text', w, s, size, c, face, var=True, exact=True); slot(t, pad, h=getattr(HA, f'H_ALIGN_{align}'), v=mid)
     return w
 def panel(b, name, parent, brush, var=False, pad=(0, 0, 0, 0)): w = b.add('Border', name, parent, var, background=brush); w.set_editor_property('padding', unreal.Margin(*pad)); return w
-for n in ('WBP_Menu', 'WBP_Row'):
-    if EAL.does_asset_exist(f'{UI}/{n}'): EAL.delete_asset(f'{UI}/{n}')
-unreal.SystemLibrary.collect_garbage()
-vis = lambda c, on='SelfHitTestInvisible': f'(select `bool` {c} :`false` "Collapsed" :`true` "{on}" :!type `ESlateVisibility Enum`)'; colour = lambda c: f'(struct :`R` {c[0]:.4f} :`G` {c[1]:.4f} :`B` {c[2]:.4f} :`A` {c[3]:.4f})'; tint = lambda cond, a, c: f'(`KismetMathLibrary.SelectColor` {colour(a)} {colour(c)} {cond})'; words = lambda v: f'(`KismetTextLibrary.Conv_StringToText` {v})'
-def glue(*a): return a[0] if len(a) == 1 else f'(`KismetStringLibrary.Concat_StrStr` {a[0]} {glue(*a[1:])})'
-num = lambda v: f'(`KismetStringLibrary.Conv_IntToString` {v})'; put = lambda w, v: f'(`TextBlock.SetText` (`self.{w}`) {words(v)})'; see = lambda w, c, on='SelfHitTestInvisible': f'(`Widget.SetVisibility` (`self.{w}`) {vis(c, on)})'; ink = lambda w, c: f'(`TextBlock.SetColorAndOpacity` (`self.{w}`) (`KismetMathLibrary.Conv_ColorToLinearColor` (`KismetMathLibrary.Conv_LinearColorToColor` {c} true)))'
+def high(b, w, parent, h, name, wide=None):
+    q = b.add('SizeBox', name, parent); q.set_height_override(h)
+    if wide: q.set_width_override(wide)
+    return q
+if 'widgets' in STEPS:
+    for n in ('WBP_Menu', 'WBP_Row'):
+        if EAL.does_asset_exist(f'{UI}/{n}'): EAL.delete_asset(f'{UI}/{n}')
+    unreal.SystemLibrary.collect_garbage()
+    vis = lambda c, on='SelfHitTestInvisible': f'(select `bool` {c} :`false` "Collapsed" :`true` "{on}" :!type `ESlateVisibility Enum`)'; colour = lambda c: f'(struct :`R` {c[0]:.4f} :`G` {c[1]:.4f} :`B` {c[2]:.4f} :`A` {c[3]:.4f})'; tint = lambda cond, a, c: f'(`KismetMathLibrary.SelectColor` {colour(a)} {colour(c)} {cond})'; words = lambda v: f'(`KismetTextLibrary.Conv_StringToText` {v})'
+    def glue(*a): return a[0] if len(a) == 1 else f'(`KismetStringLibrary.Concat_StrStr` {a[0]} {glue(*a[1:])})'
+    num = lambda v: f'(`KismetStringLibrary.Conv_IntToString` {v})'; put = lambda w, v: f'(`TextBlock.SetText` (`self.{w}`) {words(v)})'; see = lambda w, c, on='SelfHitTestInvisible': f'(`Widget.SetVisibility` (`self.{w}`) {vis(c, on)})'; paint = lambda w, c: f'(`TextBlock.SetColorAndOpacity` (`self.{w}`) (make `SlateColor` :`SpecifiedColor` {c}))'
 
-# ---- one line of a page
-r = Wbp('WBP_Row'); size = r.add('SizeBox', 'Root'); size.set_height_override(53); stack = r.add('VerticalBox', 'Stack', size)
-back = slot(panel(r, 'Back', stack, round_brush(PURE, 0), True), fill=True); back.set_editor_property('brush_color', col(NONE)); line = r.add('HorizontalBox', 'Line', back); mid = VA.V_ALIGN_CENTER
-b = r.add('SizeBox', 'MarkBox', line); b.set_width_override(10); slot(b, v=VA.V_ALIGN_FILL); mark = panel(r, 'Mark', b, round_brush(RED, 0), True); mark.set_editor_property('visibility', unreal.SlateVisibility.HIDDEN)
-slot(r.text('Label', line, '', 19, INKY, 'Regular', True, exact=True), (43, 0, 8, 2), True, mid)
-slot(flat(r, 'Less', line, '‹', 24, RED, hover=hx('#F6D7D0'), pad=(16, 0, 16, 4)), v=mid); b = slot(r.add('SizeBox', 'ValueBox', line, True), v=mid); b.set_width_override(178); r.text('Value', b, '', 19, INKY, 'Regular', True, exact=True, justification=unreal.TextJustify.CENTER); slot(flat(r, 'More', line, '›', 24, RED, hover=hx('#F6D7D0'), pad=(16, 0, 16, 4)), v=mid)
-b = slot(r.add('SizeBox', 'CostBox', line, True), v=mid); b.set_width_override(112); r.text('Cost', b, '', 15, GREY, 'Regular', True, exact=True, justification=unreal.TextJustify.RIGHT)
-CAP = (round_brush(PURE, 5, INKY, 2.4), round_brush(hx('#FBE4DF'), 5, RED, 2.4), round_brush(hx('#F6D7D0'), 5, RED, 2.4))
-for n, w in (('KeyA', 150), ('KeyB', 116)): b = slot(r.add('SizeBox', n + 'Box', line, True), (10, 0, 0, 0), v=mid); b.set_min_desired_width(w); b.set_height_override(39); flat(r, n, b, '', 16, INKY, brushes=CAP, pad=(12, 0, 12, 2), align='CENTER')
-b = r.add('SizeBox', 'End', line); b.set_width_override(38); b = r.add('SizeBox', 'RuleBox', stack); b.set_height_override(1); slot(b, (53, 0, 38, 0)); panel(r, 'Rule', b, round_brush(RULE, 0))
-bpcall(r, 'AddVariable', variableName='Asked', typeName='Integer')
-for g in ('Show', 'Light'): bpcall(r, 'AddFunctionGraph', graphName=g)
-r.write(f'''
+    # ---- one line of a page
+    r = Wbp('WBP_Row'); size = r.add('SizeBox', 'Root'); size.set_height_override(54); stack = r.add('VerticalBox', 'Stack', size)
+    back = slot(panel(r, 'Back', stack, round_brush(PURE, 3), True), fill=True); back.set_editor_property('brush_color', col(NONE)); line = r.add('HorizontalBox', 'Line', back); SOFT = (round_brush(NONE, 4), round_brush(glass(0.20), 4), round_brush(glass(0.32), 4))
+    b = r.add('SizeBox', 'MarkBox', line); b.set_width_override(5); slot(b, v=VA.V_ALIGN_FILL); mark = panel(r, 'Mark', b, round_brush(AMBER, 0), True); mark.set_editor_property('visibility', unreal.SlateVisibility.HIDDEN)
+    slot(r.text('Label', line, '', 21, ICE, 'Regular', True, exact=True), (21, 0, 8, 2), True, mid)
+    slot(flat(r, 'Less', line, '‹', 26, AMBER, brushes=SOFT, pad=(16, 0, 16, 4)), v=mid); b = slot(r.add('SizeBox', 'ValueBox', line, True), v=mid); b.set_width_override(190); r.text('Value', b, '', 21, PURE, 'Bold', True, exact=True, justification=unreal.TextJustify.CENTER); slot(flat(r, 'More', line, '›', 26, AMBER, brushes=SOFT, pad=(16, 0, 16, 4)), v=mid)
+    b = slot(r.add('SizeBox', 'CostBox', line, True), v=mid); b.set_width_override(104); r.text('Cost', b, '', 16, MUTE, 'Regular', True, exact=True, justification=unreal.TextJustify.RIGHT)
+    CAP = (round_brush(glass(0.10), 5, glass(0.45), 1.6), round_brush(glass(0.24), 5, AMBER, 1.6), round_brush(glass(0.32), 5, AMBER, 1.6))
+    for n, w in (('KeyA', 168), ('KeyB', 130)): b = slot(r.add('SizeBox', n + 'Box', line, True), (10, 0, 0, 0), v=mid); b.set_min_desired_width(w); b.set_height_override(38); flat(r, n, b, '', 17, ICE, brushes=CAP, pad=(12, 0, 12, 2), align='CENTER')
+    b = r.add('SizeBox', 'End', line); b.set_width_override(18); b = r.add('SizeBox', 'RuleBox', stack); b.set_height_override(1); slot(b, (26, 0, 18, 0)); panel(r, 'Rule', b, round_brush(glass(0.13), 0), True)
+    bpcall(r, 'AddVariable', variableName='Asked', typeName='Integer')
+    for g in ('Show', 'Light'): bpcall(r, 'AddFunctionGraph', graphName=g)
+    r.write(f'''
 (fn `Show`
   (params (Kind :type Integer) (Name :type String) (Now :type String) (Price :type String) (A :type String) (B :type String))
-  ; 0: a setting with two arrows, 1: an action with its key and its gamepad button, 2: a heading
+  ; 0: a setting with two arrows, 1: an action with its key and its gamepad button, 2: a heading, 3: a choice of the start screen
   {put('Label', 'Name')} {put('Value', 'Now')} {put('Cost', 'Price')} {put('KeyAText', 'A')} {put('KeyBText', 'B')}
-  {see('Less', '(== Kind 0)', 'Visible')} {see('More', '(== Kind 0)', 'Visible')} {see('ValueBox', '(== Kind 0)')} {see('CostBox', '(== Kind 0)')} {see('KeyABox', '(== Kind 1)')} {see('KeyBBox', '(== Kind 1)')})
+  {see('Less', '(or (== Kind 0) (== Kind 3))', 'Visible')} {see('More', '(or (== Kind 0) (== Kind 3))', 'Visible')} {see('ValueBox', '(or (== Kind 0) (== Kind 3))')} {see('CostBox', '(== Kind 0)')} {see('KeyABox', '(== Kind 1)')} {see('KeyBBox', '(== Kind 1)')} {see('Rule', '(!= Kind 3)')}
+  {paint('Label', tint('(== Kind 2)', AMBER, ICE))})
 (fn `Light`
   (params (On :type Boolean) (Busy :type Boolean) (Clash :type Boolean))
-  ; the line under the mouse is white with a red mark. Busy: it waits for a new key. Clash: two actions share its key
-  (`Border.SetBrushColor` (`self.Back`) {tint('On', PURE, NONE)}) (`Widget.SetVisibility` (`self.Mark`) (select `bool` On :`false` "Hidden" :`true` "HitTestInvisible" :!type `ESlateVisibility Enum`))
-  (`Button.SetBackgroundColor` (`self.KeyA`) {tint('Busy', hx('#FF8A75'), PURE)}) (`TextBlock.SetColorAndOpacity` (`self.KeyAText`) (make `SlateColor` :`SpecifiedColor` {tint('Clash', RED, INKY)})))
+  ; the line under the mouse is brighter, with an amber mark. Busy: it waits for a new key. Clash: two actions share its key
+  (`Border.SetBrushColor` (`self.Back`) {tint('On', glass(0.13), NONE)}) (`Widget.SetVisibility` (`self.Mark`) (select `bool` On :`false` "Hidden" :`true` "HitTestInvisible" :!type `ESlateVisibility Enum`))
+  (`Button.SetBackgroundColor` (`self.KeyA`) {tint('Busy', AMBER, PURE)}) {paint('KeyAText', tint('Clash', CLASH, ICE))})
 '''); r.write('(event `self.Less.OnClicked` (set `self.Asked` 1))\n(event `self.More.OnClicked` (set `self.Asked` 2))\n(event `self.KeyA.OnClicked` (set `self.Asked` 3))\n(event `self.KeyB.OnClicked` (set `self.Asked` 4))'); r.done()
 
-# ---- the menu
-m = Wbp('WBP_Menu'); root = m.add('CanvasPanel', 'Root')
-# the picture from before the last change, cut at the white line
-cut = m.place(m.add('CanvasPanel', 'Cut', root, True, clipping=unreal.WidgetClipping.CLIP_TO_BOUNDS, visibility=COLLAPSED), (0, 0), (PW, BH), (600, 989)); m.place(m.add('Image', 'Old', cut, True, visibility=SHOWN), (0, 0), (-PW, -BH), (1920, 1080))
-SPOTS = (('lamps', (166, -57.8, 82.3), (-120, -190)), ('graphics', (112, -22, 116), (-150, -240)), ('camera', (28, -20, 142), (-30, -250)), ('control', (33, -88, 124), (40, -260)), ('sound', (-160, -74, 100), (70, -200)), ('drive', (110, -84, 38.5), (-120, 190))) # part of the car, where it is (cm), where its sign stands from there
-marks = m.place(m.add('CanvasPanel', 'Marks', root, True), (0, 0, 1, 1), (0, 0, 0, 0))
-for i in range(len(SPOTS)): m.place(m.add('Image', f'Way{i}', marks, True, brush=round_brush(PURE, 0), visibility=SHOWN), (0, 0), (0, 0), (100, 4), pivot=(0, 0.5)).set_render_transform_pivot(unreal.Vector2D(0, 0.5))
-for i, (sec, _, _) in enumerate(SPOTS):
-    m.place(m.add('Image', f'Dot{i}', marks, True, brush=round_brush(PURE, 11, INKY, 4), visibility=SHOWN), (0, 0), (0, 0), (22, 22), pivot=(0.5, 0.5))
-    w = flat(m, f'Sign{i}', marks, '', 20, INKY, brushes=(round_brush(PURE, 3), round_brush(hx('#FBD9D2'), 3), round_brush(hx('#F2B9AE'), 3)), pad=(16, 7, 16, 9)); m.place(w, (0, 0), (0, 0), pivot=(0.5, 0.5), auto=True)
-split = m.place(m.add('CanvasPanel', 'Split', root, True, visibility=COLLAPSED), (0, 0, 0, 1), (PW + 580, BH, 120, 0), pivot=(0.5, 0)); m.place(panel(m, 'SplitLine', split, round_brush(PURE, 0)), (0.5, 0, 0.5, 1), (0, 0, 6, 0), pivot=(0.5, 0)); w = m.place(panel(m, 'Knob', split, round_brush(PURE, 29), pad=(0, 0, 0, 4)), (0.5, 0.45), (0, 0), (58, 58), pivot=(0.5, 0.5)); slot(m.text('KnobText', w, '‹ ›', 24, INKY, 'Black', exact=True), h=HA.H_ALIGN_CENTER, v=mid)
-for n, fill, c, x, p in (('Was', RED, PURE, -34, 1), ('Is', PURE, INKY, 34, 0)): w = m.place(panel(m, n + 'Tag', split, round_brush(fill, 3), pad=(16, 7, 16, 9)), (0.5, 0), (x, 26), pivot=(p, 0), auto=True); m.text(n + 'Text', w, '', 20, c, 'Bold', True, exact=True)
-info = m.place(panel(m, 'Info', root, round_brush(hx('#18212D', 0.93), 4), True, (30, 18, 30, 22)), (0, 1, 1, 1), (PW + 43, -36, 53, 0), pivot=(0, 1), auto=True); info.set_editor_property('visibility', COLLAPSED); ib = m.add('VerticalBox', 'InfoBox', info); m.text('InfoName', ib, '', 23, PURE, 'Black', True, exact=True); m.text('InfoText', ib, '', 18, hx('#DCE4EC'), 'Regular', True, exact=True, auto_wrap_text=True)
-# left: the page
-side = m.place(panel(m, 'Side', root, round_brush(PAPER, 0), True), (0, 0, 0, 1), (0, BH, PW, 0), pivot=(0, 0)); side.set_editor_property('visibility', unreal.SlateVisibility.VISIBLE); body = m.add('VerticalBox', 'Body', side)
-slot(m.text('Title', body, '', 40, INKY, 'Black', True, exact=True), (53, 26, 38, 0)); slot(m.text('Intro', body, '', 18, GREY, 'Regular', True, exact=True, auto_wrap_text=True), (53, 0, 90, 8))
-lst = slot(m.add('VerticalBox', 'List', body, True), (31, 14, 38, 0))
-for n in ('Play', 'Settings', 'Test', 'Restart', 'Quit'): slot(flat(m, n, lst, '', 27, INKY, pad=(22, 9, 22, 12)), (0, 2, 0, 2))
-cards = slot(m.add('VerticalBox', 'Cards', body, True), (53, 12, 38, 6))
-for i in range(4):
-    q = slot(panel(m, f'CardBack{i}', cards, round_brush(PURE, 4, RULE, 2.4), True), (0, 0, 0, 12)); w = flat(m, f'CardHit{i}', q, None, 0, None, brushes=(round_brush(NONE, 4), round_brush(hx('#D9381E', 0.16), 4), round_brush(hx('#D9381E', 0.3), 4))); q = m.add('HorizontalBox', f'CardLine{i}', w); slot(q, (24, 12, 24, 15), h=HA.H_ALIGN_FILL, v=mid)
-    b = m.add('SizeBox', f'CardWide{i}', q); b.set_width_override(172); slot(b, v=mid); m.text(f'CardName{i}', b, '', 28, INKY, 'Black', True, exact=True); slot(m.text(f'CardNote{i}', q, '', 17, GREY, 'Regular', True, exact=True), (0, 0, 8, 0), True, mid); slot(m.text(f'CardFps{i}', q, '', 28, INKY, 'Black', True, exact=True), v=mid)
-slot(flat(m, 'Measure', cards, '', 18, RED, hover=hx('#F6D7D0'), pad=(12, 5, 12, 7)), (-12, 0, 0, 0), h=HA.H_ALIGN_LEFT)
-scroll = slot(m.add('ScrollBox', 'Scroll', body, True), (0, 8, 0, 0), True)
-for i in range(len(SEC)): m.add('VerticalBox', f'Page{i}', scroll, True)
-slot(m.add('Spacer', 'Gap', body, True), None, True); foot = slot(m.add('HorizontalBox', 'Foot', body), (53, 12, 38, 22))
-for i in range(3):
-    q = slot(panel(m, f'Cap{i}', foot, round_brush(INKY, 4), True, (10, 3, 10, 5)), (0 if not i else 24, 0, 8, 0), v=mid); m.text(f'CapText{i}', q, '', 15, PURE, 'Bold', True, exact=True); slot(m.text(f'CapWord{i}', foot, '', 16, GREY, 'Regular', True, exact=True), v=mid)
-# top: the sections
-bar = m.place(panel(m, 'Bar', root, round_brush(INKY, 0)), (0, 0, 1, 0), (0, 0, 0, BH), pivot=(0, 0)); bar.set_editor_property('visibility', unreal.SlateVisibility.VISIBLE); tabs = m.add('HorizontalBox', 'Tabs', bar); slot(tabs, (47, 0, 53, 0))
-for i in range(len(SEC)): q = slot(panel(m, f'TabBack{i}', tabs, round_brush(PURE, 0), True), v=VA.V_ALIGN_FILL); q.set_editor_property('brush_color', col(NONE)); flat(m, f'Tab{i}', q, '', 24, TAB, brushes=(round_brush(NONE, 0), round_brush(hx('#FFFFFF', 0.10), 0), round_brush(hx('#FFFFFF', 0.2), 0)), pad=(24, 0, 24, 3))
-slot(m.text('Rate', tabs, '', 28, PURE, 'Black', True, exact=True, justification=unreal.TextJustify.RIGHT), None, True, mid)
+    # ---- the menu
+    m = Wbp('WBP_Menu'); root = m.add('CanvasPanel', 'Root'); ALL = (0, 0, 1, 1); LEFT = 116
+    m.place(m.add('Image', 'Picture', root, True, brush=brush_of('M_MenuBack', (1920, 1080)), visibility=SHOWN), ALL, (0, 0, 0, 0))
+    wall = m.place(panel(m, 'Shade', root, round_brush(NAVY[:3] + (0.80,), 0), True), ALL, (0, 0, 0, 0)); wall.set_editor_property('visibility', unreal.SlateVisibility.VISIBLE)
+    # the front: the name, the number plate, the list
+    front = m.place(m.add('CanvasPanel', 'Front', root, True), ALL, (0, 0, 0, 0)); m.place(m.text('Name', front, 'SnowCar', 128, PURE, 'Black', exact=True), (0, 0), (LEFT - 6, 76), auto=True)
+    plate = m.place(panel(m, 'Plate', front, round_brush(hx('#F3F5F7'), 5, hx('#10151D'), 2.5), pad=(4, 4, 4, 4)), (0, 0), (LEFT, 264), auto=True); q = m.add('HorizontalBox', 'PlateLine', plate)
+    f = slot(panel(m, 'PlateFlag', q, round_brush(hx('#1F57B8'), 3), pad=(7, 2, 7, 3)), v=VA.V_ALIGN_FILL); slot(m.text('PlateAz', f, 'AZ', 14, PURE, exact=True), v=VA.V_ALIGN_BOTTOM, h=HA.H_ALIGN_CENTER); slot(m.text('PlateNo', q, '77-CU-234', 27, hx('#10151D'), exact=True), (12, 0, 12, 2), v=mid)
+    lst = m.place(m.add('VerticalBox', 'List', front, True), (0, 0), (LEFT - 26, 366), (600, 640), pivot=(0, 0))
+    ITEMS = ('Play', 'Pick0', 'Pick1', 'Pick2', 'Settings', 'Test', 'Restart', 'Quit') # the lines of the list in their order. Pick: place, time and weather, only on the start screen
+    for n in ITEMS:
+        if n == 'Pick0': slot(m.add('VerticalBox', 'Picks', lst, True), (0, 6, 0, 10))
+        if n.startswith('Pick'): continue
+        slot(flat(m, n, slot(panel(m, n + 'Back', lst, round_brush(PURE, 4), True), (0, 1, 0, 1), h=HA.H_ALIGN_LEFT), '', 46 if n == 'Play' else 33, ICE, 'Black' if n == 'Play' else 'Bold', pad=(26, 7, 30, 11)))
+    # the settings: sections on the left, lines in the middle, what they mean on the right
+    page = m.place(m.add('CanvasPanel', 'Sheet', root, True), ALL, (0, 0, 0, 0)); tabs = m.place(m.add('VerticalBox', 'Tabs', page), (0, 0, 0, 1), (LEFT - 20, 84, 330, 120)); slot(m.text('Settled', tabs, '', 27, MUTE, 'Bold', True, exact=True), (20, 0, 0, 20))
+    for i in range(len(SEC) + 1): q = slot(panel(m, f'TabBack{i}', tabs, round_brush(PURE, 4), True), (0, 1, 0, 1)); q.set_editor_property('brush_color', col(NONE)); flat(m, f'Tab{i}', q, '', 25, ICE, brushes=(round_brush(NONE, 4), round_brush(glass(0.14), 4), round_brush(glass(0.24), 4)), pad=(20, 9, 20, 12)); q.get_child_at(0).slot.set_editor_property('horizontal_alignment', HA.H_ALIGN_FILL)
+    body = m.place(m.add('VerticalBox', 'Body', page, True), (0, 0, 0, 1), (486, 70, 880, 110)); slot(m.text('Title', body, '', 50, PURE, 'Black', True, exact=True), (26, 0, 0, 14))
+    cards = slot(m.add('VerticalBox', 'Cards', body, True), (26, 0, 18, 6)); slot(m.text('Intro', cards, '', 19, MUTE, 'Regular', True, exact=True, auto_wrap_text=True), (0, 0, 0, 20))
+    for i in range(4):
+        q = slot(panel(m, f'CardBack{i}', cards, round_brush(PURE, 6), True), (0, 0, 0, 12)); w = flat(m, f'CardHit{i}', q, None, 0, None, brushes=(round_brush(NONE, 6), round_brush(glass(0.12), 6), round_brush(glass(0.22), 6))); q = m.add('HorizontalBox', f'CardLine{i}', w); slot(q, (26, 17, 26, 21), h=HA.H_ALIGN_FILL, v=mid)
+        b = m.add('SizeBox', f'CardWide{i}', q); b.set_width_override(190); slot(b, v=mid); m.text(f'CardName{i}', b, '', 32, ICE, 'Black', True, exact=True); slot(m.text(f'CardNote{i}', q, '', 19, MUTE, 'Regular', True, exact=True), (0, 2, 8, 0), True, mid); slot(m.text(f'CardFps{i}', q, '', 30, ICE, 'Bold', True, exact=True), v=mid)
+    slot(flat(m, 'Measure', cards, '', 21, AMBER, brushes=SOFT, pad=(14, 7, 14, 10)), (-14, 8, 0, 0), h=HA.H_ALIGN_LEFT)
+    scroll = slot(m.add('ScrollBox', 'Scroll', body, True), (0, 0, 0, 0), True)
+    for i in range(len(SEC)): m.add('VerticalBox', f'Page{i}', scroll, True)
+    info = m.place(m.add('VerticalBox', 'Info', page, True, visibility=SHOWN), (0, 0, 1, 0), (1430, 148, 90, 500), pivot=(0, 0)); m.text('InfoName', info, '', 29, PURE, 'Bold', True, exact=True, auto_wrap_text=True); slot(m.text('InfoText', info, '', 21, hx('#C4D3E8'), 'Regular', True, exact=True, auto_wrap_text=True), (0, 8, 0, 0))
+    foot = m.place(m.add('HorizontalBox', 'Foot', root, True, visibility=SHOWN), (0, 1), (LEFT, -40), pivot=(0, 1), auto=True)
+    for i in range(4): q = slot(panel(m, f'Cap{i}', foot, round_brush(glass(0.12), 4, glass(0.45), 1.4), True, (10, 2, 10, 5)), (0, 0, 9, 0), v=mid); m.text(f'CapText{i}', q, '', 16, ICE, 'Bold', True, exact=True); slot(m.text(f'CapWord{i}', foot, '', 18, MUTE, 'Regular', True, exact=True), (0, 0, 30, 1), v=mid)
+    # the preparing screen
+    prep = m.place(m.add('CanvasPanel', 'Prep', root, True, visibility=COLLAPSED), ALL, (0, 0, 0, 0)); m.place(m.text('PrepTitle', prep, '', 72, PURE, 'Black', True, exact=True), (0, 1), (LEFT - 3, -214), pivot=(0, 1), auto=True); m.place(m.text('PrepWhat', prep, '', 25, ICE, 'Bold', True, exact=True), (0, 1), (LEFT, -178), pivot=(0, 1), auto=True)
+    m.place(m.add('Image', 'Track', prep, brush=round_brush(glass(0.22), 2), visibility=SHOWN), (0, 1, 1, 1), (LEFT, -138, LEFT, 5), pivot=(0, 1)); m.place(m.add('Image', 'Done', prep, True, brush=round_brush(AMBER, 2), visibility=SHOWN), (0, 1), (LEFT, -138), (1, 5), pivot=(0, 1))
+    q = m.place(m.add('HorizontalBox', 'TipLine', prep), (0, 1), (LEFT, -78), pivot=(0, 1), auto=True); slot(m.text('TipName', q, '', 21, AMBER, 'Bold', True, exact=True), (0, 0, 14, 0)); m.text('TipText', q, '', 21, ICE, 'Regular', True, exact=True)
 
-for k, v in {'Boolean': ('OnTest', 'English', 'Dragging', 'Clash', 'Moved'), 'Integer': ('Page', 'Sel', 'Busy', 'BusyPad', 'View', 'WasCam', 'SizeX', 'SizeY', 'SizeIndex', 'Shots', 'Best', 'Ask'), 'Float': ('FpsNow', 'Hold', 'ViewT', 'LineAt', 'Settle', 'ShotAge', 'Fov0', 'Fov1', 'Way', 'ArmBase', 'Ms', 'Wide', 'Tall', 'Unit', 'MX', 'MY', 'Money', 'Wait'), 'Vector Structure': ('At0', 'At1', 'Hub'), 'Rotator Structure': ('Turn0', 'Turn1'), 'String': ('Out',), 'Texture2D Object Reference': ('Ready', 'Before'), f'{NIVA} Object Reference': ('Niva',), f'{SAVE} Object Reference': ('Save',), f'{OPT} Object Reference': ('O',), f'Array of {ROWW} Object Reference': ('Row',), 'Array of String': ('Files',)}.items():
-    for n in v: bpcall(m, 'AddVariable', variableName=n, typeName=k)
-for g in ('ValueText', 'CostOf', 'KeyWord', 'Speak', 'FillRow', 'FillPage', 'Guess', 'Open', 'Close', 'CloseMenu', 'Back', 'StepWindow', 'StepSize', 'StepSet', 'SetTo', 'Apply', 'ApplyAll', 'Reset', 'Choose', 'Aim', 'MoveEye', 'MoveMarks', 'Compare', 'Catch', 'PressKeys', 'Touch', 'OtherPlace', 'Click'): bpcall(m, 'AddFunctionGraph', graphName=g)
-arr = lambda n: f'(`{OPT}.{n}` (`self.O`))'; at = lambda n, i: f'(`KismetArrayLibrary.Array_Get` {arr(n)} {i})'; own = lambda n, i: f'(`KismetArrayLibrary.Array_Get` (`{SAVE}.{n}` (`self.Save`)) {i})'; setown = lambda n, i, v: f'(`KismetArrayLibrary.Array_Set` (`{SAVE}.{n}` (`self.Save`)) {i} {v} true)'
-lng = lambda n, i: f'(select `bool` (`self.English`) :`true` {at(n + "En", i)} :`false` {at(n + "Az", i)})'; W = lambda k: lng('Word', WORD[k]); val = lambda k: own('V', SET[k]); N = lambda n: f'(`{NIVA}.{n}` (`self.Niva`))'; setn = lambda n, v: f'(set `{NIVA}.{n}` (`self.Niva`) {v})'; D_ = N('Driver'); setd = lambda n, v: f'(set `{DRIVER}.{n}` {D_} {v})'
-GUS = '(`GameUserSettings.GetGameUserSettings`)'; PC = '(`GameplayStatics.GetPlayerController` 0)'; cam = N('MapCamera'); valid = lambda x: f'(`KismetSystemLibrary.IsValid` {x})'; run = lambda t: f'(`KismetSystemLibrary.ExecuteConsoleCommand` {t} null)'; pct = lambda k: f'(* 0.01 {I(val(k))})'; yes = lambda k: f'(== {val(k)} 1)'; v2 = lambda x, y: f'(`KismetMathLibrary.MakeVector2D` {x} {y})'
-GROUPS = dict(Shadow='ShadowQuality', Light='GlobalIlluminationQuality', Reflect='ReflectionQuality', Effect='VisualEffectQuality', Post='PostProcessingQuality', Smooth='AntiAliasingQuality', Texture='TextureQuality', Trees='FoliageQuality'); LEVELS = [*GROUPS]; LIMITS = [30, 60, 75, 90, 120, 144, 165, 240, 0]
-exec(open('D:/SnowCar/unreal/py/menu_logic.py', encoding='utf8').read())
-m.done(); c = unreal.get_default_object(unreal.load_object(None, f'{MENU}.WBP_Menu_C')); c.set_editor_property('O', EAL.load_asset(f'{UI}/DA_Options')); EAL.save_loaded_asset(EAL.load_asset(MENU), False); print('menu', c.get_editor_property('O'))
+    for k, v in {'Boolean': ('OnTest', 'English', 'Clash', 'Moved', 'Resting', 'Known'), 'Integer': ('Mode', 'Page', 'Sel', 'Busy', 'BusyPad', 'SizeX', 'SizeY', 'SizeIndex', 'Best', 'Ask', 'Step', 'Frames', 'Tip'), 'Float': ('FpsNow', 'Bare', 'Hold', 'Seen', 'SeenTo', 'Ms', 'Gain', 'Sum', 'Wide', 'Tall', 'MX', 'MY', 'Money', 'StepAge', 'Age', 'Calm', 'Usual', 'Bar', 'BarTo', 'TipAge', 'ArmBase'), 'String': ('Out', 'GoTo', 'GoHow'), f'{NIVA} Object Reference': ('Niva',), f'{SAVE} Object Reference': ('Save',), f'{OPT} Object Reference': ('O',), f'Array of {ROWW} Object Reference': ('Row', 'Pick')}.items():
+        for n in v: bpcall(m, 'AddVariable', variableName=n, typeName=k)
+    for g in ('ValueText', 'CostOf', 'Total', 'KeyWord', 'Speak', 'FillRow', 'FillPage', 'FillPicks', 'Guess', 'Click', 'Keep', 'Rest', 'Hand', 'Know', 'Open', 'CloseMenu', 'Back', 'StepWindow', 'StepSize', 'StepSet', 'SetTo', 'Apply', 'ApplyAll', 'Reset', 'Choose', 'Catch', 'PressKeys', 'PressFront', 'PressSheet', 'Touch', 'OtherPlace', 'Travel', 'Start', 'Prepare', 'MovePrep', 'MoveSeen', 'Does', 'Has', 'ShowMenu', 'Home'): bpcall(m, 'AddFunctionGraph', graphName=g)
+    arr = lambda n: f'(`{OPT}.{n}` (`self.O`))'; at = lambda n, i: f'(`KismetArrayLibrary.Array_Get` {arr(n)} {i})'; own = lambda n, i: f'(`KismetArrayLibrary.Array_Get` (`{SAVE}.{n}` (`self.Save`)) {i})'; setown = lambda n, i, v: f'(`KismetArrayLibrary.Array_Set` (`{SAVE}.{n}` (`self.Save`)) {i} {v} true)'
+    lng = lambda n, i: f'(select `bool` (`self.English`) :`true` {at(n + "En", i)} :`false` {at(n + "Az", i)})'; W = lambda k: lng('Word', WORD[k]); val = lambda k: own('V', SET[k]); N = lambda n: f'(`{NIVA}.{n}` (`self.Niva`))'; setn = lambda n, v: f'(set `{NIVA}.{n}` (`self.Niva`) {v})'; D_ = N('Driver'); setd = lambda n, v: f'(set `{DRIVER}.{n}` {D_} {v})'
+    GUS = '(`GameUserSettings.GetGameUserSettings`)'; PC = '(`GameplayStatics.GetPlayerController` 0)'; valid = lambda x: f'(`KismetSystemLibrary.IsValid` {x})'; run = lambda t: f'(`KismetSystemLibrary.ExecuteConsoleCommand` {t} null)'; pct = lambda k: f'(* 0.01 {I(val(k))})'; yes = lambda k: f'(== {val(k)} 1)'; v2 = lambda x, y: f'(`KismetMathLibrary.MakeVector2D` {x} {y})'
+    GROUPS = dict(Shadow='ShadowQuality', Light='GlobalIlluminationQuality', Reflect='ReflectionQuality', Effect='VisualEffectQuality', Post='PostProcessingQuality', Smooth='AntiAliasingQuality', Texture='TextureQuality', Trees='FoliageQuality'); LEVELS = [*GROUPS]; LIMITS = [30, 60, 75, 90, 120, 144, 165, 240, 0]
+    exec(open('D:/SnowCar/unreal/py/menu_logic.py', encoding='utf8').read())
+    m.done(); c = unreal.get_default_object(unreal.load_object(None, f'{MENU}.WBP_Menu_C')); c.set_editor_property('O', EAL.load_asset(f'{UI}/DA_Options')); EAL.save_loaded_asset(EAL.load_asset(MENU), False); print('menu', c.get_editor_property('O'))
 print('OK')
