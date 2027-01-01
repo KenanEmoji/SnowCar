@@ -38,7 +38,7 @@ if 'logic' in STEPS:
     P.add('RoofTail', unreal.StaticMeshComponent, relative_location=unreal.Vector(-110, 0, 196)) # where the powder leaves the roof
     free = dict(cast_shadow=False, absolute_location=True, absolute_rotation=True, absolute_scale=True, affect_distance_field_lighting=False, affect_dynamic_indirect_lighting=False)
     P.add('Lumps', unreal.InstancedStaticMeshComponent, static_mesh=mesh('SM_Snow_Lump'), **free); c = P.add('Chunks', unreal.InstancedStaticMeshComponent, static_mesh=mesh('SM_Snow_Lump'), num_custom_data_floats=6, bounds_scale=8.0, **free); c.set_material(0, EAL.load_asset(f'{MATS}/M_SnowChunk')); P.save()
-    b = Bp('BP_Niva'); b.var('Integer', 'NextLump', 'NextChunk'); b.var('Float', 'LumpWay', 'ChunkDebt', 'Heap', 'CarSnow'); b.var('Boolean', 'SimpleSnow'); b.fn('MakeSnow', 'Chunk', 'DropLump', 'MoveSnow')
+    b = Bp('BP_Niva'); b.var('Integer', 'NextLump', 'NextChunk'); b.var('Float', 'LumpWay', 'ChunkDebt', 'Heap', 'CarSnow', 'SlabWait', 'PaceWas', 'Pull'); b.var('Boolean', 'SimpleSnow'); b.fn('MakeSnow', 'Chunk', 'DropLump', 'MoveSnow')
     rnd = lambda lo, hi: f'(`KismetMathLibrary.RandomFloatInRange` {lo} {hi})'; mv = '(`self.Chaos Wheeled Vehicle Movement Component`)'; flag = lambda n, v: f'(`SceneComponent.SetVisibility` (`self.{n}`) {v} false)'
     data = ['(`GameplayStatics.GetTimeSeconds`)', f"(* Size {rnd('0.45', '1.15')})", f"(+ (* 0.55 _vx) (* _fx Back) {rnd('-1.1', '1.1')})", f"(+ (* 0.55 _vy) (* _fy Back) {rnd('-1.1', '1.1')})", f"(+ Up {rnd('0.0', '1.6')})", rnd('0.0', '1.0')]
     b.write(f'''
@@ -81,6 +81,11 @@ if 'logic' in STEPS:
     (`self.Chunk` (- (`SceneComponent.K2_GetComponentLocation` _part) (* (`self.GetActorForwardVector`) 24.0) (0.0 0.0 22.0)) 0.10 (+ (* 0.25 _fast) (* 6.0 (`self.Spin`))) (+ 1.1 (* 0.10 _fast) (* 1.6 (`self.Spin`)))))
   (if (< (`KismetMathLibrary.RandomFloat`) (* Dt 16.0 _roof))
     (`self.Chunk` (`KismetMathLibrary.TransformLocation` (`self.GetTransform`) {vec(rnd('-130.0', '10.0'), rnd('-55.0', '55.0'), '172.0')}) 0.16 (* 0.5 _fast) 0.8) (`self.Puff` (`self.RoofTail`) 0.35))
+  ; a slab slides off the roof when the car brakes hard or hits a bump with a thick layer on it
+  (set `self.SlabWait` (- (`self.SlabWait`) Dt)) (set `self.Pull` (/ (- (`self.PaceWas`) _v) (`KismetMathLibrary.FMax` 0.002 Dt))) (set `self.PaceWas` _v)
+  (if (and (> (`self.CarSnow`) 0.30) (< (`self.SlabWait`) 0.0) (> _fast 2.0) (or (> (`self.Pull`) 3.2) (> (`self.Jolt`) 34.0)))
+    (set `self.SlabWait` 5.0) (set `self.CarSnow` (* 0.6 (`self.CarSnow`))) (`GameplayStatics.PlaySound2D` "{ROOT}/Sounds/S_SnowFall.S_SnowFall" (* 0.25 (`self.Level`) (`self.VolT`)))
+    (for _i (range 16) (`self.Chunk` (`KismetMathLibrary.TransformLocation` (`self.GetTransform`) {vec(rnd('-60.0', '25.0'), rnd('-56.0', '56.0'), rnd('162.0', '172.0'))}) 0.26 -1.6 0.2)))
   {flag('SnowCap', '(> (`self.CarSnow`) 0.03)')})
 ''')
     b.finish()

@@ -4,7 +4,7 @@
 
 30 dekabr 2026. Unreal versiyası üçün.
 
-**Vəziyyət:** 1–8-ci mərhələlər hazırdır, 9-cu (səslər) gedir.
+**Vəziyyət:** 9 mərhələnin hamısı hazırdır. Sonraya saxlananlar 5-ci bölmədədir.
 
 **Oyunu haradan açmalı:** `D:\SnowCarUE\OYNA.bat`. Son testi Unreal redaktorunun içində etmisən. Orada oyun ağır işləyir və Esc oyunu bağlayır.
 
@@ -377,15 +377,25 @@ Seçilmiş dizayn (4 və 1-in birləşməsi) oyunun özündədir. Solda siyahı,
 
 "Ümumi keyfiyyət" render dəqiqliyini də dəyişir: aşağı 50 %, orta 60 %, yüksək 70 %, ultra 80 %.
 
-### Mərhələ 9. Səslər
+### Mərhələ 9. Səslər (hazırdır)
 
-Bəyəndiyin səslər qalır, üstünə:
+Bəyəndiyin səslər qalıb, üstünə:
 
-- Salonda səs boğuqdur, şüşə açılanda külək və mühərrik gücləşir.
-- Sürət atanda qolun çıqqıltısı, sükanın dərisinin xışıltısı, kəmərin və hər düymənin öz səsi.
-- Qarın dərinliyinə görə fərqli xırıltı, buzda ayrı səs.
-- Çuxurda əşyaların cingiltisi, silənin rezin səsi, damdan düşən qar.
-- Radioda sadə musiqi. Mahnıların icazəsi lazımdır, ona görə yalnız öz yaratdığım və ya azad musiqi.
+| Harada | Nə eşidilir |
+|---|---|
+| **Təkərin altı** | nazik qar quru cırıldayır, dərin qar boğuq basılır, tapdanmış iz və buz ayrı səslənir, beton uğuldayır |
+| **Salon** | şüşələr bağlı olanda çöl boğuq və zəifdir, şüşə açılanda mühərrik, külək və qar içəri dolur |
+| **Əllər** | sürət qolunun çıqqıltısı, sükanda əlcəyin xışıltısı, əl əyləcinin dişləri, faranın, silənin və dönmə işığının dəstəyi, radio və qızdırıcının düyməsi |
+| **Yol** | çuxurda salondakı əşyalar cingildəyir, sərt zərbədə asqı vurur. Maşın havada olanda susur |
+| **Qar** | damda qalın qar varsa, sərt əyləcdə və zərbədə lay düşür: həm səsi, həm özü |
+| **Silən** | hər gedişdə rezinin səsi, kənarda çırpılma |
+| **Radio** | üç öz melodiyam (mərhələ 5-dən), başqasının mahnısı yoxdur |
+
+Hər qrupun sürgüsü var: Ayarlar → Səs.
+
+**Yoxlanıb:** oyunun həqiqi səsi yazılıb və rəqəmlə ölçülüb (`unreal/tape.mjs`). Səsin ağırlıq mərkəzi: dərin qar 647 Hz, beton 897, nazik qar 2158, buz 2559, yəni dörd səth bir-birindən aydın ayrılır. Şüşə bağlı salon 306 Hz, şüşə açıq 726. Hərəkətsiz maşında artıq səs yoxdur (−90 dB). Adi yolda cingilti arabir gəlir. Səsin xoşagəlməsini isə rəqəm demir, onu sən eşidib deməlisən.
+
+FPS: yüksək keyfiyyətdə sürərkən xaricdə 103–109, salonda 91–93, boranda 105–107; aşağı keyfiyyətdə 163. Dayanan maşınla aşağı keyfiyyət 165–170-dir (əvvəl 177); ölçü vaxtı Chrome və Discord işləyirdi.
 
 ---
 

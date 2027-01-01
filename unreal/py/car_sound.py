@@ -1,14 +1,14 @@
 """How the car sounds, with the numbers of src/audio.js. Run before car_logic.py, which calls it every frame."""
 from bp import *
 b = Bp('BP_Niva'); G = {k: v['gain'] for k, v in json.load(open(f'{IMPORT}/snd/sounds.json')).items()}
-b.var('Boolean', 'Grounded', 'Muted', 'Lit', 'WasLit'); b.var('Integer', 'SoundGear'); b.var('Float', 'LoadNow', 'SnowNow', 'Level', 'Ground', 'Volume', 'Slope', 'Bite', 'Hold', 'Loose', 'BrakeMost', 'Push'); b.var('Boolean', 'Icy'); b.var('Float', 'VolE', 'VolT', 'VolW', 'VolS', 'VolR', 'LevelS'); b.var('Vector Structure', 'Normal'); b.fn('MoveSound', 'FeelGround')
+b.var('Boolean', 'Grounded', 'Muted', 'Lit', 'WasLit'); b.var('Integer', 'SoundGear'); b.var('Float', 'LoadNow', 'SnowNow', 'Level', 'Ground', 'Volume', 'Slope', 'Bite', 'Hold', 'Loose', 'BrakeMost', 'Push'); b.var('Boolean', 'Icy'); b.var('Float', 'VolE', 'VolT', 'VolW', 'VolS', 'VolR', 'LevelS', 'Shut', 'SteerWas', 'RimMove', 'RattleWait', 'WipeWas', 'Jolt', 'ThumpWait'); b.var('Boolean', 'HandWas'); b.var('Vector Structure', 'JoltSpeed'); b.var('Vector Structure', 'Normal'); b.fn('MoveSound', 'FeelGround', 'MoveCabinSound', 'Tape')
 M = f'{ROOT}/Materials'; mv = '(`self.Chaos Wheeled Vehicle Movement Component`)'; path = lambda n: f'"{ROOT}/Sounds/{n}.{n}"'
 clamp = lambda v, lo, hi: f'(`KismetMathLibrary.FClamp` {v} {lo} {hi})'; sf = lambda a, c, k: f'(`KismetMathLibrary.SelectFloat` {a} {c} {k})'
-CHANNEL = dict(EngineIdle='VolE', EngineLoad='VolE', WindSound='VolW', SnowSound='VolT', SkidSound='VolT', WindowSound='VolS') # the sliders of the settings
+CHANNEL = dict(EngineIdle='VolE', EngineLoad='VolE', WindSound='VolW', SnowSound='VolT', SkidSound='VolT', WindowSound='VolS', DeepSound='VolT', ThinSound='VolT', IceSound='VolT', RoadSound='VolT', LeatherSound='VolS') # the sliders of the settings
 vol = lambda part, v, name: f'(`AudioComponent.SetVolumeMultiplier` (`self.{part}`) (* (`self.Level`) (`self.{CHANNEL[part]}`) (/ {v} {G[name]:.4f})))'
 pitch = lambda part, v: f'(`AudioComponent.SetPitchMultiplier` (`self.{part}`) {v})'
 click = lambda name, v='1.0': f'(`GameplayStatics.PlaySound2D` {path(name)} (* (`self.LevelS`) (/ {v} {G[name]:.4f})))'
-opened = '(`KismetMathLibrary.FMax` (`self.WinLeft`) (`self.WinRight`))'
+opened = '(`KismetMathLibrary.FMax` (`self.WinLeft`) (`self.WinRight`))'; walls, floor = '(- 1.0 (* 0.24 (`self.Shut`)))', '(- 1.0 (* 0.25 (`self.Shut`)))' # what the closed cabin takes from the engine and from the tyres
 rpm = f'(`ChaosWheeledVehicleMovementComponent.GetEngineRotationSpeed` {mv})'; gear = f'(`ChaosVehicleMovementComponent.GetCurrentGear` {mv})'
 speed = '(* 0.01 (`KismetMathLibrary.VSize` (`self.GetVelocity`)))'; mix = clamp(f'(/ (- {rpm} 1050.0) 1550.0)', '0.0', '1.0')
 # what lies under the wheels: how loud the snow is, the grip on a steep slope (1: as much as the car weighs), the slope a standing car stays on, how deep the loose snow is (m), how hard the brakes can bite (m/s2), and the grip that pushes the car forward. The first line is any other ground: snow off the road
@@ -32,6 +32,35 @@ b.write(f'''
   (bind (_nx _ny _nz) (`KismetMathLibrary.BreakVector` (`self.Normal`)))
   (set `self.Slope` (`KismetMathLibrary.DegAcos` {clamp('_nz', '0.0', '1.0')})))
 ''')
+jolt = '(`KismetMathLibrary.Dot_VectorVector` (- (`self.GetVelocity`) (`self.JoltSpeed`)) (`self.GetActorUpVector`))'; rnd = lambda lo, hi: f'(`KismetMathLibrary.RandomFloatInRange` {lo} {hi})'
+b.write('''
+(fn `Tape`
+  (params (On :type Boolean))
+  ; for tape.mjs: writes what the game plays into Saved/BouncedWavFiles/tape.wav
+  (if On (`AudioMixerBlueprintLibrary.StartRecordingOutput` 90.0) (else (`AudioMixerBlueprintLibrary.StopRecordingOutput` "WavFile" "tape" ""))))
+''')
+b.write(f'''
+(fn `MoveCabinSound`
+  (params (Dt :type Float))
+  ; leather on the rim while the wheel turns
+  (bind _steer (`ChaosVehicleMovementComponent.GetSteeringInput` {mv})) (set `self.RimMove` (`KismetMathLibrary.FInterpTo` (`self.RimMove`) {clamp('(* 0.55 (`KismetMathLibrary.Abs` (/ (- _steer (`self.SteerWas`)) (`KismetMathLibrary.FMax` 0.002 Dt))))', '0.0', '1.0')} Dt 11.0)) (set `self.SteerWas` _steer)
+  {vol('LeatherSound', f'(* {sf("0.17", "0.0", "(`self.Inside`)")} (`self.RimMove`))', 'S_Leather')} {pitch('LeatherSound', '(+ 0.85 (* 0.35 (`self.RimMove`)))')}
+  ; the handbrake: teeth on the way up, a knock when it drops
+  (if (!= (`self.HandOn`) (`self.HandWas`)) (set `self.HandWas` (`self.HandOn`)) (if (`self.HandOn`) {click('S_Ratchet', sf('1.5', '0.2', '(`self.Inside`)'))} (else {click('S_RatchetOff', sf('1.3', '0.2', '(`self.Inside`)'))})))
+  ; every stroke of the wipers: rubber over the glass, a knock at the turn
+  (if (and (> (`self.WipePhase`) 0.0) (or (== (`self.WipeWas`) 0.0) (< (`self.WipePhase`) (`self.WipeWas`)))) {click('S_WiperStroke', sf('0.85', '0.12', '(`self.Inside`)'))})
+  (set `self.WipeWas` (`self.WipePhase`))
+  ; bumps: how suddenly the car is pushed upwards, in centimetres per second within a sixtieth of a second; falling through the air is silent. Small things in the cabin ring, a hard one reaches the end of the springs.
+  ; kept in a variable, because a value that is only bound is worked out again after JoltSpeed has moved on
+  (set `self.Jolt` (/ {jolt} (`KismetMathLibrary.FMax` 0.25 (* 60.0 Dt)))) (bind _jolt (`self.Jolt`)) (set `self.JoltSpeed` (`self.GetVelocity`)) (set `self.RattleWait` (- (`self.RattleWait`) Dt))
+  ; the knock has its own pause: the first light touch of a landing must not use up the hard one that follows
+  (set `self.ThumpWait` (- (`self.ThumpWait`) Dt))
+  (if (and (> _jolt 34.0) (< (`self.ThumpWait`) 0.0) (> (`GameplayStatics.GetTimeSeconds`) 2.0))
+    (set `self.ThumpWait` 0.4) (set `self.RattleWait` -1.0) {click('S_Thump', f"(* {clamp('(/ _jolt 90.0)', '0.4', '1.0')} {sf('3.4', '2.2', '(`self.Inside`)')})").replace('LevelS', 'Level')})
+  (if (and (> _jolt 9.0) (< (`self.RattleWait`) 0.0) (> (`GameplayStatics.GetTimeSeconds`) 2.0))
+    (set `self.RattleWait` {rnd('0.10', '0.22')}) (bind _hard {clamp('(* 0.022 (- _jolt 5.0))', '0.0', '1.0')})
+    (if (`self.Inside`) (bind _which (`KismetMathLibrary.RandomIntegerInRange` 0 2)) (switch `int` _which (:`0` {click('S_Rattle0', '(* 0.18 _hard)')}) (:`1` {click('S_Rattle1', '(* 0.28 _hard)')}) (:`2` {click('S_Rattle2', '(* 0.25 _hard)')}) (:`Default` _)))))
+''')
 b.write(f'''
 (fn `MoveSound`
   (params (Dt :type Float))
@@ -41,8 +70,8 @@ b.write(f'''
   (bind _gas (`ChaosVehicleMovementComponent.GetThrottleInput` {mv}))
   (set `self.LoadNow` (`KismetMathLibrary.FInterpTo` (`self.LoadNow`) {sf('0.1', clamp('_gas', '0.0', '1.0'), f'(== {gear} 0)')} Dt 14.0))
   ; engine: the idle loop hands over to the pulling loop between 1050 and 2600 rpm
-  {vol('EngineIdle', f'(* 1.55 (`KismetMathLibrary.Sqrt` (- 1.0 {mix})))', 'S_EngineIdle')}
-  {vol('EngineLoad', f'(* (+ 1.45 (* 1.5 (`self.LoadNow`))) (`KismetMathLibrary.Sqrt` {mix}))', 'S_EngineLoad')}
+  {vol('EngineIdle', f'(* 1.55 {walls} (`KismetMathLibrary.Sqrt` (- 1.0 {mix})))', 'S_EngineIdle')}
+  {vol('EngineLoad', f'(* {walls} (+ 1.45 (* 1.5 (`self.LoadNow`))) (`KismetMathLibrary.Sqrt` {mix}))', 'S_EngineLoad')}
   {pitch('EngineIdle', clamp(f'(/ {rpm} 900.0)', '0.4', '1.85'))}
   {pitch('EngineLoad', clamp(f'(/ {rpm} 3100.0)', '0.53', '2.0'))}
   (`AudioComponent.SetLowPassFilterFrequency` (links (`self.EngineIdle`) (`self.EngineLoad`)) (* (+ 1100.0 (* 0.46 {rpm}) (* 3900.0 (`self.LoadNow`))) {sf(f'(+ 0.45 (* 0.42 {opened}))', '1.0', '(`self.Inside`)')}))
@@ -52,12 +81,24 @@ b.write(f'''
   {pitch('WindSound', clamp(f'(/ (+ 350.0 (* 22.0 {speed})) 700.0)', '0.5', '2.0'))}
   (bind _down (`self.Grounded`))
   (set `self.SnowNow` (`KismetMathLibrary.FInterpTo` (`self.SnowNow`) {sf(f'(* (`self.Ground`) {clamp(f"(/ {speed} 25.0)", "0.0", "1.0")} (+ 1.0 (* 4.0 (`KismetMaterialLibrary.GetScalarParameterValue` "{M}/MPC_SnowCar.MPC_SnowCar" "SnowDepth"))))', '0.0', '_down')} Dt 14.0))
-  {vol('SnowSound', '(`self.SnowNow`)', 'S_Snow')}
+  ; what lies under the tyres has its own voice: the known crunch stays, below it the dull push of deep snow, above it the dry squeak of a thin or trodden layer; ice hisses, concrete hums
+  (bind _roll {sf(clamp(f'(/ {speed} 22.0)', '0.0', '1.0'), '0.0', '_down')}) (bind _loose (- 1.0 (`self.Glazed`)))
+  {vol('SnowSound', f'(* {floor} _loose (`self.SnowNow`))', 'S_Snow')}
+  {vol('DeepSound', f'(* 2.4 {floor} _loose (`KismetMathLibrary.Sqrt` _roll) {clamp("(* 6.5 (- (`self.Deep`) 0.07))", "0.0", "1.0")} (- 1.0 (* 0.6 (`self.Packed`))))', 'S_SnowDeep')}
+  {vol('ThinSound', f'(* 1.2 {floor} _loose _roll (`KismetMathLibrary.FMax` (* {sf("1.0", "0.0", "(> (+ (`self.Ground`) (`self.Deep`)) 0.01)")} {clamp("(- 1.0 (* 9.0 (`self.Deep`)))", "0.0", "1.0")}) (* 0.8 (`self.Packed`))))', 'S_SnowThin')}
+  {vol('IceSound', f'(* 0.6 {floor} (`self.Glazed`) _roll)', 'S_IceRoll')}
+  {vol('RoadSound', f'(* 0.8 {floor} _roll {sf("1.0", "0.0", "(and (< (+ (`self.Ground`) (`self.Deep`)) 0.01) (not (`self.Icy`)))")})', 'S_Tarmac')}
+  {pitch('DeepSound', '(+ 0.72 (* 0.50 _roll))')} {pitch('ThinSound', '(+ 0.85 (* 0.40 _roll))')} {pitch('IceSound', '(+ 0.80 (* 0.55 _roll))')} {pitch('RoadSound', '(+ 0.70 (* 0.75 _roll))')}
+  ; behind closed windows everything from outside is dull and quieter; an open window lets it in
+  (set `self.Shut` (`KismetMathLibrary.FInterpTo` (`self.Shut`) {sf(f'(- 1.0 (* 0.85 {opened}))', '0.0', '(`self.Inside`)')} Dt 10.0))
+  (`AudioComponent.SetLowPassFilterFrequency` (links (`self.SnowSound`) (`self.DeepSound`) (`self.ThinSound`) (`self.IceSound`) (`self.RoadSound`) (`self.SkidSound`) (`self.WindSound`)) (- 16000.0 (* 13600.0 (`KismetMathLibrary.Sqrt` (`self.Shut`)))))
+  (`self.MoveCabinSound` Dt)
   {vol('SkidSound', sf(f'(* 0.16 {clamp("(/ (* 0.01 (`KismetMathLibrary.Abs` (`KismetMathLibrary.Dot_VectorVector` (`self.GetVelocity`) (`self.GetActorRightVector`)))) 9.0)", "0.0", "1.0")})', '0.0', '_down'), 'S_Skid')}
   {vol('WindowSound', sf('0.11', '0.0', f'(or (!= (`self.WinLeft`) (`self.GoalL`)) (!= (`self.WinRight`) (`self.GoalR`)))'), 'S_WindowMotor')}
   (bind _gear {gear})
   (if (!= _gear (`self.SoundGear`))
-    (if (!= _gear 0) {click('S_Gear')})
+    ; in the cabin the lever itself is heard: out of its gate, across, into the next one
+    (if (!= _gear 0) (if (`self.Inside`) {click('S_Shift')} (else {click('S_Gear', '0.6')})))
     (set `self.SoundGear` {gear}))
   (if (!= (`self.Lit`) (`self.WasLit`))
     (if (`self.Lit`) {click('S_RelayOn', sf('1.0', '0.35', '(`self.Inside`)'))} (else {click('S_RelayOff', sf('1.0', '0.35', '(`self.Inside`)'))}))

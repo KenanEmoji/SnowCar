@@ -27,7 +27,7 @@ b.var('Boolean', 'MapOn', 'Inside', 'HandOn', 'WantLeft', 'WantRight', 'Hazard',
 b.var('Float', 'Km', 'Volume', 'Level', 'SwingX', 'SwingY', 'SwingVX', 'SwingVY', 'SlideX', 'SlideY', 'SlideVX', 'SlideVY', 'WipePhase', 'WinLeft', 'FrostNow', 'CarSnow', 'ChimeAge', 'ChimeWait', 'GoalL', 'GoalR', 'LatchTime', 'WipeDry', 'TurnFan', 'TurnAir', 'TurnRadio', 'TurnLight', 'Music')
 b.var('String', 'Name'); b.fn('StartDriver', 'AskPress', 'Pressed', 'Released', 'NameOf', 'MoveKnobs', 'MoveItems', 'MoveFaces', 'MoveMirrors', 'MoveDriver')
 D_ = '(`self.Driver`)'; tell = lambda n, v: f'(set `{DRIVER}.{n}` {D_} {v})'
-own = lambda n: snd(n).replace('`self.Level`', '`self.LevelS`') # buttons and signals have their own slider
+own = lambda n: snd(n).replace('(`self.Level`)', f"{dict(S_Lever=1.8, S_Knob=1.4).get(n, 1.0)} (`self.LevelS`)") # buttons and signals have their own slider
 hidden = lambda i: [f'(`self.{n}`)' for n in ('Glass', 'Film', 'MirrorPods', 'MirrorStalk', 'Mirror0', 'Mirror1', 'Mirror2', 'ItemPhone', 'Charm', 'Wiper0', 'Wiper1') + (('DoorGlassL', 'DoorGlassR') if i else ())] + [f'(`{DRIVER}.{n}` {D_})' for n in ('HandL', 'HandR', 'ArmL', 'ArmR', 'DriverBody', 'DriverLeg', 'Belt', 'Tongue', 'Strap', 'Strap2')]
 chain = ' '.join(f'(`SceneCaptureComponent.HideComponent` (`self.MirrorCam{i}`) {n})' for i in range(3) for n in hidden(i))
 d = C['nodes']['ItemPapers']; sheet = pos(d['p']).to_tuple(); sheetr = rot(d['q']).rotator(); ph = C['nodes']['ItemPhone']; phr = rot(ph['q']).rotator()
@@ -56,17 +56,17 @@ b.write(f'''
 (fn `Pressed`
   (params (Which :type Integer))
   ; what the buttons of the Niva's card do, in the card's order. 100: the handbrake was clicked and stays as it is now
-  (if (== Which 100) (set `self.HandLatch` (not (`self.HandLatch`))) (set `self.LatchTime` 0.0) {own("S_Gear")}
+  (if (== Which 100) (set `self.HandLatch` (not (`self.HandLatch`))) (set `self.LatchTime` 0.0)
   (else (switch `int` Which (:`0` (set `self.Hazard` (not (`self.Hazard`))) {own("S_Hazard")})
     (:`1` (set `self.WantLeft` (not (`self.WantLeft`))) (set `self.GoalL` {sf('1.0', '0.0', '(`self.WantLeft`)')}) {own("S_WindowKey")})
     (:`2` (set `self.WantRight` (not (`self.WantRight`))) (set `self.GoalR` {sf('1.0', '0.0', '(`self.WantRight`)')}) {own("S_WindowKey")})
-    (:`3` (set `self.Beam` (select `int` (`self.Beam`) :`0` 1 :`1` 2 :`2` 0)) {own("S_Switch")})
-    (:`4` (set `self.BlinkTime` 0.0) (set `self.Armed` 0.0) (set `self.Signal` (select `int` (+ 1 (`self.Signal`)) :`0` 1 :`1` -1 :`2` 0)) {own("S_Switch")})
-    (:`5` (set `self.WipeMode` (mod (+ 1 (`self.WipeMode`)) 3)) {own("S_Switch")})
-    (:`6` (if (> (`self.Station`) 0) (set `self.LastStation` (`self.Station`)) (set `self.Station` 0) (else (set `self.Station` (`KismetMathLibrary.Max` 1 (`self.LastStation`))))) {own("S_RelayOn")})
+    (:`3` (set `self.Beam` (select `int` (`self.Beam`) :`0` 1 :`1` 2 :`2` 0)) {own("S_Lever")})
+    (:`4` (set `self.BlinkTime` 0.0) (set `self.Armed` 0.0) (set `self.Signal` (select `int` (+ 1 (`self.Signal`)) :`0` 1 :`1` -1 :`2` 0)) {own("S_Lever")})
+    (:`5` (set `self.WipeMode` (mod (+ 1 (`self.WipeMode`)) 3)) {own("S_Lever")})
+    (:`6` (if (> (`self.Station`) 0) (set `self.LastStation` (`self.Station`)) (set `self.Station` 0) (else (set `self.Station` (`KismetMathLibrary.Max` 1 (`self.LastStation`))))) {own("S_Knob")})
     (:`7` (if (> (`self.Station`) 0) (set `self.Station` (+ 1 (mod (`self.Station`) 3)))) {own("S_RelayOff")})
-    (:`8` (set `self.Fan` (mod (+ 1 (`self.Fan`)) 5)) {own("S_Switch")})
-    (:`9` (set `self.AirUp` (not (`self.AirUp`))) {own("S_Switch")})
+    (:`8` (set `self.Fan` (mod (+ 1 (`self.Fan`)) 5)) {own("S_Knob")})
+    (:`9` (set `self.AirUp` (not (`self.AirUp`))) {own("S_Knob")})
     (:`10` (set `self.RoofOn` (not (`self.RoofOn`))) (`SceneComponent.SetVisibility` (links (`self.RoofLight`) (`self.RoofLens`)) (`self.RoofOn`) false) {own("S_Switch")})
     (:`11` (set `self.AskMap` true) {own("S_RelayOff")})))))
 (fn `Released`

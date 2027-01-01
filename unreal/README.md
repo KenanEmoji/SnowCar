@@ -73,4 +73,5 @@ Heç nəyi dəyişməməli olan işdən əvvəl və sonra: `drive.sh qovluq`, so
 | `fresh.sh`, `start.sh`, `quit.sh` | gizli redaktoru təmiz yaddaşla açmaq və bağlamaq |
 | `game.ps1`, `gpu.mjs`, `cmp.mjs`, `hitch.mjs`, `vary.sh`, `trial.sh` | FPS-i, uzun kadrları və sürüşü ölçmək |
 | `turn.ps1` | başqa Unreal prosesləri ilə növbə |
+| `hear.mjs`, `tape.mjs` | səslər rəqəmlə: hər faylın gücü və tezliyi; oyunun həqiqi səsini yazıb hər halı ölçmək |
 | `mute.ps1`, `py/record.py` | oyunu redaktorsuz yoxlamaq, səsi kolonkaya buraxmadan yazmaq |
