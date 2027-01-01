@@ -4,7 +4,7 @@ from mat import *
 import bring, math
 STEPS = globals().get('STEPS') or ('import', 'surfaces', 'faces', 'dress')
 U, BM, SM = unreal.MaterialUsage, unreal.BlendMode, unreal.MaterialShadingModel; tools = unreal.AssetToolsHelpers.get_asset_tools(); C = layout('car'); PARTS = f'{ROOT}/Materials/Parts'
-CHANGED = ['SM_Niva_Body', 'SM_Niva_Cabin', 'SM_Niva_Wheel', 'SM_Niva_Lever', 'SM_Niva_Handbrake', 'SM_Niva_Charm', 'SM_Niva_Mirror0', 'SM_Niva_Mirror1', 'SM_Niva_Mirror2', 'SM_Niva_MirrorStalk', 'SM_Niva_MirrorPods', 'SM_Niva_Film', 'SM_Niva_Knob', 'SM_Item_Phone', 'SM_Item_Cup', 'SM_Item_Papers']
+CHANGED = ['SM_Niva_Body', 'SM_Niva_Cabin', 'SM_Niva_Wheel', 'SM_Niva_Lever', 'SM_Niva_Handbrake', 'SM_Niva_Charm', 'SM_Niva_Mirror0', 'SM_Niva_Mirror1', 'SM_Niva_Mirror2', 'SM_Niva_MirrorStalk', 'SM_Niva_MirrorPods', 'SM_Niva_Film', 'SM_Niva_Knob', 'SM_Item_Phone', 'SM_Item_Papers']
 if 'import' in STEPS:
     bring.textures(C['textures'], [n for n in C['textures'] if n.startswith(('T_cab', 'T_item', 'T_Glyphs', 'T_Lamps', 'T_Radio'))]); bring.meshes(CHANGED)
     for n in ('T_Glyphs', 'T_Lamps', 'T_Radio'): o = EAL.load_asset(f'{ROOT}/Textures/{n}'); o.set_editor_property('never_stream', True); EAL.save_loaded_asset(o, False)
@@ -31,11 +31,11 @@ if 'surfaces' in STEPS:
     cabin('M_Cab', ''); cabin('M_CabCoat', '', coat=True)
     cabin('M_CabDash', 'float k = step(p.x, 0.36) * step(n.x, -0.3) * max(max(cut(box(p.zy - float2(0.415, 1.0), float2(0.198, 0.082), 0.02)), cut(box(p.zy - float2(-0.52, 0.965), float2(0.1, 0.05), 0.014))), step(abs(p.z - 0.03), 0.142) * max(cut(p.y - 0.931), cut(p.y - 0.844))); ' + CUT)
     cabin('M_CabTrim', 'float k = max(cut(box(p.xy - float2(-0.93, 0.96), float2(0.34, 0.1), 0.03)), cut(box(p.xy - float2(-0.185, 1.013), float2(0.27, 0.052), 0.02))); ' + CUT)
-    cabin('M_CabWheel', '''float r = length(p.yz), a = atan2(p.z, p.y), rim = smoothstep(0.1585, 0.1625, r); c = lerp(float3(0.036, 0.039, 0.043) * 0.55, float3(0.0165, 0.0170, 0.0180), rim); rough = lerp(0.46, 0.50, rim);
+    cabin('M_CabWheel', '''float r = length(p.yz), a = atan2(p.z, p.y), rim = smoothstep(0.1585, 0.1625, r); c = lerp(float3(0.036, 0.039, 0.043) * 0.55, float3(0.0165, 0.0170, 0.0180), rim); rough = lerp(0.68, 0.72, rim);
   float d = r - 0.1632, q = frac(a * 34.0), on = smoothstep(0.06, 0.16, q) * smoothstep(0.94, 0.84, q) * step(p.x, 0.004), x = saturate(1.0 - d * d / (0.00075 * 0.00075)); float st = smoothstep(0.0, 0.4, x) * on; c = lerp(c, float3(0.24, 0.125, 0.058), st * 0.9); rough = lerp(rough, 0.8, st); bump += 0.00042 * sqrt(x) * on - 0.00035 * exp(-pow(d / 0.0016, 2.0)) * step(p.x, 0.004);
   float cap = smoothstep(0.0016, 0.0006, abs(r - 0.0475)) * step(n.x, -0.4); c *= 1.0 - 0.8 * cap; bump -= 0.0007 * cap; float k = smoothstep(0.0022, 0.0, abs(abs(a) - 0.62)) + smoothstep(0.0022, 0.0, abs(abs(a) - 2.42)); c *= 1.0 - 0.7 * k * rim; bump -= 0.0006 * k * rim;''')
     cabin('M_CabSeat', '''float a = abs(zone.y), l = zone.x, back = step(0.5, zone.z), w = 0.148; float front = step(0.0, lerp(1.0, n.x, back)) * step(0.0, lerp(n.y, 1.0, back)), len = back > 0.5 ? step(l, 0.43) : step(l, 0.11), centre = smoothstep(w, w - 0.002, a) * len * front, strip = smoothstep(w - 0.001, w + 0.001, a) * smoothstep(w + 0.047, w + 0.044, a) * front * (back > 0.5 ? step(l, 0.56) : 1.0);
-  float col = floor(zone.y / 0.021), flip = (frac(col * 0.5) > 0.25 ? 1.0 : 0.0) * 2.0 - 1.0, f = frac(zone.y / 0.021), th = frac((l + flip * (f - 0.5) * 0.021) / 0.0084), t = smoothstep(0.12, 0.32, th) * smoothstep(0.88, 0.68, th); float3 brown = float3(0.175, 0.075, 0.036), cloth = lerp(float3(0.020, 0.018, 0.018), brown * 1.15, t); c = lerp(lerp(c, brown, strip), cloth, centre); rough = lerp(lerp(rough, 0.55, strip), 0.95, centre); bump += t * 0.0003 * centre;
+  float col = floor(zone.y / 0.021), flip = (frac(col * 0.5) > 0.25 ? 1.0 : 0.0) * 2.0 - 1.0, f = frac(zone.y / 0.021), th = frac((l + flip * (f - 0.5) * 0.021) / 0.0084), t = smoothstep(0.12, 0.32, th) * smoothstep(0.88, 0.68, th); float3 brown = float3(0.175, 0.075, 0.036), cloth = lerp(float3(0.020, 0.018, 0.018), brown * 1.15, t); c = lerp(lerp(c, brown, strip), cloth, centre); rough = lerp(lerp(rough, 0.80, strip), 0.95, centre); bump += t * 0.0003 * centre;
   float seam = max(smoothstep(0.0017, 0.0006, abs(a - w)), smoothstep(0.0017, 0.0006, abs(l - lerp(0.11, 0.43, back))) * step(a, w)) * front; c *= 1.0 - 0.75 * seam; bump -= 0.0006 * seam; float st = smoothstep(0.0011, 0.0005, abs(abs(a - w) - 0.0062)) * step(0.42, frac(l * 170.0)) * front * step(0.001, len + strip); c = lerp(c, float3(0.34, 0.20, 0.11), st * 0.9); bump += st * 0.0004;
   bump += 0.5 * sin(l * 46.0 + sin(zone.y * 31.0) * 1.6) * sin(zone.y * 38.0 + sin(l * 23.0) * 1.9) * 0.0012 * (1.0 - centre);''')
 
@@ -86,6 +86,8 @@ if 'dress' in STEPS:
     GRAIN = dict(cab_dash=('M_CabDash', R, 17, 0.10, 1), cab_trim=('M_CabTrim', R, 17, 0.10, 1), cab_hard=('M_Cab', G_, 7, 0.045, 0.6), cab_satin=('M_Cab', G_, 6, 0.012, 0.2), cab_black=('M_Cab', G_, 6, 0.02, 0.4), cab_rubber=('M_Cab', G_, 7, 0.04, 0.7), cab_carpet=('M_Cab', G_, 3.4, 0.9, 1), cab_liner=('M_Cab', G_, 8, 0.13, 0.7), cab_seat=('M_CabSeat', R, 11, 0.20, 1), cab_wheel=('M_CabWheel', R, 19, 0.075, 0.8), cab_chrome=('M_Cab', G_, 6, 0.002, 0), cab_red=('M_Cab', G_, 4, 0.0, 0), cab_piano=('M_CabCoat', G_, 4, 0.0, 0),
         item_black=('M_Cab', G_, 9, 0.02, 0.3), item_rubber=('M_Cab', G_, 9, 0.05, 0.5), item_steel=('M_Cab', G_, 9, 0.004, 0), item_glass=('M_CabCoat', G_, 4, 0.0, 0), item_lid=('M_Cab', G_, 9, 0.02, 0.2), item_pen=('M_CabCoat', G_, 4, 0.0, 0))
     FACES = dict(cab_lcd='M_Lcd', cab_radio='M_Radio', cab_film='M_Film', item_screen='M_Phone'); ALBEDO = dict(cab_dash=1.25, cab_trim=1.25, cab_hard=1.35, cab_seat=1.2)
+    # what is plastic, leather or cloth swallows the light: how rough at least, and how much it mirrors. Metal, glass and displays stay as they are
+    MATTE = dict(cab_dash=(0.86, 0.22), cab_trim=(0.86, 0.22), cab_hard=(0.82, 0.24), cab_satin=(0.66, 0.30), cab_black=(0.74, 0.26), cab_rubber=(0.90, 0.20), cab_seat=(0.84, 0.22), cab_wheel=(0.72, 0.28), cab_liner=(0.95, 0.15))
     def inst(slot):
         if slot in FACES: return EAL.load_asset(f'{ROOT}/Materials/{FACES[slot]}')
         if slot == 'car_body': return EAL.load_asset(f'{ROOT}/Materials/M_Body')
@@ -96,7 +98,7 @@ if 'dress' in STEPS:
         if basic: c, e = [0, 0, 0], c
         V = lambda n, v: ML.set_material_instance_vector_parameter_value(mi, n, unreal.LinearColor(*v)); S = lambda n, v: ML.set_material_instance_scalar_parameter_value(mi, n, v)
         if slot in GRAIN or outside:
-            m, mask, rep, deep, worn = GRAIN.get(slot, ('M_Cab', R, 17, 0.08, 1)); ML.set_material_instance_parent(mi, MASTER[m]); S('Out', 1.0 if outside else 0.0); k = ALBEDO.get(slot, 1.0); V('Color', [x * k for x in c] + [1]); V('Mask', mask); S('Rep', rep); S('Deep', deep); S('Worn', worn); S('Rough', d['rough']); S('Metal', d['metal'])
+            m, mask, rep, deep, worn = GRAIN.get(slot, ('M_Cab', R, 17, 0.08, 1)); ML.set_material_instance_parent(mi, MASTER[m]); S('Out', 1.0 if outside else 0.0); k = ALBEDO.get(slot, 1.0); V('Color', [x * k for x in c] + [1]); V('Mask', mask); S('Rep', rep); S('Deep', deep); S('Worn', worn); least, spec = MATTE.get(slot, (0.0, 0.45)); S('Rough', max(d['rough'], least)); S('Spec', spec); S('Metal', d['metal'])
         else:
             tex = d['map']; ML.set_material_instance_parent(mi, MASTER['M_Mask' if d['transparent'] else 'M_StdTex' if tex else 'M_Std']); V('Color', [*c, 1]); V('Emissive', [*e, 1]); S('Rough', d['rough'])
             if d['transparent']: S('Cut', 1.0 if tex else 0.0) # clear parts are cut out: Nanite knows no glass

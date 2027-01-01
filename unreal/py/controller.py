@@ -7,8 +7,8 @@ def player(p): d = unreal.get_default_object(unreal.load_object(None, GAME.get_p
 if EAL.does_asset_exist(OWN): # made anew every time
     player('/Game/VehicleTemplate/Blueprints/BP_VehicleAdvPlayerController.BP_VehicleAdvPlayerController_C'); unreal.SystemLibrary.collect_garbage(); print('old one deleted', EAL.delete_asset(OWN))
 blueprint('BP_NivaController', unreal.load_object(None, '/Game/VehicleTemplate/Blueprints/BP_VehicleAdvPlayerController.BP_VehicleAdvPlayerController_C')); c = Bp('BP_NivaController')
-for k, l in {f'{HUD} Object Reference': ['Hud'], f'{MENU} Object Reference': ['Menu'], f'{ATLAS} Object Reference': ['Atlas'], f'{TEST} Object Reference': ['Test'], f'{SAVE} Object Reference': ['Save'], f'{OPT} Object Reference': ['O'], 'Boolean': ['Ready', 'Hidden', 'Applied', 'English', 'Known'], 'Float': ['GasNow', 'BrakeNow', 'SteerNow', 'Want', 'Unit', 'SpeakWait'], 'Integer': ['UnitWas']}.items(): c.var(k, *l)
-c.fn('ToggleMenu', 'LoadSave', 'Held', 'Slide', 'Pedals', 'DoAction', 'ReadKeys', 'SpeakHud')
+for k, l in {f'{HUD} Object Reference': ['Hud'], f'{MENU} Object Reference': ['Menu'], f'{ATLAS} Object Reference': ['Atlas'], f'{TEST} Object Reference': ['Test'], f'{SAVE} Object Reference': ['Save'], f'{OPT} Object Reference': ['O'], 'Boolean': ['Ready', 'Hidden', 'Applied', 'English', 'Known', 'ZoomIn'], 'Float': ['GasNow', 'BrakeNow', 'SteerNow', 'Want', 'Unit', 'SpeakWait', 'Zoom', 'ZoomTo'], 'Integer': ['UnitWas']}.items(): c.var(k, *l)
+c.fn('ToggleMenu', 'LoadSave', 'Held', 'Slide', 'Pedals', 'DoAction', 'ReadKeys', 'SpeakHud', 'MoveZoom')
 arr = lambda n: f'(`{OPT}.{n}` (`self.O`))'; at = lambda n, i: f'(`KismetArrayLibrary.Array_Get` {arr(n)} {i})'; own = lambda n, i: f'(`KismetArrayLibrary.Array_Get` (`{SAVE}.{n}` (`self.Save`)) {i})'; val = lambda k: own('V', SET[k]); pct = lambda k: f'(* 0.01 {I(val(k))})'; yes = lambda k: f'(== {val(k)} 1)'
 lng = lambda n, i: f'(select `bool` (`self.English`) :`true` {at(n + "En", i)} :`false` {at(n + "Az", i)})'; W = lambda k: lng('Word', WORD[k]); keyof = lambda a: lng('Key', own('K', ACT[a]))
 def glue(*a): return a[0] if len(a) == 1 else f'(`KismetStringLibrary.Concat_StrStr` {a[0]} {glue(*a[1:])})'
@@ -62,7 +62,18 @@ c.write(f'''
       (else (`GameplayStatics.SetGamePaused` true) (`{MENU}.ShowMenu` (`self.Menu`))))))
 (fn `DoAction`
   (params (Car :type "{NIVA} Object Reference") (Which :type Integer) (On :type Boolean))
-  (switch `int` (- Which {ACT['Hand']}) {' '.join(f'(:`{i - ACT["Hand"]}` ' + {'Map': '(if On (`' + ATLAS + '.Toggle` (`self.Atlas`)))', 'Storm': f'(if On (bind (_s _iss) {sky}) (if _iss (set `{WX}.WantStorm` _s (not (`{WX}.WantStorm` _s)))))', 'Night': f'(if On (bind (_n _isn) {sky}) (if _isn (set `{WX}.WantNight` _n (not (`{WX}.WantNight` _n)))))', 'Hide': '(if On (set `self.Hidden` (not (`self.Hidden`))))', 'Home': f'(if (and On (`KismetSystemLibrary.IsValid` (`self.Test`))) (`{TEST}.Home` (`self.Test`)))'}.get(a['id'], f'(`{NIVA}.Act` Car Which On)') + ')' for i, a in enumerate(A) if i >= ACT['Hand'])} (:`Default` _)))
+  (switch `int` (- Which {ACT['Hand']}) {' '.join(f'(:`{i - ACT["Hand"]}` ' + {'Map': '(if On (`' + ATLAS + '.Toggle` (`self.Atlas`)))', 'Storm': f'(if On (bind (_s _iss) {sky}) (if _iss (set `{WX}.WantStorm` _s (not (`{WX}.WantStorm` _s)))))', 'Night': f'(if On (bind (_n _isn) {sky}) (if _isn (set `{WX}.WantNight` _n (not (`{WX}.WantNight` _n)))))', 'Hide': '(if On (set `self.Hidden` (not (`self.Hidden`))))', 'Zoom': f'(if On (set `self.ZoomTo` {sf("0.0", "1.0", "(> (`self.ZoomTo`) 0.05)")}))', 'Home': f'(if (and On (`KismetSystemLibrary.IsValid` (`self.Test`))) (`{TEST}.Home` (`self.Test`)))'}.get(a['id'], f'(`{NIVA}.Act` Car Which On)') + ')' for i, a in enumerate(A) if i >= ACT['Hand'])} (:`Default` _)))
+(fn `MoveZoom`
+  (params (Car :type "{NIVA} Object Reference") (Dt :type Float))
+  ; the wheel brings closer what the eyes rest on, in the cabin by a narrower view, behind the car by a shorter arm. Outside it also goes further away
+  (bind _in (`{NIVA}.Inside` Car)) (bind _step (- {sf('0.25', '0.0', '(`self.WasInputKeyJustPressed` "MouseScrollUp")')} {sf('0.25', '0.0', '(`self.WasInputKeyJustPressed` "MouseScrollDown")')}))
+  (if (!= _in (`self.ZoomIn`)) (set `self.ZoomIn` _in) (set `self.ZoomTo` 0.0))
+  (set `self.ZoomTo` {clamp('(+ (`self.ZoomTo`) _step)', sf('0.0', '-1.0', '_in'), '1.0')})
+  (if (> {ab('(- (`self.ZoomTo`) (`self.Zoom`))')} 0.0005)
+    (set `self.Zoom` (`KismetMathLibrary.FInterpTo` (`self.Zoom`) (`self.ZoomTo`) Dt 8.0)) (if (< {ab('(- (`self.ZoomTo`) (`self.Zoom`))')} 0.003) (set `self.Zoom` (`self.ZoomTo`)))
+    (bind _near (`KismetMathLibrary.FMax` 0.0 (`self.Zoom`))) (bind _d (`{NIVA}.Driver` Car)) (if (`KismetSystemLibrary.IsValid` _d) (set `{DRIVER}.Near` _d (* _near {pct('Near')})))
+    (`CameraComponent.SetFieldOfView` (`{NIVA}.CabinCamera` Car) (* {I(val('FovIn'))} (- 1.0 (* 0.75 {pct('Near')} {sf('_near', '0.0', '_in')}))))
+    (if (> (`{MENU}.ArmBase` (`self.Menu`)) 1.0) (set `SpringArmComponent.TargetArmLength` (`{NIVA}.BackSpringArm` Car) (* (`{MENU}.ArmBase` (`self.Menu`)) {pct('Arm')} (- 1.0 (* 0.9 {pct('Near')} {sf('0.0', '(`self.Zoom`)', '_in')})))))))
 (fn `ReadKeys`
   (params (Car :type "{NIVA} Object Reference"))
   (for _a (range {ACT['Hand']} {len(A)})
@@ -105,7 +116,7 @@ c.write(f'''
       ; the display makes room for the menu
       (`Widget.SetVisibility` (`self.Hud`) (select `bool` (or (`self.Hidden`) (`Widget.IsVisible` (`self.Menu`))) :`true` "Collapsed" :`false` "HitTestInvisible" :!type `ESlateVisibility Enum`))
       (if (not (`GameplayStatics.IsGamePaused`))
-        (if (not (`{NIVA}.MapOn` _niva)) (`self.Pedals` _niva DeltaSeconds)) (`self.ReadKeys` _niva)
+        (if (not (`{NIVA}.MapOn` _niva)) (`self.Pedals` _niva DeltaSeconds) (`self.MoveZoom` _niva DeltaSeconds)) (`self.ReadKeys` _niva)
         (bind _move (`{NIVA}.Chaos Wheeled Vehicle Movement Component` _niva)) (bind _speed (* 0.036 (`self.Unit`) (`ChaosVehicleMovementComponent.GetForwardSpeed` _move)))
         (`{HUD}.Refresh` (`self.Hud`) _speed (`ChaosVehicleMovementComponent.GetCurrentGear` _move) {yes('ShowFps')} DeltaSeconds (`ChaosVehicleMovementComponent.GetUseAutoGears` _move)) (`{HUD}.Layout` (`self.Hud`) {val('Hud')} {yes('MiniMap')} {yes('Hints')})
         (set `self.SpeakWait` (- (`self.SpeakWait`) DeltaSeconds)) (if (<= (`self.SpeakWait`) 0.0) (set `self.SpeakWait` 1.0) (`self.SpeakHud`))

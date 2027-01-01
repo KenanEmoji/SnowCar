@@ -36,7 +36,7 @@ export default {
     { name: 'heater', at: [stackX(0.988) - 0.014, 0.988, STACK_Z], fingers: [0.93, -0.32, 0.16], palm: [-0.30, -0.92, -0.25], turn: 39, size: 0.036 },
     { name: 'air', at: [stackX(0.988) - 0.014, 0.988, STACK_Z + 0.088], fingers: [0.90, -0.30, 0.30], palm: [-0.30, -0.92, -0.20], turn: 60, size: 0.036 },
     { name: 'cabin lamp', at: [-0.055, 1.589, -0.015], fingers: [0.30, 0.94, 0.16], palm: [0.93, -0.30, 0], push: [0, 0.003, 0], size: 0.070 },
-    { name: 'telephone', at: [0.182, 1.150, -0.019], fingers: [0.92, 0.02, 0.38], palm: [0.04, -1, 0.04], push: [0.003, 0, 0], size: 0.055 },
+    { name: 'telephone', at: [0.157, 1.158, -0.051], fingers: [0.86, -0.05, 0.50], palm: [0.04, -1, 0.04], push: [0.003, 0, 0], size: 0.055 },
   ],
   // other things to look at. area: a window, from its middle half as wide and half as high; do: a button by name, or belt, unbelt, handbrake
   spots: [

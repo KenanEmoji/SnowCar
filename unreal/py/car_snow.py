@@ -38,7 +38,7 @@ if 'logic' in STEPS:
     P.add('RoofTail', unreal.StaticMeshComponent, relative_location=unreal.Vector(-110, 0, 196)) # where the powder leaves the roof
     free = dict(cast_shadow=False, absolute_location=True, absolute_rotation=True, absolute_scale=True, affect_distance_field_lighting=False, affect_dynamic_indirect_lighting=False)
     P.add('Lumps', unreal.InstancedStaticMeshComponent, static_mesh=mesh('SM_Snow_Lump'), **free); c = P.add('Chunks', unreal.InstancedStaticMeshComponent, static_mesh=mesh('SM_Snow_Lump'), num_custom_data_floats=6, bounds_scale=8.0, **free); c.set_material(0, EAL.load_asset(f'{MATS}/M_SnowChunk')); P.save()
-    b = Bp('BP_Niva'); b.var('Integer', 'NextLump', 'NextChunk'); b.var('Float', 'LumpWay', 'ChunkDebt', 'Heap', 'CarSnow', 'SlabWait', 'PaceWas', 'Pull'); b.var('Boolean', 'SimpleSnow'); b.fn('MakeSnow', 'Chunk', 'DropLump', 'MoveSnow')
+    b = Bp('BP_Niva'); b.var('Integer', 'NextLump', 'NextChunk'); b.var('Float', 'LumpWay', 'ChunkDebt', 'DepthWas', 'CarSnow', 'SlabWait', 'PaceWas', 'Pull'); b.var('Boolean', 'SimpleSnow'); b.fn('MakeSnow', 'Chunk', 'DropLump', 'MoveSnow')
     rnd = lambda lo, hi: f'(`KismetMathLibrary.RandomFloatInRange` {lo} {hi})'; mv = '(`self.Chaos Wheeled Vehicle Movement Component`)'; flag = lambda n, v: f'(`SceneComponent.SetVisibility` (`self.{n}`) {v} false)'
     data = ['(`GameplayStatics.GetTimeSeconds`)', f"(* Size {rnd('0.45', '1.15')})", f"(+ (* 0.55 _vx) (* _fx Back) {rnd('-1.1', '1.1')})", f"(+ (* 0.55 _vy) (* _fy Back) {rnd('-1.1', '1.1')})", f"(+ Up {rnd('0.0', '1.6')})", rnd('0.0', '1.0')]
     b.write(f'''
@@ -62,19 +62,17 @@ if 'logic' in STEPS:
 (fn `MoveSnow`
   (params (Dt :type Float))
   (bind _v (* 0.01 (`ChaosVehicleMovementComponent.GetForwardSpeed` {mv}))) (bind _fast {ab('_v')})
-  ; the bumper is 30 cm above the ground: from 14 cm on snow gathers in front of it, and it stays behind when the car rolls back
-  (bind _full (* {clamp('(* 7.0 (- (`self.Deep`) 0.13))', '0.0', '1.0')} (- 1.0 (* 0.75 (`self.Packed`)))))
-  (set `self.Heap` {clamp(f"(+ (`self.Heap`) (* Dt {sf(f'(* 0.35 (- _full (`self.Heap`)) {clamp("_v", "0.0", "9.0")})', '(* -1.6 (`KismetMathLibrary.FMax` 0.0 (- 0.2 _v)))', '(> _v 0.2)')}))", '0.0', '1.0')})
-  {flag('SnowHeap', '(> (`self.Heap`) 0.04)')}
-  ; it lies on the snow, not on the ground below
-  (if (> (`self.Heap`) 0.04) (`SceneComponent.K2_SetRelativeLocation` (`self.SnowHeap`) {vec('186.0', '0.0', '(* 82.0 (`self.Deep`))')} false false) (`SceneComponent.SetRelativeScale3D` (`self.SnowHeap`) {vec('(+ 0.45 (* 0.65 (`self.Heap`)))', '(+ 0.80 (* 0.20 (`self.Heap`)))', '(+ 0.12 (* 0.95 (`self.Heap`)))')}))
-  ; lumps beside the marks
-  (if (and (`self.Grounded`) (not (`self.SimpleSnow`)) (> (`self.Deep`) 0.05) (< (`self.Packed`) 0.8))
+  ; what melts takes the lumps down with it. They never come up again: new ones are put on the snow of that moment
+  (bind _depth (`KismetMaterialLibrary.GetScalarParameterValue` "{ROOT}/Materials/MPC_SnowCar.MPC_SnowCar" "SnowDepth"))
+  (if (< _depth (- (`self.DepthWas`) 0.002)) (`SceneComponent.K2_AddWorldOffset` (`self.Lumps`) {vec('0.0', '0.0', '(* 220.0 (- _depth (`self.DepthWas`)))')} false false) (set `self.DepthWas` _depth))
+  (if (> _depth (`self.DepthWas`)) (set `self.DepthWas` _depth))
+  ; lumps beside the marks: only snow that is deep enough to break into pieces has them, a thin layer is just pressed flat
+  (if (and (`self.Grounded`) (not (`self.SimpleSnow`)) (> (`self.Deep`) 0.12) (< (`self.Packed`) 0.6))
     (set `self.LumpWay` (+ (`self.LumpWay`) (* Dt _fast)))
-    (if (> (`self.LumpWay`) 0.26) (set `self.LumpWay` {rnd('0.0', '0.2')}) (if (`KismetMathLibrary.RandomBool`) (`self.DropLump` (`self.WheelRL`) -1.0) (else (`self.DropLump` (`self.WheelRR`) 1.0)))))
+    (if (> (`self.LumpWay`) 0.5) (set `self.LumpWay` {rnd('0.0', '0.2')}) (if (`KismetMathLibrary.RandomBool`) (`self.DropLump` (`self.WheelRL`) -1.0) (else (`self.DropLump` (`self.WheelRR`) 1.0)))))
   ; lumps in the air: from wheels that spin or run fast through deep snow, and from the roof in the wind
   (bind _roof (* (`self.CarSnow`) {clamp('(* 0.12 (- _fast 9.0))', '0.0', '1.0')}))
-  (set `self.ChunkDebt` (`KismetMathLibrary.FMin` 3.0 (+ (`self.ChunkDebt`) (* Dt {sf(f"(* {clamp('(* 6.0 (`self.Deep`))', '0.0', '1.6')} (+ {clamp('(* 1.1 (- _fast 2.0))', '0.0', '13.0')} (* 26.0 (`self.Spin`))))", '0.0', '(and (`self.Grounded`) (not (`self.SimpleSnow`)))')}))))
+  (set `self.ChunkDebt` (`KismetMathLibrary.FMin` 3.0 (+ (`self.ChunkDebt`) (* Dt {sf(f"(* {clamp('(* 8.0 (- (`self.Deep`) 0.08))', '0.0', '1.6')} (+ {clamp('(* 1.1 (- _fast 2.0))', '0.0', '13.0')} (* 26.0 (`self.Spin`))))", '0.0', '(and (`self.Grounded`) (not (`self.SimpleSnow`)))')}))))
   (if (> (`self.ChunkDebt`) 1.0)
     (set `self.ChunkDebt` (- (`self.ChunkDebt`) 1.0))
     (bind _part (select `int` (mod (`self.NextChunk`) 4) :`0` (`self.WheelRL`) :`1` (`self.WheelRR`) :`2` (`self.WheelFL`) :`3` (`self.WheelFR`)))

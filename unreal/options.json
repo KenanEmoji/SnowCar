@@ -69,7 +69,8 @@
 {"id":"VolWind","sec":"sound","az":"Külək","en":"Wind","lo":0,"hi":150,"step":10,"suffix":" %","def":100,"taz":"Sürət və boran küləyi.","ten":"The wind of speed and storm."},
 {"id":"VolSignal","sec":"sound","az":"Düymələr və siqnallar","en":"Buttons and signals","lo":0,"hi":150,"step":10,"suffix":" %","def":100,"taz":"Dönmə işığı, kəmər zəngi, düymələr, pəncərə mühərriki.","ten":"Indicator, belt bell, switches, window motor."},
 {"id":"VolRadio","sec":"sound","az":"Radio","en":"Radio","lo":0,"hi":150,"step":10,"suffix":" %","def":100,"taz":"Salondakı radio.","ten":"The radio in the cabin."},
-{"id":"VolMenu","sec":"sound","az":"Menyu","en":"Menu","lo":0,"hi":150,"step":10,"suffix":" %","def":100,"taz":"Menyudakı klik səsi.","ten":"The click in the menu."}
+{"id":"VolMenu","sec":"sound","az":"Menyu","en":"Menu","lo":0,"hi":150,"step":10,"suffix":" %","def":100,"taz":"Menyudakı klik səsi.","ten":"The click in the menu."},
+{"id":"Near","sec":"camera","az":"Yaxınlaşdırmanın gücü","en":"Zoom strength","lo":0,"hi":100,"step":10,"suffix":" %","def":60,"taz":"Siçanın təkəri və orta klik baxdığın yeri nə qədər yaxınlaşdırır.","ten":"How close the mouse wheel and the middle click bring what you look at."}
 ],
 "actions": [
 {"id":"Gas","az":"Qaz","en":"Gas","key":"W","pad":"Gamepad_RightTrigger"},
@@ -95,7 +96,8 @@
 {"id":"Night","az":"Gecə","en":"Night","key":"T","pad":""},
 {"id":"Mute","az":"Səsi kəs","en":"Mute","key":"N","pad":""},
 {"id":"Hide","az":"Göstəriciləri gizlət","en":"Hide the display","key":"H","pad":""},
-{"id":"Home","az":"Başa qayıt (test meydanı)","en":"Back to the start (test ground)","key":"R","pad":""}
+{"id":"Home","az":"Başa qayıt (test meydanı)","en":"Back to the start (test ground)","key":"R","pad":""},
+{"id":"Zoom","az":"Yaxınlaşdır (təkəri fırlatmaq da olar)","en":"Zoom (the wheel works too)","key":"MiddleMouseButton","pad":""}
 ],
 "keys": [
 {"key":"","az":"—","en":"—","pad":false},

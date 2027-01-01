@@ -5,16 +5,9 @@ import { box, canvas, cyl, Kit, lathe, withAO } from '../src/parts.js';
 const PI = Math.PI, FONT = '"Barlow Condensed", sans-serif', plain = (o) => new T.MeshStandardMaterial(o);
 export const M = {
   black: plain({ color: 0x0b0c0e, roughness: 0.55 }), steel: plain({ color: 0x9a9da2, roughness: 0.3, metalness: 1 }), screen: plain({ color: 0xffffff }), glass: plain({ color: 0x020203, roughness: 0.08 }), lid: plain({ color: 0xe8e4dc, roughness: 0.5 }), rubber: plain({ color: 0x101113, roughness: 0.85 }), pen: plain({ color: 0x1c3f9c, roughness: 0.35 }),
-  cup: plain({ roughness: 0.75 }), sheet: plain({ roughness: 0.85, side: T.DoubleSide }), slip: plain({ roughness: 0.8, side: T.DoubleSide }),
+  sheet: plain({ roughness: 0.85, side: T.DoubleSide }), slip: plain({ roughness: 0.8, side: T.DoubleSide }),
 };
 const mesh = (g, geo, mat, x = 0, y = 0, z = 0, r = [0, 0, 0]) => { const m = new T.Mesh(withAO(geo), mat); m.position.set(x, y, z); m.rotation.set(...r); g.add(m); return m; };
-function cupFace() {
-  return canvas(1024, 512, (g, w, h) => {
-    g.fillStyle = '#c69a68'; g.fillRect(0, 0, w, h); for (let i = 0; i < 2600; i++) { g.fillStyle = `rgba(${i % 2 ? '70,42,20' : '255,232,200'},${0.03 + (i % 7) * 0.006})`; g.fillRect((i * 373) % w, (i * 197) % h, 3, 1 + (i % 3)); }
-    g.fillStyle = '#27405c'; g.fillRect(0, h * 0.28, w, h * 0.46); g.fillStyle = '#f3efe6'; g.beginPath(); g.moveTo(0, h * 0.74); for (let x = 0; x <= w; x += 32) g.lineTo(x, h * (0.60 - 0.10 * Math.abs(Math.sin(x * 0.0123)) - 0.05 * Math.abs(Math.sin(x * 0.031 + 1)))); g.lineTo(w, h * 0.74); g.closePath(); g.fill();
-    g.textAlign = 'center'; g.textBaseline = 'middle'; for (const x of [w * 0.25, w * 0.75]) { g.fillStyle = '#f3efe6'; g.font = `800 92px ${FONT}`; g.fillText('DAĞ QƏHVƏSİ', x, h * 0.40); }
-  }, { srgb: true });
-}
 function sheetFace() { // a stage plan with our own valley's names
   return canvas(1024, 1448, (g, w, h) => {
     g.fillStyle = '#efece2'; g.fillRect(0, 0, w, h); g.fillStyle = '#1b1d22'; g.font = `800 84px ${FONT}`; g.fillText('QAR VADİSİ', 70, 130); g.font = `600 44px ${FONT}`; g.fillText('Ralli yolu, 2,7 km', 70, 190); g.strokeStyle = '#1b1d22'; g.lineWidth = 5; g.beginPath(); g.moveTo(70, 220); g.lineTo(w - 70, 220); g.stroke();
@@ -26,19 +19,17 @@ function sheetFace() { // a stage plan with our own valley's names
 function slipFace() { return canvas(512, 900, (g, w, h) => { g.fillStyle = '#f4f3ef'; g.fillRect(0, 0, w, h); g.fillStyle = '#33363b'; g.textAlign = 'center'; g.font = `800 58px ${FONT}`; g.fillText('YANACAQDOLDURMA', w / 2, 90); g.font = `600 40px ${FONT}`; g.fillText('AI-92   32,4 L', w / 2, 170); g.textAlign = 'left'; for (let i = 0; i < 9; i++) { g.fillRect(50, 230 + i * 52, 150 + ((i * 97) % 160), 14); g.fillRect(380, 230 + i * 52, 80, 14); } g.fillRect(50, 720, w - 100, 5); g.font = `800 60px ${FONT}`; g.fillText('CƏMİ', 50, 800); g.textAlign = 'right'; g.fillText('38,90', w - 50, 800); }, { srgb: true }); }
 /** Each item stands at its own origin; `at` is where it goes in the car (position, then turns about z, y, x). */
 export function items() {
-  M.cup.map ??= cupFace(); M.sheet.map ??= sheetFace(); M.slip.map ??= slipFace();
+  M.sheet.map ??= sheetFace(); M.slip.map ??= slipFace();
   const phone = new T.Group(); { // origin: the ball joint of the clamp on the vent. The screen looks along -x
     const k = new Kit({ ao: true }); k.add(M.black, box(0.0088, 0.158, 0.0765, 0.0085, 4), -0.024, 0.004, 0); k.add(M.glass, box(0.0012, 0.150, 0.0700, 0.0006), -0.0282, 0.004, 0); k.add(M.steel, box(0.0094, 0.012, 0.0016, 0.0007), -0.024, 0.038, 0.0388);
-    k.add(M.rubber, box(0.006, 0.052, 0.050, 0.003), -0.0165, 0, 0); k.add(M.rubber, cyl(0.0085, 0.022, 20).rotateZ(PI / 2), -0.004, 0, 0); for (const s of [-1, 1]) { k.add(M.rubber, box(0.022, 0.034, 0.005, 0.002), -0.021, 0, s * 0.0415); k.add(M.rubber, box(0.004, 0.034, 0.007, 0.0015), -0.0312, 0, s * 0.0395); } k.build(phone, false);
+    k.add(M.rubber, box(0.006, 0.052, 0.050, 0.003), -0.0165, 0, 0); k.add(M.rubber, cyl(0.0085, 0.046, 20).rotateZ(PI / 2), 0.008, 0, 0); for (const s of [-1, 1]) { k.add(M.rubber, box(0.022, 0.034, 0.005, 0.002), -0.021, 0, s * 0.0415); k.add(M.rubber, box(0.004, 0.034, 0.007, 0.0015), -0.0312, 0, s * 0.0395); } k.build(phone, false);
     mesh(phone, new T.PlaneGeometry(0.0672, 0.1465).rotateY(-PI / 2), M.screen, -0.0290, 0.004, 0); }
-  const cup = new T.Group(); { // origin: the bottom of the cup
-    const wall = new T.CylinderGeometry(0.0405, 0.0300, 0.108, 72, 1, true); mesh(cup, wall, M.cup, 0, 0.054, 0); mesh(cup, lathe([[0, 0], [0.0296, 0], [0.0302, 0.003]], 48), M.lid); mesh(cup, lathe([[0.0400, 0.1040], [0.0428, 0.1048], [0.0432, 0.1085], [0.0412, 0.1105], [0.0402, 0.1190], [0.0385, 0.1205], [0.0340, 0.1200], [0.0325, 0.1165], [0, 0.1160]], 72), M.lid); mesh(cup, box(0.010, 0.002, 0.004, 0.0009), M.black, -0.029, 0.1202, 0); }
   const papers = new T.Group(); { // origin: the middle of the sheet, lying flat, its top towards the windscreen
     const curl = (w, l, k, seed) => { const g = new T.PlaneGeometry(l, w, 40, 28).rotateX(-PI / 2), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i) / l, z = p.getZ(i) / w; p.setY(i, k * (0.35 * (z * z) * 4 + 0.65 * Math.max(0, x) ** 2 * 4 + 0.10 * Math.sin(x * 7 + seed) * Math.cos(z * 5 + seed)) + 0.0006); } g.computeVertexNormals(); return g; };
     const a = curl(0.150, 0.212, 0.0075, 1); { const u = a.attributes.uv; for (let i = 0; i < u.count; i++) { const x = u.getX(i), y = u.getY(i); u.setXY(i, 1 - y, x); } } mesh(papers, a, M.sheet, 0, 0.001, 0);
     const b = curl(0.062, 0.108, 0.0045, 4); { const u = b.attributes.uv; for (let i = 0; i < u.count; i++) { const x = u.getX(i), y = u.getY(i); u.setXY(i, 1 - y, x); } } mesh(papers, b, M.slip, -0.020, 0.0075, 0.070, [0, 0.5, 0]);
     mesh(papers, cyl(0.0040, 0.130, 14).rotateZ(PI / 2), M.pen, 0.010, 0.0085, -0.045, [0, 0.9, 0]); mesh(papers, cyl(0.0043, 0.030, 14).rotateZ(PI / 2), M.steel, 0.036, 0.0088, -0.0777, [0, 0.9, 0]); }
-  return { Phone: { group: phone, at: [stackX(1.142) - 0.012, 1.150, STACK_Z - 0.0595], turn: [-0.10, 0.36, 0] }, Cup: { group: cup, at: [-0.13, 0.692, 0.082], turn: [0, 2.4, 0] }, Papers: { group: papers, at: [0.435, 1.2095, 0.34], turn: [0.092, 0.22, 0] } };
+  return { Phone: { group: phone, at: [stackX(1.142) - 0.027, 1.150, STACK_Z - 0.0595], turn: [-0.18, -0.51, 0] }, Papers: { group: papers, at: [0.435, 1.2095, 0.34], turn: [0.092, 0.22, 0] } };
 }
 // ---- faces that change while driving. Unreal's material places the glyphs itself
 export const GLYPHS = '0123456789:-.°kmRNFTS ';

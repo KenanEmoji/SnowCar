@@ -14,7 +14,8 @@ for i in range(3):
     L = []
     for n, v in FLAGS.items(): x = unreal.EngineShowFlagsSetting(); x.set_editor_property('show_flag_name', n); x.set_editor_property('enabled', v); L.append(x)
     o.set_editor_property('show_flag_settings', L)
-for n in ('Phone', 'Cup', 'Papers'): d = C['nodes'][f'Item{n}']; (P.add(f'Item{n}', unreal.StaticMeshComponent, static_mesh=M_(f'SM_Item_{n}'), relative_location=pos(d['p']), relative_rotation=rot(d['q']).rotator(), cast_shadow=n != 'Papers'))
+P.add('ItemCup', unreal.StaticMeshComponent, static_mesh=None, visible=False) # the cup is gone, its old part stays empty
+for n in ('Phone', 'Papers'): d = C['nodes'][f'Item{n}']; (P.add(f'Item{n}', unreal.StaticMeshComponent, static_mesh=M_(f'SM_Item_{n}'), relative_location=pos(d['p']), relative_rotation=rot(d['q']).rotator(), cast_shadow=n != 'Papers'))
 # ---- knobs that turn: they lie over the fixed ones of the dash. The lamp in the roof
 sx = lambda y: 0.235 - (y - 1) * 0.09; KNOBS = dict(KnobFan=((sx(0.988) - 0.0088, 0.988, 0.03), 4.27), KnobAir=((sx(0.988) - 0.0088, 0.988, 0.118), 4.27), KnobRadio=((sx(0.888) - 0.0107, 0.889, -0.039), 3.13), KnobLight=((0.2743, 1.045, -0.635), 4.13))
 for n, (p, k) in KNOBS.items(): P.add(n, unreal.StaticMeshComponent, static_mesh=M_('SM_Niva_Knob'), relative_location=pos(p), relative_scale3d=unreal.Vector(k, k, k), cast_shadow=False)
@@ -105,7 +106,10 @@ b.write(f'''
   ; papers stay put until the push beats their friction, then they slide and creep back
   (bind _push {sf("(- _x (* 0.22 (`KismetMathLibrary.SignOfFloat` _x)))", "0.0", f"(> {ab('_x')} 0.22)")}) (bind _drift {sf("(- _y (* 0.22 (`KismetMathLibrary.SignOfFloat` _y)))", "0.0", f"(> {ab('_y')} 0.22)")})
   (set `self.SlideVX` (+ (* (`self.SlideVX`) (- 1.0 (* 7.0 _h))) (* _h (- (* 420.0 _push) (* 6.0 (`self.SlideX`)))))) (set `self.SlideVY` (+ (* (`self.SlideVY`) (- 1.0 (* 7.0 _h))) (* _h (- (* 420.0 _drift) (* 3.0 (`self.SlideY`))))))
-  (set `self.SlideX` {clamp("(+ (`self.SlideX`) (* _h (`self.SlideVX`)))", "-3.0", "4.5")}) (set `self.SlideY` {clamp("(+ (`self.SlideY`) (* _h (`self.SlideVY`)))", "-7.0", "14.0")})
+  (set `self.SlideX` (+ (`self.SlideX`) (* _h (`self.SlideVX`)))) (set `self.SlideY` (+ (`self.SlideY`) (* _h (`self.SlideVY`))))
+  ; the raised edges of the dash stop them: they knock against it and lose their speed
+  (if (or (> (`self.SlideX`) 0.5) (< (`self.SlideX`) -2.5)) (set `self.SlideX` {clamp('(`self.SlideX`)', '-2.5', '0.5')}) (set `self.SlideVX` (* -0.15 (`self.SlideVX`))))
+  (if (> {ab('(`self.SlideY`)')} 4.0) (set `self.SlideY` {clamp('(`self.SlideY`)', '-4.0', '4.0')}) (set `self.SlideVY` (* -0.15 (`self.SlideVY`))))
   (`SceneComponent.K2_SetRelativeLocationAndRotation` (`self.ItemPapers`) {vec(f"(+ {sheet[0]:.3f} (`self.SlideX`))", f"(+ {sheet[1]:.3f} (`self.SlideY`))", f"(+ {sheet[2]:.3f} (* 0.092 (`self.SlideX`)))")} {rotm(f"{sheetr.roll:.3f}", f"{sheetr.pitch:.3f}", f"(+ {sheetr.yaw:.3f} (* 1.6 (`self.SlideY`)))")} false false)
   ; the phone's holder is stiff and only trembles
   (`SceneComponent.K2_SetRelativeRotation` (`self.ItemPhone`) {rotm(f"(+ {phr.roll:.3f} (* 2.2 _y))", f"(+ {phr.pitch:.3f} (* 1.4 (- (`KismetMathLibrary.FMin` 20.0 _az) 9.81) 0.1))", f"{phr.yaw:.3f}")} false false))

@@ -130,7 +130,7 @@ DO = {'Lang': f'(set `self.English` {yes("Lang")}) (`self.Speak`)', 'Mouse': set
   'Limit': f'(`GameUserSettings.SetFrameRateLimit` {S_} (select `int` {val("Limit")} ' + ' '.join(f':`{i}` {float(v)}' for i, v in enumerate(LIMITS)) + '))', 'Sync': f'(`GameUserSettings.SetVSyncEnabled` {S_} {yes("Sync")})', 'Bright': weigh('PostLight', clamp(f'(* 0.025 (- {I(val("Bright"))} 100.0))', '0.0', '1.0')) + weigh('PostDark', clamp(f'(* 0.025 (- 100.0 {I(val("Bright"))}))', '0.0', '1.0')),
   'Volume': setn('Volume', per('Volume')), 'VolEngine': setn('VolE', per('VolEngine')), 'VolTyre': setn('VolT', per('VolTyre')), 'VolWind': setn('VolW', per('VolWind')), 'VolSignal': setn('VolS', per('VolSignal')), 'VolRadio': setn('VolR', per('VolRadio'))}
 unknown = set(DO) - set(SET); assert not unknown, unknown
-HERE = {'Units', 'Hud', 'MiniMap', 'Hints', 'SteerSpeed', 'SteerBack', 'Pedals', 'Pad', 'PadZone', 'Preset', 'Window', 'Size', 'ShowFps', 'VolMenu'} # read by the controller itself, or done by StepSet
+HERE = {'Units', 'Hud', 'MiniMap', 'Hints', 'SteerSpeed', 'SteerBack', 'Pedals', 'Pad', 'PadZone', 'Preset', 'Window', 'Size', 'ShowFps', 'VolMenu', 'Near'} # read by the controller itself, or done by StepSet
 silent = set(SET) - set(DO) - HERE; assert not silent, f'settings that do nothing: {silent}'
 m.write(f'''
 (fn `Apply`
