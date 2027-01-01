@@ -1,6 +1,6 @@
 # SnowCar: yeni söhbət üçün davam planı
 
-2 yanvar 2027 üçün yazılıb. Yeni söhbət **bu fayldan** başlayır. Köhnə planlar: [PLAN.md](PLAN.md) (9 mərhələ, hazır), [PLAN-2.md](PLAN-2.md) (4 mərhələ, hazır).
+1 yanvar 2027-də yazılıb. Yeni söhbət **bu fayldan** başlayır. Köhnə planlar: [PLAN.md](PLAN.md) (9 mərhələ, hazır), [PLAN-2.md](PLAN-2.md) (4 mərhələ, hazır).
 
 **İndiki vəziyyət:** son kod GitHub-dadır, `D:\SnowCarUE\OYNA.bat` onunla eynidir. Mərhələ 5 istənilib, amma **oyunda hələ heç nə dəyişdirilməyib**.
 
